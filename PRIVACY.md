@@ -2,7 +2,13 @@
 
 Effective November 29, 2026. This policy covers the MBoard practice app and keyboard extension on iPhone and iPad.
 
-MBoard processes typing, suggestions, and emoji searches on the device. The keyboard extension does not request Full Access. MBoard has no accounts, analytics, or service that receives keystrokes.
+MBoard processes typing, suggestions, and emoji searches on the device. MBoard has no accounts, analytics, or service that receives keystrokes.
+
+## Optional Full Access for haptic feedback
+
+Versions 0.1 and 0.1.1 do not request Full Access. Starting in 0.1.2, you can grant **Allow Full Access** in iOS Settings to feel key taps on a supported iPhone. Granting this permission also gives the keyboard the ability to use the network. MBoard uses it only for on-device haptic feedback. The keyboard makes no network requests and does not record which keys produced a vibration.
+
+**Every Keypress** is the default feedback preference. You control the permission separately in **Settings → General → Keyboard → Keyboards → MBoard**. You can leave it off or revoke it at any time and continue typing, using suggestions and selecting alternates. Choosing **Off** in MBoard silences feedback. To revoke Full Access, turn it off in iOS Settings.
 
 ## What the keyboard remembers
 
@@ -13,7 +19,7 @@ MBoard processes typing, suggestions, and emoji searches on the device. The keyb
 
 ## Manage learned choices
 
-Hold a learned suggestion and select **Forget This Suggestion** to remove its personal record and associated word pairs. To remove all learned choices, open the keyboard menu and select **Clear Learned Words → Clear for Both Languages**. Open the menu from the MBoard logo in 0.1.1 or the settings gear in version 0.1. A word in the bundled dictionary or Apple’s English completions can still appear after clearing. **Word Suggestions** can be turned off to stop suggestions and new learning.
+Hold a learned suggestion and select **Forget This Suggestion** to remove its personal record and associated word pairs. To remove all learned choices, open the keyboard menu and select **Clear Learned Words → Clear for Both Languages**. Open the menu from the MBoard logo in 0.1.1 and later or the settings gear in version 0.1. A word in the bundled dictionary or Apple’s English completions can still appear after clearing. **Word Suggestions** can be turned off to stop suggestions and new learning.
 
 The app where you type receives the text you insert and handles that text under its own privacy practices.
 
@@ -21,6 +27,6 @@ The app where you type receives the text you insert and handles that text under 
 
 MBoard does not transmit, sell or share typed text, learned suggestions, or identifiers. It has no advertising or third-party tracking SDKs. The practice field follows the same keyboard learning settings as an ordinary text field. Emoji searches stay in memory. Keyboard preferences, recent emoji and learned choices stay in local extension storage until cleared or the app is deleted. Clearing learned words leaves your recent emoji and other keyboard preferences in place.
 
-Opening a support or policy link takes you to GitHub in your browser. GitHub handles visits under its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). If you email support, the maintainer receives your email address and the information you choose to send, uses them to respond, and retains the correspondence only as needed to handle the request. Please use invented text in examples.
+In 0.1.2, the setup screen and Haptic Feedback panel display this policy offline. In earlier versions, opening the policy takes you to GitHub in your browser, as does opening the support link in all versions. GitHub handles visits under its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). If you email support, the maintainer receives your email address and the information you choose to send, uses them to respond, and retains the correspondence only as needed to handle the request. Please use invented text in examples.
 
 For a privacy question or a request to delete support correspondence, email [eimg@fairwayweb.com](mailto:eimg@fairwayweb.com). The maintainer cannot access learned words on your device. Changes to this policy will appear on this page with an updated effective date.

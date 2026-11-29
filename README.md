@@ -20,7 +20,7 @@ The screenshots show version **0.1** (build 11), now on the App Store. **0.1.1**
 2. Choose **MBoard**.
 3. In a text field, touch and hold the globe 🌐 and choose **MBoard**.
 
-Open the MBoard app to practice typing and read the Myanmar setup instructions. Tap outside the practice field or drag the list to hide the keyboard. Tap **Settings ဖွင့်ရန်** to open iOS Settings.
+Open the MBoard app to practice typing and read the Myanmar setup instructions. Tap outside the practice field or drag the list to hide the keyboard. In 0.1.2, the instructions show the shared path to the Keyboards list once. From that list, choose **Add New Keyboard** to add MBoard or tap **MBoard** to enable optional haptic feedback. Tap **Settings ဖွင့်ရန်** below the instructions to open Settings. From MBoard’s app settings, tap **Keyboards** to reach **Allow Full Access**. The installed version appears below Support.
 
 ## Typing with the App Store version (0.1)
 
@@ -43,6 +43,8 @@ Tap the settings gear to change capitalization, suggestions or keyboard appearan
 iOS uses its system keyboard in secure fields and in apps that require it.
 
 ## Keyboard changes in 0.1.2 (in development)
+
+Tap the MBoard logo and choose **Haptic Feedback**. **Every Keypress** is selected by default and gives one light tap when MBoard accepts a key. Choose **Alternates Only** to feel when a held character’s alternate is ready, or **Off** for silence. On supported iPhones, feedback requires **Settings → General → Keyboard → Keyboards → MBoard → Allow Full Access**. Typing works with permission off. [Full Access and privacy](PRIVACY.md#optional-full-access-for-haptic-feedback)
 
 The blue **abc** or **ကခ** key is beside Space. Hold the punctuation key to the left of the blue language switch until the larger smiley appears, then lift to open emoji. On English letters, hold and slide for accents, or hold and release **n** for **ñ**.
 

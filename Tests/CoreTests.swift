@@ -233,6 +233,18 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(EnglishCapitalization.none.shouldShift(before: "က "))
     }
 
+    func testHapticsDefaultToEveryKeypressAndPreserveSavedChoices() {
+        let suite = "MBoardHapticTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        XCTAssertEqual(HapticMode(defaults: defaults), .everyKeypress)
+        for mode in HapticMode.allCases {
+            defaults.set(mode.rawValue, forKey: HapticMode.preferenceKey)
+            XCTAssertEqual(HapticMode(defaults: defaults), mode)
+        }
+    }
+
     func testChosenCapitalizationStyleInProse() {
         let mode = EnglishCapitalization.sentences
         for style in [CapitalizationStyle.sentenceStarts, .firstEnglishWord, .everyEnglishWord] {

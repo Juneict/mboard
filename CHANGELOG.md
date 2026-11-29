@@ -2,6 +2,7 @@
 
 ## 0.1.2 — in development (build 13)
 
+- On supported iPhones, feel one light tap when MBoard accepts a key. **Every Keypress** is selected by default. Choose **Alternates Only** or **Off** in the logo menu under **Haptic Feedback**. Haptics require the optional iOS **Allow Full Access** setting. The keyboard stays offline and typing works with access off.
 - English shows field-specific punctuation for email, URLs and social text. Numeric fields open on symbols, and the decimal key uses your locale’s separator. Action keys show the app’s requested label and respect automatic disabling in empty fields.
 - Numbers-and-punctuation fields skip personal suggestions and learning in both languages.
 - Returning from emoji search immediately shows newly selected emoji in recents. Clearing or forgetting learned words takes effect across keyboard instances.

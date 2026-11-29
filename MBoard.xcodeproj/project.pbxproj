@@ -7,9 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B13000000000000000000011 /* PrivacyPolicyTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12000000000000000000001 /* PrivacyPolicyTextView.swift */; };
+		B15000000000000000000011 /* KeyboardHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B15000000000000000000001 /* KeyboardHaptics.swift */; };
+		B13000000000000000000010 /* PrivacyPolicyTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12000000000000000000001 /* PrivacyPolicyTextView.swift */; };
+		B15000000000000000000010 /* KeyboardHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B15000000000000000000001 /* KeyboardHaptics.swift */; };
+		B13000000000000000000001 /* PRIVACY.md in Resources */ = {isa = PBXBuildFile; fileRef = B12000000000000000000000 /* PRIVACY.md */; };
+		B13000000000000000000000 /* PRIVACY.md in Resources */ = {isa = PBXBuildFile; fileRef = B12000000000000000000000 /* PRIVACY.md */; };
         EAB000000000000000000001 /* KeyboardTipsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB000000000000000000002 /* KeyboardTipsView.swift */; };
         EAB000000000000000000003 /* KeyboardPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB000000000000000000004 /* KeyboardPanelView.swift */; };
-        EAB000000000000000000005 /* KeyboardCapitalizationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB000000000000000000006 /* KeyboardCapitalizationView.swift */; };
+        EAB000000000000000000005 /* KeyboardChoiceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB000000000000000000006 /* KeyboardChoiceView.swift */; };
         EAA000000000000000000001 /* EmojiCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAA000000000000000000002 /* EmojiCatalog.swift */; };
 		B11000000000000000000001 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000000 /* Brand.xcassets */; };
 		B11000000000000000000000 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000000 /* Brand.xcassets */; };
@@ -67,9 +73,12 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B12000000000000000000001 /* PrivacyPolicyTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/PrivacyPolicyTextView.swift; sourceTree = "<group>"; };
+		B15000000000000000000001 /* KeyboardHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/KeyboardHaptics.swift; sourceTree = "<group>"; };
+		B12000000000000000000000 /* PRIVACY.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = PRIVACY.md; sourceTree = "<group>"; };
         EAB000000000000000000002 /* KeyboardTipsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardTipsView.swift; sourceTree = "<group>"; };
         EAB000000000000000000004 /* KeyboardPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPanelView.swift; sourceTree = "<group>"; };
-        EAB000000000000000000006 /* KeyboardCapitalizationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardCapitalizationView.swift; sourceTree = "<group>"; };
+        EAB000000000000000000006 /* KeyboardChoiceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardChoiceView.swift; sourceTree = "<group>"; };
         EAA000000000000000000002 /* EmojiCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiCatalog.swift; sourceTree = "<group>"; };
 		B10000000000000000000000 /* Brand.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Brand.xcassets; path = Shared/Brand.xcassets; sourceTree = "<group>"; };
 		B01000000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -152,6 +161,9 @@
 				888C47AE0BFB8717697084AC /* App */,
 				DC4742416426713D02A9D0B2 /* Keyboard */,
 				B10000000000000000000000 /* Brand.xcassets */,
+				B12000000000000000000001 /* PrivacyPolicyTextView.swift */,
+				B15000000000000000000001 /* KeyboardHaptics.swift */,
+				B12000000000000000000000 /* PRIVACY.md */,
 				78ACAB5494550BF50ED46ED6 /* Core */,
 				4CAA57321CC0555422C82F4C /* UITests */,
 			);
@@ -216,7 +228,7 @@
 				D0E0314A5653A3734FEFB564 /* KeyboardViewController.swift */,
                 EAB000000000000000000002 /* KeyboardTipsView.swift */,
                 EAB000000000000000000004 /* KeyboardPanelView.swift */,
-                EAB000000000000000000006 /* KeyboardCapitalizationView.swift */,
+                EAB000000000000000000006 /* KeyboardChoiceView.swift */,
 				B01000000000000000000001 /* PrivacyInfo.xcprivacy */,
 				BB53284C4A2E48DA948016B8 /* Info.plist */,
 				92EEE2A9D3856B50E2F10BF2 /* EmojiPicker.swift */,
@@ -320,6 +332,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B02000000000000000000000 /* PrivacyInfo.xcprivacy in Resources */,
+				B13000000000000000000000 /* PRIVACY.md in Resources */,
 				B11000000000000000000000 /* Brand.xcassets in Resources */,
 				0C71FC6999C647DE8854D6C9 /* Assets.xcassets in Resources */,
 			);
@@ -330,6 +343,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B02000000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
+				B13000000000000000000001 /* PRIVACY.md in Resources */,
 				B11000000000000000000001 /* Brand.xcassets in Resources */,
 				EBFDCE97CE25D0E50DB2062D /* Emoji.tsv in Resources */,
 				B6B1EBB99ACD445786DE6E9B /* BurmeseWords-LICENSE.txt in Resources */,
@@ -361,6 +375,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				0882EE9AAD1815D53061CCDE /* AppDelegate.swift in Sources */,
+				B13000000000000000000010 /* PrivacyPolicyTextView.swift in Sources */,
+				B15000000000000000000010 /* KeyboardHaptics.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -369,10 +385,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				52966F44E0EEC36AAF510923 /* KeyButton.swift in Sources */,
+				B13000000000000000000011 /* PrivacyPolicyTextView.swift in Sources */,
+				B15000000000000000000011 /* KeyboardHaptics.swift in Sources */,
 				F895B99EB29FF48250C15A88 /* KeyboardViewController.swift in Sources */,
                 EAB000000000000000000001 /* KeyboardTipsView.swift in Sources */,
                 EAB000000000000000000003 /* KeyboardPanelView.swift in Sources */,
-                EAB000000000000000000005 /* KeyboardCapitalizationView.swift in Sources */,
+                EAB000000000000000000005 /* KeyboardChoiceView.swift in Sources */,
 				D24B1F89DF7858278209C620 /* BurmeseComposition.swift in Sources */,
 				777F90BAD79D19F37AB68DC8 /* Completions.swift in Sources */,
 				EA290979DFA6445BB39DB7FE /* LearnedWords.swift in Sources */,

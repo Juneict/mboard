@@ -145,6 +145,11 @@ final class KeyboardViewController: UIInputViewController {
     private var symbolPage: Int?
     private var editor = BurmeseHostEditor()
     private var editHost: ProxyEditHost { ProxyEditHost(proxy: textDocumentProxy) }
+    private var hapticMode = HapticMode(defaults: .standard)
+    private lazy var keyFeedback: UIImpactFeedbackGenerator = {
+        if #available(iOS 17.5, *) { return UIImpactFeedbackGenerator(style: .light, view: board) }
+        return UIImpactFeedbackGenerator(style: .light)
+    }()
     private var numberRow = UserDefaults.standard.bool(forKey: "numberRow")
     private var englishNumberKeys = [KeyButton]()
     private var englishLetters = [KeyButton]()
@@ -282,6 +287,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         capitalizationStyle = CapitalizationStyle(defaults: .standard)
+        hapticMode = HapticMode(defaults: .standard)
         let savedNumberRow = UserDefaults.standard.bool(forKey: "numberRow")
         if numberRow != savedNumberRow {
             numberRow = savedNumberRow
@@ -336,6 +342,9 @@ final class KeyboardViewController: UIInputViewController {
         let capitalization = UIAction(title: "Auto-Capitalization") { [weak self] _ in
             self?.showCapitalizationPanel()
         }
+        let haptics = UIAction(title: "Haptic Feedback") { [weak self] _ in
+            self?.showHapticsPanel()
+        }
         let suggestions = UIAction(title: "Word Suggestions", state: wordSuggestions ? .on : .off) { [weak self] _ in
             guard let self else { return }
             wordSuggestions.toggle()
@@ -360,7 +369,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
         let settings = UIMenu(title: "Keyboard Settings", options: .displayInline,
-                              children: [capitalization, suggestions, numbers, learned])
+                              children: [capitalization, suggestions, haptics, numbers, learned])
         let tips = UIAction(title: language == .burmese ? "Burmese Typing" : "English Typing") { [weak self] _ in
             guard let self else { return }
             showKeyboardPanel(KeyboardTipsView(language: language))
@@ -369,8 +378,33 @@ final class KeyboardViewController: UIInputViewController {
                                           UIMenu(title: "Typing Tips", options: .displayInline, children: [tips])])
     }
 
+    private func showHapticsPanel() {
+        hapticMode = HapticMode(defaults: .standard)
+        let panel = KeyboardChoiceView(hapticMode: hapticMode, fullAccess: hasFullAccess,
+                                       onPrivacy: { [weak self] in self?.showPrivacyPanel() }) { [weak self] mode in
+            self?.hapticMode = mode
+            UserDefaults.standard.set(mode.rawValue, forKey: HapticMode.preferenceKey)
+        }
+        showKeyboardPanel(panel)
+    }
+
+    private func showPrivacyPanel() {
+        closeKeyboardPanel(resumingTyping: false)
+        let panel = KeyboardPanelView(title: "Privacy Policy", preferredPortraitHeight: 406)
+        let text = PrivacyPolicyTextView()
+        text.isScrollEnabled = false
+        text.isSelectable = false
+        panel.content.addArrangedSubview(text)
+        panel.backButton.accessibilityLabel = "Back to Haptic Feedback"
+        showKeyboardPanel(panel)
+        panel.onClose = { [weak self] in
+            self?.closeKeyboardPanel(resumingTyping: false)
+            self?.showHapticsPanel()
+        }
+    }
+
     private func showCapitalizationPanel() {
-        let panel = KeyboardCapitalizationView(selected: capitalizationStyle) { [weak self] style in
+        let panel = KeyboardChoiceView(selected: capitalizationStyle) { [weak self] style in
             guard let self else { return }
             capitalizationStyle = style
             UserDefaults.standard.set(style.rawValue, forKey: CapitalizationStyle.preferenceKey)
@@ -480,9 +514,17 @@ final class KeyboardViewController: UIInputViewController {
         repeatingDelete = nil
     }
 
+    private func playKeyFeedback(for mode: HapticMode = .everyKeypress) {
+        guard hapticMode == mode, KeyboardHaptics.isSupported, hasFullAccess else { return }
+        keyFeedback.impactOccurred()
+    }
+
     private func command(_ title: String, symbol: String? = nil, action: @escaping () -> Void) -> KeyButton {
         let button = KeyButton(title: title, symbol: symbol, modifier: true)
-        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        button.addAction(UIAction { [weak self] _ in
+            self?.playKeyFeedback()
+            action()
+        }, for: .touchUpInside)
         return button
     }
 
@@ -553,6 +595,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func setEnglishShift(lock: Bool) {
+        playKeyFeedback()
         let context = HostContext(textDocumentProxy)
         doubleSpace = DoubleSpaceShortcut()
         capsLockDocument = lock ? context.document : nil
@@ -578,6 +621,7 @@ final class KeyboardViewController: UIInputViewController {
         case .began:
             cancelGestures()
             keyPopup.show(letter.alternatives, for: key, in: board, defaultIndex: letter.defaultIndex, start: point)
+            if keyPopup.isChoosingAlternate(for: key) { playKeyFeedback(for: .alternatesOnly) }
         case .changed, .ended:
             guard keyPopup.isChoosingAlternate(for: key) else { return }
             keyPopup.track(point)
@@ -604,6 +648,7 @@ final class KeyboardViewController: UIInputViewController {
         switch gesture.state {
         case .began:
             cancelGestures()
+            playKeyFeedback()
             repeatingDelete = Timer.scheduledTimer(withTimeInterval: 0.085, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.backspace() }
             }
@@ -788,22 +833,22 @@ final class KeyboardViewController: UIInputViewController {
 
     private func returnKey() -> KeyButton {
         let action = isSearchingEmoji ? .search : currentReturnKey
-        let submit: () -> Void = { [weak self] in self?.tapReturn() }
-        if action == .search {
-            return command("Search", symbol: "magnifyingglass", action: submit)
-        }
         let title: String
-        switch language == .english ? action : .default {
-        case .go: title = "Go"
-        case .next: title = "Next"
-        case .done: title = "Done"
-        case .send: title = "Send"
-        case .join: title = "Join"
-        case .route: title = "Route"
-        case .continue: title = "Continue"
-        default: return command("Return", symbol: "return", action: submit)
+        var symbol: String?
+        switch (action, language) {
+        case (.search, _): (title, symbol) = ("Search", "magnifyingglass")
+        case (.go, .english): title = "Go"
+        case (.next, .english): title = "Next"
+        case (.done, .english): title = "Done"
+        case (.send, .english): title = "Send"
+        case (.join, .english): title = "Join"
+        case (.route, .english): title = "Route"
+        case (.continue, .english): title = "Continue"
+        default: (title, symbol) = ("Return", "return")
         }
-        return command(title, action: submit)
+        let button = KeyButton(title: title, symbol: symbol, modifier: true)
+        button.addTarget(self, action: #selector(tapReturn), for: .touchUpInside)
+        return button
     }
 
     @objc private func holdEmojiShortcut(_ gesture: UILongPressGestureRecognizer) {
@@ -830,9 +875,13 @@ final class KeyboardViewController: UIInputViewController {
         finishComposition()
         cancelGestures()
         guard emojiPicker == nil else { return }
+        playKeyFeedback()
         let picker = EmojiPicker(recent: recentEmoji, topInset: contentTopInset)
         picker.onInsert = { [weak self] in self?.insertEmoji($0) }
-        picker.onDelete = { [weak self] in self?.deleteFromHost() }
+        picker.onDelete = { [weak self] in
+            self?.playKeyFeedback()
+            self?.deleteFromHost()
+        }
         picker.onClose = { [weak self] in self?.closeEmoji() }
         picker.onSearchLayoutChange = { [weak self] in self?.updateEmojiLayout() }
         picker.translatesAutoresizingMaskIntoConstraints = false
@@ -894,6 +943,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func insertEmoji(_ value: String) {
+        playKeyFeedback()
         endEmojiSearchIfHostChanged()
         // An emoji result edits the host while keeping search available for more results.
         // Ignore synchronous callbacks and remember the resulting caret for later ones.
@@ -916,6 +966,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func insert(_ value: String) {
+        playKeyFeedback()
         endEmojiSearchIfHostChanged()
         doubleSpace = DoubleSpaceShortcut()
         if symbolPage != nil { typedOnSymbols = true }
@@ -1008,13 +1059,14 @@ final class KeyboardViewController: UIInputViewController {
         rebuild()
     }
 
-    private func tapReturn() {
+    @objc private func tapReturn() {
         endEmojiSearchIfHostChanged()
         guard canReturn else { return }
         let dismissAfterSearch = !isSearchingEmoji && textDocumentProxy.returnKeyType == .search
         let sendReturn = { [weak self] in
             guard let self else { return }
             self.insertLiteral("\n")
+            self.playKeyFeedback()
             if dismissAfterSearch { self.dismissKeyboard() }
         }
         if !isSearchingEmoji, editor.isMarked, let document = HostContext.identifier(textDocumentProxy) {

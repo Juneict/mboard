@@ -1,17 +1,76 @@
 import UIKit
 
-final class KeyboardCapitalizationView: KeyboardPanelView {
+final class KeyboardChoiceView: KeyboardPanelView {
     private weak var selectedButton: UIButton?
 
-    init(selected: CapitalizationStyle, onSelect: @escaping (CapitalizationStyle) -> Void) {
-        super.init(title: "Auto-Capitalization", preferredPortraitHeight: 406)
-        accessibilityIdentifier = "capitalizationPanel"
-        let explanation = label("All enabled modes capitalize sentence starts.", size: 14)
+    convenience init(selected: CapitalizationStyle, onSelect: @escaping (CapitalizationStyle) -> Void) {
+        self.init(title: "Auto-Capitalization", identifier: "capitalization", portraitHeight: 406,
+                  explanation: "All enabled modes capitalize sentence starts.",
+                  choices: CapitalizationStyle.allCases, selected: selected, describe: { style in
+            switch style {
+            case .off: return ("Off", "hello. see you soon.")
+            case .sentenceStarts: return ("Sentence starts only", "ဒီနေ့ team meeting")
+            case .firstEnglishWord: return ("First English word after Burmese", "ဒီနေ့ Team meeting")
+            case .everyEnglishWord: return ("Every English word in mixed text", "ဒီနေ့ Team Meeting")
+            }
+        }, onSelect: onSelect)
+    }
+
+    convenience init(hapticMode: HapticMode, fullAccess: Bool, onPrivacy: @escaping () -> Void, onSelect: @escaping (HapticMode) -> Void) {
+        let supported = KeyboardHaptics.isSupported
+        let message: String
+        let path: String?
+        let height: CGFloat
+        if !supported {
+            message = "Keyboard haptics are unavailable on this device."
+            path = nil
+            height = 275
+        } else if fullAccess {
+            message = "Allow Full Access is on."
+            path = nil
+            height = 380
+        } else {
+            message = "To feel key taps, turn on Allow Full Access."
+            path = "Settings → General → Keyboard → Keyboards → MBoard"
+            height = 396
+        }
+        self.init(title: "Haptic Feedback", identifier: "haptics", portraitHeight: height,
+                  explanation: message, settingsPath: path,
+                  choices: supported ? HapticMode.allCases : [], selected: hapticMode, describe: { mode in
+            switch mode {
+            case .everyKeypress: return ("Every Keypress", "One light tap when MBoard accepts a key.")
+            case .alternatesOnly: return ("Alternates Only", "One light tap when a held character’s alternate is ready.")
+            case .off: return ("Off", "Type without haptic feedback.")
+            }
+        }, onSelect: onSelect)
+        let privacy = UIButton(type: .system)
+        privacy.setTitle("Privacy Policy", for: .normal)
+        privacy.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
+        privacy.titleLabel?.adjustsFontForContentSizeCategory = true
+        privacy.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        privacy.addAction(UIAction { _ in onPrivacy() }, for: .primaryActionTriggered)
+        content.addArrangedSubview(privacy)
+    }
+
+    private init<Choice: RawRepresentable & Equatable>(title: String, identifier: String, portraitHeight: CGFloat,
+                 explanation text: String, settingsPath: String? = nil,
+                 choices values: [Choice], selected: Choice, describe: (Choice) -> (String, String),
+                 onSelect: @escaping (Choice) -> Void) where Choice.RawValue == String {
+        super.init(title: title, preferredPortraitHeight: portraitHeight)
+        accessibilityIdentifier = identifier + "Panel"
+        let explanation = label(text, size: 14)
         explanation.textAlignment = .center
         explanation.textColor = .secondaryLabel
         content.addArrangedSubview(explanation)
-        content.setCustomSpacing(12, after: explanation)
+        if let settingsPath {
+            let path = label(settingsPath, size: 13)
+            path.textAlignment = .center
+            path.textColor = .secondaryLabel
+            content.setCustomSpacing(8, after: explanation)
+            content.addArrangedSubview(path)
+        }
 
+        guard !values.isEmpty else { return }
         let choices = UIStackView()
         choices.axis = .vertical
         choices.backgroundColor = .secondarySystemGroupedBackground
@@ -20,26 +79,19 @@ final class KeyboardCapitalizationView: KeyboardPanelView {
         choices.clipsToBounds = true
         content.addArrangedSubview(choices)
 
-        for style in CapitalizationStyle.allCases {
-            let title: String
-            let example: String
-            switch style {
-            case .off: (title, example) = ("Off", "hello. see you soon.")
-            case .sentenceStarts: (title, example) = ("Sentence starts only", "ဒီနေ့ team meeting")
-            case .firstEnglishWord: (title, example) = ("First English word after Burmese", "ဒီနေ့ Team meeting")
-            case .everyEnglishWord: (title, example) = ("Every English word in mixed text", "ဒီနေ့ Team Meeting")
-            }
+        for (index, choice) in values.enumerated() {
+            let (title, example) = describe(choice)
             let button = UIButton(type: .custom)
-            button.isSelected = style == selected
+            button.isSelected = choice == selected
             if button.isSelected { selectedButton = button }
             button.addAction(UIAction { [weak self, weak button] _ in
                 guard let self, let button, !button.isSelected else { return }
                 selectedButton?.isSelected = false
                 button.isSelected = true
                 selectedButton = button
-                onSelect(style)
+                onSelect(choice)
             }, for: .primaryActionTriggered)
-            button.accessibilityIdentifier = "capitalization." + style.rawValue
+            button.accessibilityIdentifier = identifier + "." + choice.rawValue
             button.accessibilityLabel = title
             button.accessibilityValue = example
 
@@ -77,7 +129,7 @@ final class KeyboardCapitalizationView: KeyboardPanelView {
                 checkmark.widthAnchor.constraint(equalToConstant: 24),
                 button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
             ])
-            if style != .off {
+            if index > 0 {
                 let divider = UIView()
                 divider.backgroundColor = .separator
                 divider.isUserInteractionEnabled = false

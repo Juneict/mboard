@@ -217,7 +217,8 @@ final class TypingTests: XCTestCase {
             let mboard = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'MBoard,'")).firstMatch
             if mboard.waitForExistence(timeout: 2) { mboard.tap() }
         }
-        XCTAssertTrue(switches.firstMatch.waitForExistence(timeout: 3), "Enable MBoard in the simulator keyboard settings.")
+        // On a cold launch, iPadOS can show the input view before exposing its controls to XCTest.
+        XCTAssertTrue(switches.firstMatch.waitForExistence(timeout: 12), "Enable MBoard in the simulator keyboard settings.")
         let toggle = app.buttons["Switch to " + language]
         if toggle.exists { toggle.tap() }
         let destination = language == "English" ? "Burmese" : "English"
@@ -227,6 +228,105 @@ final class TypingTests: XCTestCase {
     private func openEmoji(in app: XCUIApplication) {
         let comma = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["key.,", "key.၊"])).firstMatch
         comma.press(forDuration: 0.55)
+    }
+
+    func testSetupLinksFollowInstructionsAndPolicyOpensLocally() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let table = app.tables.firstMatch
+        let settingsLink = table.cells["openSettings"]
+        let path = table.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Settings → General → Keyboard → Keyboards")).firstMatch
+        XCTAssertTrue(path.exists)
+        let keyboardInstruction = table.staticTexts["MBoard ထည့်ရန်"]
+        let hapticInstruction = table.staticTexts["Haptic Feedback သုံးချင်ရင်"]
+        XCTAssertTrue(table.staticTexts["Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။"].exists)
+        XCTAssertLessThan(path.frame.midY, keyboardInstruction.frame.midY)
+        let languageTip = table.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '🌐'")).firstMatch
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertTrue(table.staticTexts["စာရင်းထဲက MBoard ကို နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။"].exists)
+            XCTAssertLessThan(keyboardInstruction.frame.midY, hapticInstruction.frame.midY)
+            XCTAssertLessThan(hapticInstruction.frame.midY, languageTip.frame.midY)
+        } else {
+            XCTAssertFalse(hapticInstruction.exists)
+            XCTAssertFalse(table.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Allow Full Access'")).firstMatch.exists)
+            XCTAssertLessThan(keyboardInstruction.frame.midY, languageTip.frame.midY)
+        }
+        XCTAssertLessThan(languageTip.frame.midY, settingsLink.frame.midY)
+        XCTAssertEqual(table.staticTexts.matching(identifier: "Settings ဖွင့်ရန်").count, 1)
+        table.swipeUp()
+        let version = app.descendants(matching: .any)["setupVersion"]
+        XCTAssertTrue(version.label.hasPrefix("Version "))
+        XCTAssertGreaterThan(version.frame.height, 0)
+        XCTAssertTrue(app.frame.contains(version.frame))
+        XCTAssertGreaterThan(version.frame.midY, table.cells["support"].frame.midY)
+        table.cells["privacyPolicy"].tap()
+        XCTAssertTrue(app.navigationBars["Privacy Policy"].exists)
+        XCTAssertTrue(app.textViews["privacyPolicyText"].isHittable)
+    }
+
+    func testSetupShortcutOpensSettings() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        app.launch()
+        let link = app.cells["openSettings"]
+        if !link.isHittable { app.tables.firstMatch.swipeUp() }
+        link.tap()
+        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 5))
+    }
+
+    func testHapticModesPersistAcrossLanguagesAndRelaunch() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let field = app.textViews["practice"]
+        func openModes() {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons["Haptic Feedback"].tap()
+        }
+        let back = app.buttons["Back to Keyboard"]
+        let every = app.buttons["haptics.everyKeypress"]
+        let alternates = app.buttons["haptics.alternatesOnly"]
+        let off = app.buttons["haptics.off"]
+        app.launch()
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        openModes()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCTAssertTrue(app.staticTexts["Keyboard haptics are unavailable on this device."].exists)
+            XCTAssertFalse(every.exists)
+            app.buttons["Privacy Policy"].tap()
+            XCTAssertTrue(app.textViews["privacyPolicyText"].exists)
+            return
+        }
+        let original = try XCTUnwrap([every, alternates, off].first { $0.isSelected })
+        alternates.tap()
+        app.buttons["Privacy Policy"].tap()
+        let policy = app.textViews["privacyPolicyText"]
+        XCTAssertTrue(policy.exists)
+        XCTAssertTrue((policy.value as? String ?? policy.label).contains("ability to use the network"))
+        app.buttons["Back to Haptic Feedback"].tap()
+        XCTAssertTrue(alternates.isSelected)
+        back.tap()
+        app.buttons["key.က"].press(forDuration: 0.55)
+        XCTAssertEqual(field.value as? String, "ဥ")
+        app.buttons["Switch to English"].tap()
+        openModes()
+        XCTAssertTrue(alternates.isSelected)
+        off.tap()
+        back.tap()
+        app.terminate()
+        app.launch()
+        field.tap()
+        selectKeyboard("English", in: app)
+        openModes()
+        XCTAssertTrue(off.isSelected)
+        every.tap()
+        XCTAssertTrue(every.isSelected)
+        original.tap()
+        back.tap()
+        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.a'")).firstMatch.tap()
+        XCTAssertEqual((field.value as? String)?.lowercased(), "a")
     }
 
     func testNumberRowAndEnglishAlternates() {

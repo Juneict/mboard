@@ -81,6 +81,16 @@ struct DoubleSpaceShortcut {
     }
 }
 
+enum HapticMode: String, CaseIterable {
+    case everyKeypress, alternatesOnly, off
+
+    static let preferenceKey = "hapticFeedback"
+
+    init(defaults: UserDefaults) {
+        self = defaults.string(forKey: Self.preferenceKey).flatMap(Self.init(rawValue:)) ?? .everyKeypress
+    }
+}
+
 enum CapitalizationStyle: String, CaseIterable {
     case off, sentenceStarts, firstEnglishWord, everyEnglishWord
 
