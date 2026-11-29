@@ -2,6 +2,9 @@
 
 ## 0.1.2 — in development (build 13)
 
+- Taps between adjacent keys now register on the nearest key.
+- Burmese syllables that start with ေ now compose correctly in Safari search boxes and multiline web fields.
+- The Search key submits the current query and closes the keyboard so you can see the results.
 - Hold English letters for accents such as `ñ`, `ç` and `ü`. Holding E gives é in either Number Row setting.
 - Switch English and Burmese with the blue key beside Space. Tap the comma for punctuation. Hold to preview the smiley, then lift to open emoji.
 - Enable **Number Row** in the MBoard menu for one-tap digits in both languages. Tap for Myanmar digits in Burmese or ASCII digits in English. Hold a Burmese number-row key for the corresponding ASCII digit. Letter holds are reserved for character alternatives.

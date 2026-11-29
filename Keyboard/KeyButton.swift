@@ -15,7 +15,44 @@ enum KeyColors {
     static let ink = UIColor.label
 }
 
+/// Only the gaps between typing keys need additional hit testing. UIKit handles
+/// ordinary key hits, toolbar controls and gesture recognizers as usual.
+final class TypingKeyArea: UIStackView {
+    var keys: [KeyButton] = []
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hit = super.hitTest(point, with: event) else { return nil }
+        if hit is UIControl {
+            guard let key = hit as? KeyButton, !key.bounds.contains(key.convert(point, from: self)) else { return hit }
+        }
+        guard let first = keys.first, first.convert(point, from: self).y >= 0 else { return hit }
+
+        var nearest: KeyButton?
+        var bestDistance = CGFloat.infinity
+        for key in keys {
+            let local = key.convert(point, from: self)
+            guard key.point(inside: local, with: event) else { continue }
+            let dx = max(-local.x, local.x - key.bounds.width, 0)
+            let dy = max(-local.y, local.y - key.bounds.height, 0)
+            let distance = dx * dx + dy * dy
+            if distance < bestDistance {
+                nearest = key
+                bestDistance = distance
+            }
+        }
+        return nearest ?? hit
+    }
+}
+
 final class KeyButton: UIButton {
+    static let columnSpacing: CGFloat = 4
+    static let rowSpacing: CGFloat = 5
+
+    // Half a screen point covers rounding between neighboring key frames.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.insetBy(dx: -Self.columnSpacing / 2 - 0.5, dy: -Self.rowSpacing / 2 - 0.5).contains(point)
+    }
+
     var letter: LetterKey?
     private var emojiShortcut: UIImageView?
     var fill: UIColor = KeyColors.letter { didSet { updateFill() } }

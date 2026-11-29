@@ -214,7 +214,8 @@ protocol BurmeseEditHost {
 @MainActor
 struct BurmeseHostEditor {
     private var pending = BurmeseComposition()
-    private var isMarked = false
+    private(set) var isMarked = false
+    private var startsWithPrebaseVowel = false
     private var owner: HostContext?
     private var plainAnchor: String?
     private var emptyBoundary = false
@@ -222,12 +223,12 @@ struct BurmeseHostEditor {
     private var boundary: String? { markBoundary ?? (emptyBoundary ? "" : nil) }
 
     mutating func finish(in host: BurmeseEditHost) {
+        defer { self = BurmeseHostEditor() }
+        guard isMarked else { return }
         let context = host.context
-        if isMarked, owner?.document == context.document {
-            if owner == context { host.insert(pending.text) }
-            else { host.unmark() }
-        }
-        self = BurmeseHostEditor()
+        guard owner?.document == context.document else { return }
+        if owner == context { host.insert(pending.text) }
+        else { host.unmark() }
     }
 
     private func owns(_ context: HostContext) -> Bool {
@@ -334,6 +335,7 @@ struct BurmeseHostEditor {
             next.append(key)
         }
         if pending.isEmpty {
+            startsWithPrebaseVowel = key == "ေ"
             markBoundary = context.before
             emptyBoundary = context.before == nil && (!host.hasText || context.selection?.isEmpty == false)
         }
@@ -342,6 +344,12 @@ struct BurmeseHostEditor {
         host.mark(next.text)
         let updated = host.context
         guard updated.document == context.document else { self = BurmeseHostEditor(); return }
+        // A vowel-first syllable can change its leading scalars repeatedly.
+        // Web fields cannot reliably move the caret inside this grapheme.
+        if startsWithPrebaseVowel {
+            owner = updated
+            return
+        }
         // Finish a readable native mark within this key event. A later host
         // selection or Backspace must operate on ordinary selectable text.
         if let boundary {
@@ -366,10 +374,24 @@ struct BurmeseHostEditor {
     }
 
     mutating func backspace(in host: BurmeseEditHost) {
-        // Let UIKit handle a real selection even when the proxy previously
-        // hid it behind a marked range. Never regenerate a mark on Backspace.
-        let owned = owns(host.context)
-        if isMarked, owner?.document == host.context.document { host.unmark() }
+        let raw = host.context
+        // WebKit excludes the active mark from its surrounding text. An
+        // ordinary delete followed by a repair can then insert the base twice.
+        if startsWithPrebaseVowel, isMarked, owner == raw, raw.before == markBoundary,
+           raw.selection?.isEmpty != false {
+            pending.backspace()
+            host.mark(pending.text)
+            if pending.isEmpty {
+                host.unmark()
+                self = BurmeseHostEditor()
+            } else {
+                owner = host.context
+            }
+            return
+        }
+        // Leave real selections and edits outside the owned mark to the host.
+        let owned = owns(raw)
+        if isMarked, owner?.document == raw.document { host.unmark() }
         let active = pending
         let expectedAnchor = plainAnchor ?? boundary
         let before = host.context

@@ -238,6 +238,32 @@ final class TypingTests: XCTestCase {
         app.buttons["emoji.search.done"].tap()
     }
 
+    func testTapsBetweenVisibleKeysReachAnAdjacentKey() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        func key(_ letter: String) -> CGRect {
+            app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + letter)).firstMatch.frame
+        }
+        func tapGap(_ point: CGPoint, allowed: [String]) {
+            let before = (field.value as? String ?? "").lowercased()
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+            let after = (field.value as? String ?? "").lowercased()
+            XCTAssertTrue(allowed.contains { after == before + $0 }, "Unexpected text after gap tap: " + after)
+        }
+        selectKeyboard("English", in: app)
+        let e = key("e"), r = key("r"), d = key("d")
+        tapGap(CGPoint(x: (e.maxX + r.minX) / 2, y: e.midY), allowed: ["e", "r"])
+        tapGap(CGPoint(x: (max(e.minX, d.minX) + min(e.maxX, d.maxX)) / 2,
+                       y: (e.maxY + d.minY) / 2), allowed: ["e", "d"])
+        app.buttons["Space"].tap()
+        app.buttons["Switch to Burmese"].tap()
+        let na = key("န"), ma = key("မ")
+        tapGap(CGPoint(x: (na.maxX + ma.minX) / 2, y: na.midY), allowed: ["န", "မ"])
+    }
+
     func testMixedScriptSpacingInThePracticeField() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -695,6 +721,9 @@ final class TypingTests: XCTestCase {
             openEmoji(in: app)
             app.buttons["emoji.search.query"].tap()
             for letter in query { app.buttons["key." + String(letter)].tap() }
+            app.buttons["Search"].tap()
+            XCTAssertTrue(app.buttons["emoji.search.done"].isHittable)
+            XCTAssertEqual(field.value as? String, "")
             XCTAssertFalse(menu.exists)
             XCTAssertFalse(hide.exists)
             XCTAssertEqual(space.frame.height, normalKeyHeight, accuracy: 2)
@@ -785,6 +814,36 @@ final class TypingTests: XCTestCase {
         field.tap(withNumberOfTaps: 3, numberOfTouches: 1)
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue((field.value as? String ?? "").isEmpty)
+    }
+
+    func testBackspaceWhileVowelFirstSyllableIsActive() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        for key in ["ေ", "က", "ျ"] { app.buttons["key." + key].tap() }
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, "ကျ")
+        app.buttons["key.ာ"].tap()
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, "ကျာ ")
+    }
+
+    func testBurmeseKyawWithDotBelow() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+
+        for key in ["ေ", "က", "ျ", "ာ", "့"] {
+            app.buttons["key." + key].tap()
+        }
+        XCTAssertEqual((field.value as? String)?.unicodeScalars.map(\.value),
+                       [0x1000, 0x103B, 0x1031, 0x102C, 0x1037])
     }
 
     func testBurmeseAndEnglishInTextView() throws {

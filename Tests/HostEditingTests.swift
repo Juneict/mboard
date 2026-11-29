@@ -16,6 +16,7 @@ private final class EditingHost: BurmeseEditHost {
     var rejectedInput: String?
     var hidesLeftAfterDeletion = false
     private(set) var deletions = 0
+    private(set) var caretMoves = 0
 
     init(_ left: String = "", right: String = "") {
         self.left = left
@@ -43,6 +44,7 @@ private final class EditingHost: BurmeseEditHost {
         if text != rejectedInput { left += text }
     }
     func moveCaret(byUTF16 offset: Int) {
+        caretMoves += 1
         let text = (left + right) as NSString
         let position = min(max(0, left.utf16.count + offset), text.length)
         left = text.substring(to: position)
@@ -51,6 +53,7 @@ private final class EditingHost: BurmeseEditHost {
     func deleteBackward() {
         deletions += 1
         if selected != nil { selected = nil }
+        else if marked != nil { marked = nil }
         else if !left.isEmpty {
             if deletesScalar { left.unicodeScalars.removeLast() }
             else { left.removeLast() }
@@ -250,19 +253,60 @@ final class HostEditingTests: XCTestCase {
             guard fields.count == 2 else { return XCTFail("Malformed Gboard fixture: \(line)") }
             let taps = fields[0].unicodeScalars.split(separator: " ").map(String.init)
             let expected = fields[1] == "{empty}" ? "" : fields[1].replacingOccurrences(of: "{ZWNJ}", with: "\u{200C}")
-            for scalarDeletion in [false, true] {
-                let host = EditingHost("A ", right: " Z")
-                host.deletesScalar = scalarDeletion
-                var editor = BurmeseHostEditor()
-                for tap in taps {
-                    if tap == "⌫" { editor.backspace(in: host) }
-                    else { editor.type(tap, in: host) }
+            for excludesMark in [false, true] {
+                for scalarDeletion in [false, true] {
+                    let host = EditingHost("A ", right: " Z")
+                    host.deletesScalar = scalarDeletion
+                    host.excludesMark = excludesMark
+                    var editor = BurmeseHostEditor()
+                    for tap in taps {
+                        if tap == "⌫" { editor.backspace(in: host) }
+                        else { editor.type(tap, in: host) }
+                    }
+                    editor.finish(in: host)
+                    XCTAssertEqual(host.text.unicodeScalars.map(\.value),
+                                   ("A " + expected + " Z").unicodeScalars.map(\.value), String(fields[0]))
                 }
-                editor.finish(in: host)
-                XCTAssertEqual(host.text.unicodeScalars.map(\.value),
-                               ("A " + expected + " Z").unicodeScalars.map(\.value), String(fields[0]))
             }
         }
+    }
+
+    @MainActor func testVowelFirstSyllableUpdatesMarkedRangeWithoutMovingTheWebCaret() {
+        let cases = [(["ေ", "က"], "ကေ"), (["ေ", "မ", "ြ"], "မြေ"),
+                     (["ေ", "က", "ျ", "ာ", "့"], "ကျော့"), (["ေ", "က", "္", "က"], "က္ကေ")]
+        for (keys, expected) in cases {
+            let host = EditingHost("A ", right: " end")
+            host.excludesMark = true
+            var editor = BurmeseHostEditor()
+            for key in keys {
+                editor.type(key, in: host)
+                editor.check(host.context, in: host)
+            }
+            XCTAssertEqual(editor.contextForSuggestions(host.context).before, "A " + expected)
+            editor.finish(in: host)
+            XCTAssertEqual(host.text.unicodeScalars.map(\.value), ("A " + expected + " end").unicodeScalars.map(\.value))
+            XCTAssertNil(host.marked)
+            XCTAssertEqual(host.caretMoves, 0)
+            XCTAssertEqual(host.deletions, 0)
+        }
+    }
+
+    @MainActor func testBackspaceAndRetypeInWebMarkedSyllable() {
+        let host = EditingHost("left ", right: " right")
+        host.excludesMark = true
+        var editor = BurmeseHostEditor()
+        for key in ["ေ", "က", "ျ"] { editor.type(key, in: host) }
+        editor.backspace(in: host)
+        XCTAssertEqual(host.text, "left ကျ right")
+        editor.type("ာ", in: host)
+        editor.finish(in: host)
+        XCTAssertEqual(host.text, "left ကျာ right")
+        editor.type("ေ", in: host)
+        editor.backspace(in: host)
+        editor.backspace(in: host)
+        XCTAssertEqual(host.text, "left ကျာ right")
+        XCTAssertNil(host.marked)
+        XCTAssertEqual(host.deletions, 0)
     }
 
     @MainActor func testBackspaceInsideUnfinishedStackAfterSpace() async {
@@ -270,7 +314,6 @@ final class HostEditingTests: XCTestCase {
         var editor = BurmeseHostEditor()
         for key in ["ေ", "က", "္"] { editor.type(key, in: host) }
         // UIKit can delete its entire native marked range on the next Backspace.
-        XCTAssertNil(host.marked)
         editor.backspace(in: host)
         XCTAssertEqual(host.text.unicodeScalars.map(\.value), "မ \u{200C}ေက end".unicodeScalars.map(\.value))
     }

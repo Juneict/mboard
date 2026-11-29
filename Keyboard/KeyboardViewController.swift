@@ -95,7 +95,7 @@ private final class SuggestionButton: UIButton {
 final class KeyboardViewController: UIInputViewController {
     private let board = UIView()
     private let contentTopInset: CGFloat = 10
-    private let keyArea = UIStackView()
+    private let keyArea = TypingKeyArea()
     private let toolbar = UIStackView()
     private lazy var toolbarHeight = toolbar.heightAnchor.constraint(equalToConstant: 33)
     private let rows = UIStackView()
@@ -159,9 +159,11 @@ final class KeyboardViewController: UIInputViewController {
         keyArea.addArrangedSubview(toolbar)
         keyArea.addArrangedSubview(rows)
         keyArea.addArrangedSubview(bottom)
-        bottom.spacing = 4
+        bottom.spacing = KeyButton.columnSpacing
+        // The remote keyboard surface forwards touches only on painted pixels.
+        keyArea.backgroundColor = UIColor(white: 0.5, alpha: 0.015)
         keyArea.axis = .vertical
-        keyArea.spacing = 5
+        keyArea.spacing = KeyButton.rowSpacing
         keyArea.translatesAutoresizingMaskIntoConstraints = false
         board.addSubview(keyArea)
         let top = keyArea.topAnchor.constraint(equalTo: board.topAnchor, constant: contentTopInset)
@@ -183,7 +185,7 @@ final class KeyboardViewController: UIInputViewController {
         height = size
         rows.axis = .vertical
         rows.distribution = .fillEqually
-        rows.spacing = 5
+        rows.spacing = KeyButton.rowSpacing
         toolbar.isLayoutMarginsRelativeArrangement = true
         toolbar.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 7, bottom: 0, trailing: 7)
         toolbar.spacing = 3
@@ -580,6 +582,7 @@ final class KeyboardViewController: UIInputViewController {
         cancelGestures()
         bottomHeight?.isActive = false
         bottom.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        keyArea.keys.removeAll(keepingCapacity: true)
         englishNumberKeys.removeAll(keepingCapacity: true)
         englishLetters.removeAll(keepingCapacity: true)
         englishShiftButton = nil
@@ -597,9 +600,10 @@ final class KeyboardViewController: UIInputViewController {
                 return button
             }
             if language == .english { englishNumberKeys = buttons }
+            keyArea.keys.append(contentsOf: buttons)
             let row = UIStackView(arrangedSubviews: buttons)
             row.distribution = .fillEqually
-            row.spacing = 4
+            row.spacing = KeyButton.columnSpacing
             rows.addArrangedSubview(row)
         }
         for (i, letters) in letterRows.enumerated() {
@@ -635,9 +639,10 @@ final class KeyboardViewController: UIInputViewController {
                 buttons.insert(toggle, at: 0)
                 buttons.append(deleteKey())
             }
+            keyArea.keys.append(contentsOf: buttons)
             let row = UIStackView(arrangedSubviews: buttons)
             row.distribution = .fillEqually
-            row.spacing = 4
+            row.spacing = KeyButton.columnSpacing
             if language == .english && symbolPage == nil && i == 1 {
                 let inset = UILayoutGuide()
                 let wrapper = UIView()
@@ -706,9 +711,10 @@ final class KeyboardViewController: UIInputViewController {
         bottom.addArrangedSubview(letterButton(trailing))
         let action = isSearchingEmoji ? .search : currentReturnKey
         let enter = command(action == .search ? "Search" : "Return", symbol: action == .search ? "magnifyingglass" : "return") {
-            [weak self] in self?.insertLiteral("\n")
+            [weak self] in self?.tapReturn()
         }
         bottom.addArrangedSubview(enter)
+        keyArea.keys.append(contentsOf: bottom.arrangedSubviews.compactMap { $0 as? KeyButton })
         // Size against the letter layout so Space stays put on both symbol pages.
         let letterRowCount = language == .english ? 3 : KeyboardLayout.base.count
         let count = CGFloat(letterRowCount + (numberRow ? 1 : 0))
@@ -924,6 +930,28 @@ final class KeyboardViewController: UIInputViewController {
         manualShiftContext = nil
         shift = language == .english && englishShift(for: HostContext(textDocumentProxy))
         rebuild()
+    }
+
+    private func tapReturn() {
+        endEmojiSearchIfHostChanged()
+        let dismissAfterSearch = !isSearchingEmoji && textDocumentProxy.returnKeyType == .search
+        let sendReturn = { [weak self] in
+            guard let self else { return }
+            self.insertLiteral("\n")
+            if dismissAfterSearch { self.dismissKeyboard() }
+        }
+        if !isSearchingEmoji, editor.isMarked, let document = HostContext.identifier(textDocumentProxy) {
+            // WebKit treats Return in an active IME transaction as confirmation
+            // of the syllable. Send the host action after that edit is committed.
+            finishComposition()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.viewIfLoaded?.window != nil,
+                      HostContext.identifier(self.textDocumentProxy) == document else { return }
+                sendReturn()
+            }
+        } else {
+            sendReturn()
+        }
     }
 
     private func insertLiteral(_ value: String) {
