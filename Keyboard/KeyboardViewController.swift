@@ -673,7 +673,7 @@ final class KeyboardViewController: UIInputViewController {
             let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdComma(_:)))
             hold.minimumPressDuration = 0.35
             comma.addGestureRecognizer(hold)
-            comma.accessibilityHint = "Hold to open emoji."
+            comma.accessibilityHint = "Hold, then lift to open emoji."
             comma.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Open Emoji") { [weak self] _ in
                 self?.openEmoji()
                 return true
@@ -717,7 +717,19 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     @objc private func holdComma(_ gesture: UILongPressGestureRecognizer) {
-        if gesture.state == .began { openEmoji() }
+        guard let key = gesture.view as? KeyButton else { return }
+        switch gesture.state {
+        case .began:
+            cancelGestures()
+            let face = UIImage(systemName: "face.smiling", withConfiguration:
+                UIImage.SymbolConfiguration(pointSize: 28, weight: .medium))
+            keyPopup.show(["Emoji"], for: key, in: board, start: gesture.location(in: board), symbol: face)
+        case .ended:
+            if keyPopup.isChoosingAlternate(for: key) { openEmoji() }
+        case .cancelled, .failed:
+            if keyPopup.isChoosingAlternate(for: key) { keyPopup.dismiss() }
+        default: break
+        }
     }
 
     private func openEmoji() {

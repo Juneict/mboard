@@ -44,7 +44,7 @@ iOS uses its system keyboard in secure fields and in apps that require it.
 
 ## Changes on the development branch after 0.1.1
 
-The blue **abc** or **ကခ** key is beside Space. Hold the comma key with the smiley above **,** or **၊** to open emoji. On English letters, hold and slide for accents, or hold and release **n** for **ñ**.
+The blue **abc** or **ကခ** key is beside Space. Hold **,** or **၊** until the larger smiley appears, then lift to open emoji. On English letters, hold and slide for accents, or hold and release **n** for **ñ**.
 
 Turn on **Number Row** in the MBoard menu to type **1–0** in English or **၁–၀** in Burmese. Hold a Burmese number-row key for the English digit, such as **၂ → 2**. Letter holds give the same characters with the row on or off. For example, tap **၁ ၂ ၀ ၀** and hold **ဝ** to type **၁၂၀၀ကျပ်**. On English, manual Shift changes the digit row to punctuation. Automatic capitalization and Caps Lock keep the digits.
 

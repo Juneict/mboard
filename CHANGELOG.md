@@ -3,7 +3,7 @@
 ## Unreleased, after 0.1.1
 
 - Hold English letters for accents such as `ñ`, `ç` and `ü`. Holding E gives é in either Number Row setting.
-- Switch English and Burmese with the blue key beside Space. Tap the comma below the smiley for punctuation or hold it for emoji.
+- Switch English and Burmese with the blue key beside Space. Tap the comma for punctuation. Hold to preview the smiley, then lift to open emoji.
 - Enable **Number Row** in the MBoard menu for one-tap digits in both languages. Tap for Myanmar digits in Burmese or ASCII digits in English. Hold a Burmese number-row key for the corresponding ASCII digit. Letter holds are reserved for character alternatives.
 
 ## 0.1.1 — upcoming App Store update

@@ -100,6 +100,7 @@ final class KeyPopup: UIView {
     private var cell = CGSize.zero
 
     var isChoosingAlternate: Bool { holdStart != nil }
+    func isChoosingAlternate(for key: KeyButton) -> Bool { source === key && isChoosingAlternate }
     var selectedAlternate: String? { isChoosingAlternate ? options[selected] : nil }
 
     init() {
@@ -117,7 +118,7 @@ final class KeyPopup: UIView {
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
     func show(_ values: [String], for key: KeyButton, in board: UIView,
-              defaultIndex: Int = 0, start: CGPoint? = nil) {
+              defaultIndex: Int = 0, start: CGPoint? = nil, symbol: UIImage? = nil) {
         let keyFrame = key.convert(key.bounds, to: board)
         let availableWidth = board.bounds.width - 4
         guard availableWidth > 0, values.indices.contains(defaultIndex) else { return }
@@ -155,8 +156,14 @@ final class KeyPopup: UIView {
             let label = labels[index]
             label.frame = CGRect(x: CGFloat(index % columns) * cell.width,
                                  y: CGFloat(menuRow(index / columns)) * cell.height, width: cell.width, height: cell.height)
-            label.text = LetterKey.label(for: value)
             label.font = KeyButton.labelFont(for: value, size: 31)
+            if let symbol {
+                let attachment = NSTextAttachment(image: symbol)
+                attachment.bounds = CGRect(origin: CGPoint(x: 0, y: label.font.descender), size: symbol.size)
+                label.attributedText = NSAttributedString(attachment: attachment)
+            } else {
+                label.text = LetterKey.label(for: value)
+            }
             label.isHidden = false
             label.backgroundColor = index == selected && values.count > 1 ? KeyColors.pressed : .clear
         }
