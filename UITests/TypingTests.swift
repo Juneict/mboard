@@ -1,6 +1,40 @@
 import XCTest
 
 final class TypingTests: XCTestCase {
+    func testNumericFieldKeepsManuallyChosenLettersAfterEmojiSearch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["MBOARD_TEST_KEYBOARD_TYPE"] = String(UIKeyboardType.numbersAndPunctuation.rawValue)
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        XCTAssertTrue(app.buttons["key.က"].exists)
+        app.buttons["Switch to English"].tap()
+        app.buttons["key.1"].tap()
+        app.buttons["Show letters"].tap()
+        openEmoji(in: app)
+        app.buttons["emoji.search.query"].tap()
+        app.buttons["emoji.search.done"].tap()
+        app.buttons["key.a"].tap()
+        XCTAssertEqual(field.value as? String, "1a")
+    }
+
+    func testEnglishEmailPunctuationRespectsExplicitLanguageChoice() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["MBOARD_TEST_KEYBOARD_TYPE"] = String(UIKeyboardType.emailAddress.rawValue)
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        XCTAssertTrue(app.buttons["key.၊"].exists)
+        app.buttons["Switch to English"].tap()
+        for key in ["a", "@", "b", ".", "c"] { app.buttons["key." + key].tap() }
+        app.buttons["Space"].doubleTap()
+        XCTAssertEqual(field.value as? String, "a@b.c  ")
+    }
+
     func testLogoMenuLanguageTipsAndHideKeyboard() {
         continueAfterFailure = false
         let app = XCUIApplication()

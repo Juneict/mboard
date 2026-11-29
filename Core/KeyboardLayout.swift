@@ -172,22 +172,29 @@ struct LetterKey {
 }
 
 enum EnglishFieldLayout {
-    case text, email, url, social, numbers
+    case text, email, url, social, numbers, decimal
 
     var letterPunctuation: (leading: String, trailing: LetterKey) {
         switch self {
         case .email: return ("@", KeyboardLayout.period)
         case .url: return ("/", KeyboardLayout.period)
         case .social: return ("@", LetterKey("#"))
-        case .text, .numbers: return (",", KeyboardLayout.period)
+        case .text, .numbers, .decimal: return (",", KeyboardLayout.period)
         }
     }
 
-    var usesSentenceEnding: Bool {
+    var usesSentenceShortcuts: Bool {
         switch self {
-        case .email, .url, .numbers: return false
+        case .email, .url, .numbers, .decimal: return false
         case .text, .social: return true
         }
+    }
+
+    var startsOnSymbols: Bool { self == .numbers || self == .decimal }
+
+    func firstSymbolPunctuation(locale: Locale) -> (leading: String, trailing: LetterKey) {
+        let separator = self == .decimal ? (locale.decimalSeparator ?? ".") : "."
+        return (separator == "," ? "." : ",", LetterKey(separator))
     }
 }
 

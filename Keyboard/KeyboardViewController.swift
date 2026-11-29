@@ -6,7 +6,8 @@ private extension EnglishFieldLayout {
         case .emailAddress: self = .email
         case .URL: self = .url
         case .twitter: self = .social
-        case .numbersAndPunctuation, .numberPad, .asciiCapableNumberPad, .decimalPad: self = .numbers
+        case .decimalPad: self = .decimal
+        case .numbersAndPunctuation, .numberPad, .asciiCapableNumberPad: self = .numbers
         default: self = .text
         }
     }
@@ -166,7 +167,7 @@ final class KeyboardViewController: UIInputViewController {
     private var fieldLayout = EnglishFieldLayout.text
 
     private var initialSymbolPage: Int? {
-        language == .english && !isSearchingEmoji && fieldLayout == .numbers ? 1 : nil
+        language == .english && !isSearchingEmoji && fieldLayout.startsOnSymbols ? 1 : nil
     }
 
     private func updateHostLayout(document: UUID?) {
@@ -421,10 +422,7 @@ final class KeyboardViewController: UIInputViewController {
         if caseChoice?.action(at: context) == .retryLowercase { return false }
         guard !isSearchingEmoji else { return false }
         let proxy = textDocumentProxy
-        switch proxy.keyboardType {
-        case .emailAddress, .URL, .numberPad, .decimalPad, .phonePad: return false
-        default: break
-        }
+        guard fieldLayout.usesSentenceShortcuts, proxy.keyboardType != .phonePad else { return false }
         let mode: EnglishCapitalization
         switch proxy.autocapitalizationType {
         case .some(.none): mode = .none
@@ -722,6 +720,8 @@ final class KeyboardViewController: UIInputViewController {
         case 2: punctuation = ("<", LetterKey(">"))
         case nil where language == .burmese: punctuation = ("၊", LetterKey("။"))
         case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
+        case 1 where language == .english && !isSearchingEmoji:
+            punctuation = fieldLayout.firstSymbolPunctuation(locale: .current)
         default: punctuation = (",", LetterKey("."))
         }
         let offersEmoji = symbolPage == nil && !isSearchingEmoji
@@ -847,7 +847,7 @@ final class KeyboardViewController: UIInputViewController {
             pickerBottom = constraint
             keyArea.isHidden = !isSearchingEmoji
             manualShiftContext = nil
-            symbolPage = initialSymbolPage
+            symbolPage = nil
             shift = language == .english && englishShift(for: HostContext(textDocumentProxy))
             rebuild()
         }
@@ -869,7 +869,8 @@ final class KeyboardViewController: UIInputViewController {
         if wasSearching {
             capsLockDocument = nil
             manualShiftContext = nil
-            symbolPage = initialSymbolPage
+            // Emoji is opened from letters, including after an explicit ABC in a numeric field.
+            symbolPage = nil
             shift = language == .english && englishShift(for: HostContext(textDocumentProxy))
             rebuild()
         }
@@ -968,7 +969,7 @@ final class KeyboardViewController: UIInputViewController {
             finishComposition()
             let proxy = textDocumentProxy
             let edit = capitalizePronoun(before: " ", at: HostContext(proxy))
-            if (language == .burmese || fieldLayout.usesSentenceEnding),
+            if (language == .burmese || fieldLayout.usesSentenceShortcuts),
                let separator = doubleSpace.separator(for: language, at: edit.context) {
                 caseChoice = nil
                 typingHistory.observe(edit.context)

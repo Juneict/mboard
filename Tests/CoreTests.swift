@@ -6,12 +6,22 @@ final class CoreTests: XCTestCase {
         let cases: [(EnglishFieldLayout, String, String, Bool)] = [
             (.text, ",", ".", true), (.email, "@", ".", false),
             (.url, "/", ".", false), (.social, "@", "#", true),
-            (.numbers, ",", ".", false)
+            (.numbers, ",", ".", false), (.decimal, ",", ".", false)
         ]
         for (layout, leading, trailing, sentenceEnding) in cases {
             XCTAssertEqual(layout.letterPunctuation.leading, leading)
             XCTAssertEqual(layout.letterPunctuation.trailing.text, trailing)
-            XCTAssertEqual(layout.usesSentenceEnding, sentenceEnding)
+            XCTAssertEqual(layout.usesSentenceShortcuts, sentenceEnding)
+        }
+    }
+
+    func testDecimalFieldUsesLocaleSeparatorOnFirstSymbolPage() {
+        for (identifier, separator) in [("en_US", "."), ("de_DE", ","), ("ar_EG@numbers=arab", "٫")] {
+            let locale = Locale(identifier: identifier)
+            let keys = EnglishFieldLayout.decimal.firstSymbolPunctuation(locale: locale)
+            XCTAssertEqual(keys.trailing.text, separator)
+            XCTAssertNotEqual(keys.leading, separator)
+            XCTAssertEqual(EnglishFieldLayout.numbers.firstSymbolPunctuation(locale: locale).trailing.text, ".")
         }
     }
 

@@ -43,6 +43,12 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
         navigationItem.titleView = makeTitleView()
         editor.accessibilityLabel = "စာရိုက်စမ်းရန်"
         editor.accessibilityIdentifier = "practice"
+        #if DEBUG && targetEnvironment(simulator)
+        if let raw = ProcessInfo.processInfo.environment["MBOARD_TEST_KEYBOARD_TYPE"],
+           let value = Int(raw), let type = UIKeyboardType(rawValue: value) {
+            editor.keyboardType = type
+        }
+        #endif
         editor.font = .preferredFont(forTextStyle: .title3)
         editor.adjustsFontForContentSizeCategory = true
         editor.textColor = .label
