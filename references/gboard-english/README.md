@@ -18,7 +18,7 @@ The highlighted defaults were 3, à, and comma respectively. These three menus w
 
 ### MBoard’s English letter holds
 
-The iOS 27.2 simulator’s English keyboard resource (`TextInput_en.bundle/Keyboard-en.plist`) lists lower- and uppercase alternates for A, C, D, E, G, H, I, K, L, N, O, R, S, T, U, W, Y and Z. MBoard uses these character sets and keeps the captured Gboard choices in place on A and E when the number row is off. The English resource supplies independent uppercase choices for the dotless i and sharp s keys, including `İ` and `ẞ`.
+The iOS 27.2 simulator’s English keyboard resource (`TextInput_en.bundle/Keyboard-en.plist`) lists lower- and uppercase alternates for A, C, D, E, G, H, I, K, L, N, O, R, S, T, U, W, Y and Z. MBoard uses these character sets. Holding A defaults to à and E to é. Digits are entered by tap, and the Number Row setting controls the extra row. The English resource supplies independent uppercase choices for the dotless i and sharp s keys, including `İ` and `ẞ`.
 
 ## Emoji picker
 

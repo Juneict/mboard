@@ -139,24 +139,24 @@ final class TypingTests: XCTestCase {
         let startedEnabled = one.exists
         if startedEnabled { toggleRow() }
         defer {
-            if one.exists != startedEnabled { toggleRow() }
+            if (one.exists || app.buttons["numberRow.၁"].exists) != startedEnabled { toggleRow() }
         }
 
         func english(_ letter: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + letter)).firstMatch
         }
         english("e").press(forDuration: 0.55)
-        XCTAssertEqual(field.value as? String, "3")
+        XCTAssertEqual((field.value as? String)?.lowercased(), "é")
         english("n").press(forDuration: 0.55)
         english("c").press(forDuration: 0.55)
-        XCTAssertEqual((field.value as? String)?.lowercased(), "3ñç")
-        let e = english("e").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        e.press(forDuration: 0.55, thenDragTo: e.withOffset(CGVector(dx: 54, dy: 0)))
-        XCTAssertEqual((field.value as? String)?.lowercased(), "3ñçé")
+        XCTAssertEqual((field.value as? String)?.lowercased(), "éñç")
+        let a = english("a").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        a.press(forDuration: 0.55, thenDragTo: a.withOffset(CGVector(dx: 54, dy: 0)))
+        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá")
         toggleRow()
         one.tap()
         english("e").press(forDuration: 0.55)
-        XCTAssertEqual((field.value as? String)?.lowercased(), "3ñçé1é")
+        XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá1é")
         app.buttons["Shift"].tap()
         app.buttons["key.!"].tap()
         XCTAssertTrue(one.isHittable)
@@ -172,16 +172,16 @@ final class TypingTests: XCTestCase {
         app.buttons["Back to Keyboard"].tap()
         XCTAssertEqual(field.value as? String, beforeEmoji)
         switchKey.tap()
-        for key in ["1", "2", "0", "0"] { app.buttons["key." + key].tap() }
+        for key in ["၁", "၂", "၀", "၀"] { app.buttons["numberRow." + key].tap() }
         app.buttons["key.ဝ"].press(forDuration: 0.55)
-        app.buttons["key.2"].press(forDuration: 0.55)
-        XCTAssertTrue((field.value as? String ?? "").hasSuffix(",1200ကျပ်၂"))
+        XCTAssertTrue((field.value as? String ?? "").hasSuffix(",၁၂၀၀ကျပ်"))
         let original = app.buttons["Space"].frame
         app.buttons["Show symbols"].tap()
         XCTAssertEqual(app.buttons["Space"].frame.minY, original.minY, accuracy: 1)
-        XCTAssertFalse(one.exists)
+        XCTAssertFalse(app.buttons["numberRow.၁"].exists)
+        XCTAssertTrue(app.buttons["key.၁"].isHittable)
         app.buttons["Show letters"].tap()
-        XCTAssertTrue(one.isHittable)
+        XCTAssertTrue(app.buttons["numberRow.၁"].isHittable)
     }
 
     func testNumberRowInCompactBurmeseAndAfterRelaunch() {
@@ -191,7 +191,7 @@ final class TypingTests: XCTestCase {
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("Burmese", in: app)
-        let one = app.buttons["key.1"]
+        let one = app.buttons["numberRow.၁"]
         let wasEnabled = one.exists
         if !wasEnabled {
             app.buttons["MBoard Menu"].tap()
@@ -209,12 +209,16 @@ final class TypingTests: XCTestCase {
         field.tap()
         selectKeyboard("Burmese", in: app)
         XCTAssertTrue(one.isHittable)
+        let portrait = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        portrait.name = "Burmese Number Row and emoji shortcut"
+        portrait.lifetime = .keepAlways
+        add(portrait)
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(one.isHittable)
         XCTAssertGreaterThan(app.buttons["MBoard Menu"].frame.minY, 45)
         one.tap()
         app.buttons["key.ဝ"].press(forDuration: 0.55)
-        XCTAssertEqual(field.value as? String, "1ကျပ်")
+        XCTAssertEqual(field.value as? String, "၁ကျပ်")
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = "Burmese Number Row in landscape"
         attachment.lifetime = .keepAlways
@@ -222,8 +226,8 @@ final class TypingTests: XCTestCase {
         openEmoji(in: app)
         app.buttons["emoji.search.query"].tap()
         one.tap()
-        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "1")
-        XCTAssertEqual(field.value as? String, "1ကျပ်")
+        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "၁")
+        XCTAssertEqual(field.value as? String, "၁ကျပ်")
         app.buttons["emoji.search.done"].tap()
     }
 
@@ -287,15 +291,16 @@ final class TypingTests: XCTestCase {
         na.press(forDuration: 0.6, thenDragTo: na.withOffset(CGVector(dx: 110, dy: 0)))
         XCTAssertEqual(field.value as? String, "ဥ တက္ကန္န")
 
-        // The top-row ဂ menu already offered ASCII 8 one cell left of its default.
+        // Top-row holds choose characters and still allow sliding to a stacked consonant.
         let gaKey = app.buttons["key.ဂ"]
-        let nearTop = gaKey.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
-        nearTop.press(forDuration: 0.6, thenDragTo: nearTop.withOffset(CGVector(dx: -54, dy: 0)))
-        XCTAssertEqual(field.value as? String, "ဥ တက္ကန္န8")
+        gaKey.press(forDuration: 0.55)
+        XCTAssertEqual(field.value as? String, "ဥ တက္ကန္နၔ")
         let ga = gaKey.coordinate(withNormalizedOffset: center)
-        let upperRow = ga.withOffset(CGVector(dx: -54, dy: -gaKey.frame.height * 1.2))
-        ga.press(forDuration: 0.6, thenDragTo: upperRow)
-        XCTAssertEqual(field.value as? String, "ဥ တက္ကန္န8ဂ္ဃ")
+        let cellWidth = min(60, max(51, gaKey.frame.width + 14))
+        let menuRight = min(app.frame.maxX - 2, gaKey.frame.midX + 2.5 * cellWidth)
+        let lastColumn = menuRight - cellWidth / 2 - gaKey.frame.midX
+        ga.press(forDuration: 0.6, thenDragTo: ga.withOffset(CGVector(dx: lastColumn, dy: 0)))
+        XCTAssertEqual(field.value as? String, "ဥ တက္ကန္နၔဂ္ဃ")
     }
 
     func testEnglishCorrectionsAndPersonalContextStayCentered() throws {

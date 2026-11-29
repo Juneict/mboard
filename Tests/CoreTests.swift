@@ -153,7 +153,7 @@ final class CoreTests: XCTestCase {
     func testEnglishReferenceHolds() {
         let rows = KeyboardLayout.letters(.english, shift: false)
         XCTAssertEqual(rows.map(\.count), [10, 9, 7])
-        for (key, expected) in [(rows[0][2], "3"), (rows[1][0], "à"), (KeyboardLayout.period, ",")] {
+        for (key, expected) in [(rows[0][2], "é"), (rows[1][0], "à"), (KeyboardLayout.period, ",")] {
             XCTAssertEqual(key.alternatives[key.defaultIndex], expected)
         }
         XCTAssertTrue(rows[0][2].alternatives.contains("é"))
@@ -161,37 +161,24 @@ final class CoreTests: XCTestCase {
 
     func testEnglishAccentsAndOptionalNumberRow() {
         for shift in [false, true] {
-            for enabled in [false, true] {
-                let rows = KeyboardLayout.letters(.english, shift: shift, numberRow: enabled)
-                for (key, digit) in zip(rows[0], "1234567890") {
-                    XCTAssertEqual(key.hint, enabled ? nil : String(digit))
-                    if !enabled { XCTAssertEqual(key.alternatives[key.defaultIndex], String(digit)) }
-                }
-                let e = rows[0][2]
-                let u = rows[0][6]
-                let s = rows[1][1]
-                XCTAssertTrue(u.alternatives.contains(shift ? "Ü" : "ü"))
-                XCTAssertTrue(s.alternatives.contains(shift ? "ẞ" : "ß"))
-                XCTAssertTrue(rows[0][7].alternatives.contains(shift ? "İ" : "ı"))
-                XCTAssertEqual(e.alternatives[e.defaultIndex], enabled ? (shift ? "É" : "é") : "3")
-                for key in rows.joined() {
+            let rows = KeyboardLayout.letters(.english, shift: shift)
+            XCTAssertTrue(rows[0][6].alternatives.contains(shift ? "Ü" : "ü"))
+            XCTAssertTrue(rows[1][1].alternatives.contains(shift ? "ẞ" : "ß"))
+            XCTAssertTrue(rows[0][7].alternatives.contains(shift ? "İ" : "ı"))
+            XCTAssertEqual(rows[0][2].alternatives[rows[0][2].defaultIndex], shift ? "É" : "é")
+            for language in [Language.english, .burmese] {
+                for key in KeyboardLayout.letters(language, shift: shift).joined() {
                     XCTAssertEqual(Set(key.alternatives).count, key.alternatives.count)
+                    XCTAssertFalse(key.alternatives.contains { $0.contains(where: \.isNumber) })
                 }
             }
         }
-        let myanmar = KeyboardLayout.numberKeys(.burmese, punctuation: false)
-        XCTAssertEqual(myanmar.map(\.text).joined(), "1234567890")
-        XCTAssertEqual(myanmar.flatMap(\.alternatives).joined(), "၁၂၃၄၅၆၇၈၉၀")
-        XCTAssertEqual(KeyboardLayout.numberKeys(.english, punctuation: true).map(\.text).joined(), "!@#$%^&*()")
-        for shift in [false, true] {
-            let off = KeyboardLayout.letters(.burmese, shift: shift).joined()
-            let on = KeyboardLayout.letters(.burmese, shift: shift, numberRow: true).joined()
-            for (before, after) in zip(off, on) {
-                XCTAssertEqual(before.text, after.text)
-                XCTAssertEqual(before.alternatives, after.alternatives)
-                XCTAssertEqual(before.defaultIndex, after.defaultIndex)
-            }
+        for (language, expected) in [(Language.burmese, "၁၂၃၄၅၆၇၈၉၀"), (.english, "1234567890")] {
+            let digits = KeyboardLayout.numberKeys(language, punctuation: false)
+            XCTAssertEqual(digits.map(\.text).joined(), expected)
+            XCTAssertTrue(digits.allSatisfy { $0.alternatives.isEmpty })
         }
+        XCTAssertEqual(KeyboardLayout.numberKeys(.english, punctuation: true).map(\.text).joined(), "!@#$%^&*()")
     }
 
     func testEnglishCapitalizationUsesTheInsertionPointAndFieldMode() {
@@ -272,7 +259,7 @@ final class CoreTests: XCTestCase {
                 XCTAssertEqual(Set(key.alternatives).count, key.alternatives.count)
                 let original = row == 0 ? KeyboardLayout.topHolds[col] : [KeyboardLayout.shifted[row][col]]
                 XCTAssertTrue(key.alternatives.starts(with: original))
-                XCTAssertEqual(key.defaultIndex, row == 0 ? KeyboardLayout.defaults[col] : 0)
+                XCTAssertEqual(key.defaultIndex, 0)
             }
         }
     }

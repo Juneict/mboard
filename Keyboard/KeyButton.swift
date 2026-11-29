@@ -17,6 +17,7 @@ enum KeyColors {
 
 final class KeyButton: UIButton {
     var letter: LetterKey?
+    private var emojiShortcut: UIImageView?
     var fill: UIColor = KeyColors.letter { didSet { updateFill() } }
     override var isHighlighted: Bool { didSet { updateFill() } }
     private func updateFill() {
@@ -24,7 +25,7 @@ final class KeyButton: UIButton {
         layer.shadowOpacity = fill == .clear || isHighlighted ? 0 : 0.18
     }
 
-    init(title: String, symbol: String? = nil, modifier: Bool = false, hint: String? = nil) {
+    init(title: String, symbol: String? = nil, modifier: Bool = false) {
         super.init(frame: .zero)
         fill = modifier ? KeyColors.modifier : KeyColors.letter
         layer.cornerRadius = 8
@@ -52,17 +53,6 @@ final class KeyButton: UIButton {
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         setContentHuggingPriority(.defaultLow, for: .horizontal)
         updateFill()
-        if let hint {
-            let label = UILabel()
-            label.font = .systemFont(ofSize: 9, weight: .medium)
-            label.textColor = .secondaryLabel
-            label.text = hint
-            label.isAccessibilityElement = false
-            label.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(label)
-            NSLayoutConstraint.activate([label.topAnchor.constraint(equalTo: topAnchor, constant: 1),
-                                         label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -3)])
-        }
     }
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
@@ -72,8 +62,26 @@ final class KeyButton: UIButton {
         return .systemFont(ofSize: isMyanmar ? (size * 0.83).rounded() : size)
     }
 
+    func showEmojiShortcut() {
+        let symbol = UIImage(systemName: "face.smiling", withConfiguration:
+            UIImage.SymbolConfiguration(pointSize: 22, weight: .medium))
+        let face = UIImageView(image: symbol)
+        face.contentMode = .scaleAspectFit
+        face.isAccessibilityElement = false
+        addSubview(face)
+        emojiShortcut = face
+        setNeedsLayout()
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
+        if let face = emojiShortcut {
+            let side = min(22, bounds.width * 0.76, bounds.height * 0.47)
+            let top = (bounds.height - side) * 0.14
+            face.frame = CGRect(x: bounds.midX - side / 2, y: top, width: side, height: side)
+            let textTop = face.frame.maxY
+            titleLabel?.frame = CGRect(x: 0, y: textTop, width: bounds.width, height: bounds.height - textTop)
+        }
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
     }
 }

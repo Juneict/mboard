@@ -441,7 +441,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func letterButton(_ letter: LetterKey) -> KeyButton {
-        let button = KeyButton(title: LetterKey.label(for: letter.text), hint: letter.hint)
+        let button = KeyButton(title: LetterKey.label(for: letter.text))
         configureLetter(button, letter)
         button.addTarget(self, action: #selector(showPreview(_:)), for: [.touchDown, .touchDragEnter])
         button.addTarget(self, action: #selector(releasePreview(_:)), for: [.touchDragExit, .touchUpInside, .touchUpOutside, .touchCancel])
@@ -480,7 +480,7 @@ final class KeyboardViewController: UIInputViewController {
             let numbers = KeyboardLayout.numberKeys(.english, punctuation: numberRowShowsPunctuation)
             for (button, number) in zip(englishNumberKeys, numbers) { configureLetter(button, number) }
         }
-        let letters = KeyboardLayout.letters(.english, shift: shift, numberRow: numberRow).joined()
+        let letters = KeyboardLayout.letters(.english, shift: shift).joined()
         for (button, letter) in zip(englishLetters, letters) { configureLetter(button, letter) }
         updateShiftButton()
     }
@@ -578,9 +578,14 @@ final class KeyboardViewController: UIInputViewController {
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let digitsLabel = language == .burmese ? "၁၂၃" : "123"
         let letterRows = symbolPage.map { KeyboardLayout.symbols(language, second: $0 == 2) }
-            ?? KeyboardLayout.letters(language, shift: shift, numberRow: numberRow)
+            ?? KeyboardLayout.letters(language, shift: shift)
         if numberRow && symbolPage == nil {
-            let buttons = KeyboardLayout.numberKeys(language, punctuation: numberRowShowsPunctuation).map(letterButton)
+            let buttons = KeyboardLayout.numberKeys(language, punctuation: numberRowShowsPunctuation).map { digit in
+                let button = letterButton(digit)
+                // Shift also displays Myanmar digits on the character row below.
+                if language == .burmese { button.accessibilityIdentifier = "numberRow." + digit.text }
+                return button
+            }
             if language == .english { englishNumberKeys = buttons }
             let row = UIStackView(arrangedSubviews: buttons)
             row.distribution = .fillEqually
@@ -662,8 +667,9 @@ final class KeyboardViewController: UIInputViewController {
         }
         let punctuation = symbolPage == 2 ? ["<",">"] : language == .burmese && symbolPage == nil ? ["၊","။"] : [",","."]
         let offersEmoji = symbolPage == nil && !isSearchingEmoji
-        let comma = letterButton(LetterKey(punctuation[0], hint: offersEmoji ? "☺︎" : nil))
+        let comma = letterButton(LetterKey(punctuation[0]))
         if offersEmoji {
+            comma.showEmojiShortcut()
             let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdComma(_:)))
             hold.minimumPressDuration = 0.35
             comma.addGestureRecognizer(hold)
