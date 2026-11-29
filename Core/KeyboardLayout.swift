@@ -171,6 +171,26 @@ struct LetterKey {
     }
 }
 
+enum EnglishFieldLayout {
+    case text, email, url, social, numbers
+
+    var letterPunctuation: (leading: String, trailing: LetterKey) {
+        switch self {
+        case .email: return ("@", KeyboardLayout.period)
+        case .url: return ("/", KeyboardLayout.period)
+        case .social: return ("@", LetterKey("#"))
+        case .text, .numbers: return (",", KeyboardLayout.period)
+        }
+    }
+
+    var usesSentenceEnding: Bool {
+        switch self {
+        case .email, .url, .numbers: return false
+        case .text, .social: return true
+        }
+    }
+}
+
 enum KeyboardLayout {
     // Parallel rows follow the observed Android layout, including multi-scalar keys.
     static let base = [

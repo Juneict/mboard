@@ -1,5 +1,17 @@
 import UIKit
 
+private extension EnglishFieldLayout {
+    init(_ keyboardType: UIKeyboardType?) {
+        switch keyboardType {
+        case .emailAddress: self = .email
+        case .URL: self = .url
+        case .twitter: self = .social
+        case .numbersAndPunctuation, .numberPad, .asciiCapableNumberPad, .decimalPad: self = .numbers
+        default: self = .text
+        }
+    }
+}
+
 extension UITextInputTraits {
     var permitsPersonalSuggestions: Bool {
         guard isSecureTextEntry != true else { return false }
@@ -150,6 +162,30 @@ final class KeyboardViewController: UIInputViewController {
     private lazy var englishCompletions = EnglishWordCompletions()
     private var previousSwitchRequirement: Bool?
     private var currentReturnKey: UIReturnKeyType?
+    private var fieldDocument: UUID?
+    private var fieldLayout = EnglishFieldLayout.text
+
+    private var initialSymbolPage: Int? {
+        language == .english && !isSearchingEmoji && fieldLayout == .numbers ? 1 : nil
+    }
+
+    private func updateHostLayout(document: UUID?) {
+        let layout = EnglishFieldLayout(textDocumentProxy.keyboardType)
+        let fieldChanged = document != nil && document != fieldDocument
+        let layoutChanged = layout != fieldLayout
+        if let document { fieldDocument = document }
+        fieldLayout = layout
+        if language == .english, !isSearchingEmoji, fieldChanged || layoutChanged {
+            symbolPage = initialSymbolPage
+            typedOnSymbols = false
+            doubleSpace = DoubleSpaceShortcut()
+            manualShiftContext = nil
+            shift = symbolPage == nil && englishShift(for: HostContext(textDocumentProxy))
+            rebuild()
+        } else if currentReturnKey != textDocumentProxy.returnKeyType {
+            rebuild()
+        }
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -250,6 +286,7 @@ final class KeyboardViewController: UIInputViewController {
             rebuild()
         }
         manualShiftContext = nil
+        updateHostLayout(document: HostContext.identifier(textDocumentProxy))
         updateEnglishShift()
         updateSuggestions()
     }
@@ -427,8 +464,8 @@ final class KeyboardViewController: UIInputViewController {
         UserDefaults.standard.set(language.rawValue, forKey: "language")
         configureSettingsMenu()
         manualShiftContext = nil
-        symbolPage = nil
-        shift = language == .english && englishShift(for: HostContext(textDocumentProxy))
+        symbolPage = initialSymbolPage
+        shift = language == .english && symbolPage == nil && englishShift(for: HostContext(textDocumentProxy))
         rebuild()
         updateSuggestions()
     }
@@ -680,21 +717,27 @@ final class KeyboardViewController: UIInputViewController {
             globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
             bottom.addArrangedSubview(globe)
         }
-        let punctuation = symbolPage == 2 ? ["<",">"] : language == .burmese && symbolPage == nil ? ["၊","။"] : [",","."]
+        let punctuation: (leading: String, trailing: LetterKey)
+        switch symbolPage {
+        case 2: punctuation = ("<", LetterKey(">"))
+        case nil where language == .burmese: punctuation = ("၊", LetterKey("။"))
+        case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
+        default: punctuation = (",", LetterKey("."))
+        }
         let offersEmoji = symbolPage == nil && !isSearchingEmoji
-        let comma = letterButton(LetterKey(punctuation[0]))
+        let leadingKey = letterButton(LetterKey(punctuation.leading))
         if offersEmoji {
-            comma.showEmojiShortcut()
-            let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdComma(_:)))
+            leadingKey.showEmojiShortcut()
+            let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdEmojiShortcut(_:)))
             hold.minimumPressDuration = 0.35
-            comma.addGestureRecognizer(hold)
-            comma.accessibilityHint = "Hold, then lift to open emoji."
-            comma.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Open Emoji") { [weak self] _ in
+            leadingKey.addGestureRecognizer(hold)
+            leadingKey.accessibilityHint = "Hold, then lift to open emoji."
+            leadingKey.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Open Emoji") { [weak self] _ in
                 self?.openEmoji()
                 return true
             }]
         }
-        bottom.addArrangedSubview(comma)
+        bottom.addArrangedSubview(leadingKey)
         bottom.addArrangedSubview(languages)
         let space = command(isSearchingEmoji ? "Emoji search" : language.title) { [weak self] in self?.tapSpace() }
         space.accessibilityLabel = "Space"
@@ -707,12 +750,8 @@ final class KeyboardViewController: UIInputViewController {
             space.addGestureRecognizer(hold)
         }
         bottom.addArrangedSubview(space)
-        let trailing = language == .english && symbolPage == nil ? KeyboardLayout.period : LetterKey(punctuation[1])
-        bottom.addArrangedSubview(letterButton(trailing))
-        let action = isSearchingEmoji ? .search : currentReturnKey
-        let enter = command(action == .search ? "Search" : "Return", symbol: action == .search ? "magnifyingglass" : "return") {
-            [weak self] in self?.tapReturn()
-        }
+        bottom.addArrangedSubview(letterButton(punctuation.trailing))
+        let enter = returnKey()
         bottom.addArrangedSubview(enter)
         keyArea.keys.append(contentsOf: bottom.arrangedSubviews.compactMap { $0 as? KeyButton })
         // Size against the letter layout so Space stays put on both symbol pages.
@@ -732,7 +771,27 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    @objc private func holdComma(_ gesture: UILongPressGestureRecognizer) {
+    private func returnKey() -> KeyButton {
+        let action = isSearchingEmoji ? .search : currentReturnKey
+        let submit: () -> Void = { [weak self] in self?.tapReturn() }
+        if action == .search {
+            return command("Search", symbol: "magnifyingglass", action: submit)
+        }
+        let title: String
+        switch language == .english ? action : .default {
+        case .go: title = "Go"
+        case .next: title = "Next"
+        case .done: title = "Done"
+        case .send: title = "Send"
+        case .join: title = "Join"
+        case .route: title = "Route"
+        case .continue: title = "Continue"
+        default: return command("Return", symbol: "return", action: submit)
+        }
+        return command(title, action: submit)
+    }
+
+    @objc private func holdEmojiShortcut(_ gesture: UILongPressGestureRecognizer) {
         guard let key = gesture.view as? KeyButton else { return }
         switch gesture.state {
         case .began:
@@ -788,7 +847,7 @@ final class KeyboardViewController: UIInputViewController {
             pickerBottom = constraint
             keyArea.isHidden = !isSearchingEmoji
             manualShiftContext = nil
-            symbolPage = nil
+            symbolPage = initialSymbolPage
             shift = language == .english && englishShift(for: HostContext(textDocumentProxy))
             rebuild()
         }
@@ -810,7 +869,7 @@ final class KeyboardViewController: UIInputViewController {
         if wasSearching {
             capsLockDocument = nil
             manualShiftContext = nil
-            symbolPage = nil
+            symbolPage = initialSymbolPage
             shift = language == .english && englishShift(for: HostContext(textDocumentProxy))
             rebuild()
         }
@@ -909,7 +968,8 @@ final class KeyboardViewController: UIInputViewController {
             finishComposition()
             let proxy = textDocumentProxy
             let edit = capitalizePronoun(before: " ", at: HostContext(proxy))
-            if let separator = doubleSpace.separator(for: language, at: edit.context) {
+            if (language == .burmese || fieldLayout.usesSentenceEnding),
+               let separator = doubleSpace.separator(for: language, at: edit.context) {
                 caseChoice = nil
                 typingHistory.observe(edit.context)
                 finishTypingHistory()
@@ -924,7 +984,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func returnToLettersAfterSeparator() {
-        guard symbolPage != nil, typedOnSymbols else { return }
+        guard symbolPage != nil, typedOnSymbols, initialSymbolPage == nil else { return }
         symbolPage = nil
         typedOnSymbols = false
         manualShiftContext = nil
@@ -1259,6 +1319,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     override func selectionDidChange(_ textInput: UITextInput?) {
+        guard isViewLoaded else { return }
         // A host tap can reaffirm the same insertion point. It still returns focus
         // to the document, even when its before/after context has not changed.
         if isSearchingEmoji, !isInsertingEmoji { closeEmoji() }
@@ -1268,6 +1329,7 @@ final class KeyboardViewController: UIInputViewController {
         deferredSpace.observe(context)
         doubleSpace.selectionChanged(to: context)
         editor.check(context, in: editHost)
+        updateHostLayout(document: context.document)
         updateEnglishShift()
         updateSuggestions()
     }
@@ -1281,8 +1343,8 @@ final class KeyboardViewController: UIInputViewController {
         typingHistory.observe(context)
         deferredSpace.observe(context)
         editor.check(context, in: editHost)
+        updateHostLayout(document: context.document)
         updateEnglishShift()
-        if currentReturnKey != textDocumentProxy.returnKeyType { rebuild() }
         updateSuggestions()
     }
 

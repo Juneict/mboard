@@ -2,6 +2,19 @@ import XCTest
 @testable import MBoardCore
 
 final class CoreTests: XCTestCase {
+    func testEnglishFieldShortcutsAndLiteralAddressSpaces() {
+        let cases: [(EnglishFieldLayout, String, String, Bool)] = [
+            (.text, ",", ".", true), (.email, "@", ".", false),
+            (.url, "/", ".", false), (.social, "@", "#", true),
+            (.numbers, ",", ".", false)
+        ]
+        for (layout, leading, trailing, sentenceEnding) in cases {
+            XCTAssertEqual(layout.letterPunctuation.leading, leading)
+            XCTAssertEqual(layout.letterPunctuation.trailing.text, trailing)
+            XCTAssertEqual(layout.usesSentenceEnding, sentenceEnding)
+        }
+    }
+
     func testMixedWordSpaceUsesTheScriptsAtTheCaret() {
         let id = UUID()
         func needsSpace(_ left: String, _ key: String, _ language: Language, selection: String? = nil) -> Bool {
