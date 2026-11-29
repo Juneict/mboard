@@ -159,6 +159,41 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(rows[0][2].alternatives.contains("é"))
     }
 
+    func testEnglishAccentsAndOptionalNumberRow() {
+        for shift in [false, true] {
+            for enabled in [false, true] {
+                let rows = KeyboardLayout.letters(.english, shift: shift, numberRow: enabled)
+                for (key, digit) in zip(rows[0], "1234567890") {
+                    XCTAssertEqual(key.hint, enabled ? nil : String(digit))
+                    if !enabled { XCTAssertEqual(key.alternatives[key.defaultIndex], String(digit)) }
+                }
+                let e = rows[0][2]
+                let u = rows[0][6]
+                let s = rows[1][1]
+                XCTAssertTrue(u.alternatives.contains(shift ? "Ü" : "ü"))
+                XCTAssertTrue(s.alternatives.contains(shift ? "ẞ" : "ß"))
+                XCTAssertTrue(rows[0][7].alternatives.contains(shift ? "İ" : "ı"))
+                XCTAssertEqual(e.alternatives[e.defaultIndex], enabled ? (shift ? "É" : "é") : "3")
+                for key in rows.joined() {
+                    XCTAssertEqual(Set(key.alternatives).count, key.alternatives.count)
+                }
+            }
+        }
+        let myanmar = KeyboardLayout.numberKeys(.burmese, punctuation: false)
+        XCTAssertEqual(myanmar.map(\.text).joined(), "1234567890")
+        XCTAssertEqual(myanmar.flatMap(\.alternatives).joined(), "၁၂၃၄၅၆၇၈၉၀")
+        XCTAssertEqual(KeyboardLayout.numberKeys(.english, punctuation: true).map(\.text).joined(), "!@#$%^&*()")
+        for shift in [false, true] {
+            let off = KeyboardLayout.letters(.burmese, shift: shift).joined()
+            let on = KeyboardLayout.letters(.burmese, shift: shift, numberRow: true).joined()
+            for (before, after) in zip(off, on) {
+                XCTAssertEqual(before.text, after.text)
+                XCTAssertEqual(before.alternatives, after.alternatives)
+                XCTAssertEqual(before.defaultIndex, after.defaultIndex)
+            }
+        }
+    }
+
     func testEnglishCapitalizationUsesTheInsertionPointAndFieldMode() {
         for before in ["", "  ", "Hello. ", "Really?  ", "Done!” ", "ဟုတ်ပါတယ်။ ", "Hello\n", "Hi. “"] {
             XCTAssertTrue(EnglishCapitalization.sentences.shouldShift(before: before), before)

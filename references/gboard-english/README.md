@@ -16,6 +16,10 @@ The top row has ten letters with 1–0 hints. The nine-letter home row is inset.
 
 The highlighted defaults were 3, à, and comma respectively. These three menus were directly observed. Other accented-letter menus and caps-lock timing still need comparison.
 
+### MBoard’s English letter holds
+
+The iOS 27.2 simulator’s English keyboard resource (`TextInput_en.bundle/Keyboard-en.plist`) lists lower- and uppercase alternates for A, C, D, E, G, H, I, K, L, N, O, R, S, T, U, W, Y and Z. MBoard uses these character sets and keeps the captured Gboard choices in place on A and E when the number row is off. The English resource supplies independent uppercase choices for the dotless i and sharp s keys, including `İ` and `ẞ`.
+
 ## Emoji picker
 
 | Browse | People | Search |
@@ -28,7 +32,7 @@ The picker opened on Smileys & Emotions. It showed an eight-column grid, search,
 
 The emulator ran Gboard 18.6.3.1002251336 with English (US) QWERTY and Burmese enabled. In **Corrections & suggestions**, **Auto-capitalization** was on and its description specified the first word of each sentence. **Suggestion strip** and **Word suggestions** were separate switches, both on. Auto-correction, spell check, grammar check, and next-word suggestions were also on. Contact suggestions were off.
 
-In **Preferences**, the regular number row was off. The dedicated emoji, comma, and period keys were on. The dedicated language-switch key was off. MBoard adopts the auto-capitalization and word-suggestion switches while retaining its existing language control.
+In **Preferences**, the regular number row was off. The dedicated emoji, comma, and period keys were on. The dedicated language-switch key was off. In a separate Android API 35 check with Gboard 14.2.09, disabling the dedicated emoji key with English and Burmese enabled placed the globe directly left of Space. Tapping it switched language. Comma showed a smiley hint, and holding the Burmese comma opened emoji. Enabling Number row added digits above English QWERTY. Manual Shift changed those digits to punctuation. The Burmese letter layout kept its four character rows.
 
 ## Symbol pages and sentence endings
 

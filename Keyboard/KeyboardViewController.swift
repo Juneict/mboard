@@ -99,6 +99,8 @@ final class KeyboardViewController: UIInputViewController {
     private let toolbar = UIStackView()
     private lazy var toolbarHeight = toolbar.heightAnchor.constraint(equalToConstant: 33)
     private let rows = UIStackView()
+    private let bottom = UIStackView()
+    private var bottomHeight: NSLayoutConstraint?
     private let candidates = UIStackView()
     private weak var highlightedSuggestion: UIButton?
     private let menuButton = UIButton(type: .system)
@@ -130,6 +132,8 @@ final class KeyboardViewController: UIInputViewController {
     private var symbolPage: Int?
     private var editor = BurmeseHostEditor()
     private var editHost: ProxyEditHost { ProxyEditHost(proxy: textDocumentProxy) }
+    private var numberRow = UserDefaults.standard.bool(forKey: "numberRow")
+    private var englishNumberKeys = [KeyButton]()
     private var englishLetters = [KeyButton]()
     private weak var englishShiftButton: KeyButton?
     private var emojiPicker: EmojiPicker?
@@ -154,6 +158,8 @@ final class KeyboardViewController: UIInputViewController {
         view.addSubview(board)
         keyArea.addArrangedSubview(toolbar)
         keyArea.addArrangedSubview(rows)
+        keyArea.addArrangedSubview(bottom)
+        bottom.spacing = 4
         keyArea.axis = .vertical
         keyArea.spacing = 5
         keyArea.translatesAutoresizingMaskIntoConstraints = false
@@ -249,6 +255,10 @@ final class KeyboardViewController: UIInputViewController {
     private func updateKeyboardHeight() {
         let compact = traitCollection.verticalSizeClass == .compact
         var contentHeight: CGFloat = compact ? 199 : (keyboardPanel?.preferredPortraitHeight ?? 275)
+        if numberRow && keyboardPanel == nil && (emojiPicker == nil || isSearchingEmoji) {
+            // Preserve portrait letter sizes. Limit the extra height in landscape.
+            contentHeight += compact ? 24 : (language == .english ? 58 : 47)
+        }
         var panelHeight: CGFloat = 0
         if let emojiPicker, emojiPicker.isSearching {
             contentHeight -= toolbarHeight.constant + keyArea.spacing
@@ -287,6 +297,14 @@ final class KeyboardViewController: UIInputViewController {
             updateSuggestions()
             configureSettingsMenu()
         }
+        let numbers = UIAction(title: "Number Row", state: numberRow ? .on : .off) { [weak self] _ in
+            guard let self else { return }
+            numberRow.toggle()
+            UserDefaults.standard.set(numberRow, forKey: "numberRow")
+            configureSettingsMenu()
+            rebuild()
+            updateKeyboardHeight()
+        }
         let clear = UIAction(title: "Clear for Both Languages", attributes: .destructive) { [weak self] _ in
             self?.typingHistory = EnglishTypingHistory()
             LearnedWordStore.shared.clear()
@@ -294,7 +312,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
         let settings = UIMenu(title: "Keyboard Settings", options: .displayInline,
-                              children: [capitalization, suggestions, learned])
+                              children: [capitalization, suggestions, numbers, learned])
         let tips = UIAction(title: language == .burmese ? "Burmese Typing" : "English Typing") { [weak self] _ in
             guard let self else { return }
             showKeyboardPanel(KeyboardTipsView(language: language))
@@ -379,6 +397,8 @@ final class KeyboardViewController: UIInputViewController {
         if shift != wanted {
             shift = wanted
             refreshEnglishCase()
+        } else if let first = englishNumberKeys.first, (first.letter?.text == "!") != numberRowShowsPunctuation {
+            refreshEnglishCase()
         } else if englishShiftButton?.accessibilityValue != shiftValue {
             updateShiftButton()
         }
@@ -449,10 +469,18 @@ final class KeyboardViewController: UIInputViewController {
         if let letter = button.letter { insert(letter.text) }
     }
 
+    private var numberRowShowsPunctuation: Bool {
+        shift && manualShiftContext != nil && capsLockDocument == nil
+    }
+
     private func refreshEnglishCase() {
         guard englishShiftButton != nil else { rebuild(); return }
         keyPopup.dismiss()
-        let letters = KeyboardLayout.letters(.english, shift: shift).joined()
+        if !englishNumberKeys.isEmpty {
+            let numbers = KeyboardLayout.numberKeys(.english, punctuation: numberRowShowsPunctuation)
+            for (button, number) in zip(englishNumberKeys, numbers) { configureLetter(button, number) }
+        }
+        let letters = KeyboardLayout.letters(.english, shift: shift, numberRow: numberRow).joined()
         for (button, letter) in zip(englishLetters, letters) { configureLetter(button, letter) }
         updateShiftButton()
     }
@@ -540,6 +568,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func rebuild() {
         cancelGestures()
+        bottomHeight?.isActive = false
+        bottom.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        englishNumberKeys.removeAll(keepingCapacity: true)
         englishLetters.removeAll(keepingCapacity: true)
         englishShiftButton = nil
         previousSwitchRequirement = needsInputModeSwitchKey
@@ -547,7 +578,15 @@ final class KeyboardViewController: UIInputViewController {
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let digitsLabel = language == .burmese ? "၁၂၃" : "123"
         let letterRows = symbolPage.map { KeyboardLayout.symbols(language, second: $0 == 2) }
-            ?? KeyboardLayout.letters(language, shift: shift)
+            ?? KeyboardLayout.letters(language, shift: shift, numberRow: numberRow)
+        if numberRow && symbolPage == nil {
+            let buttons = KeyboardLayout.numberKeys(language, punctuation: numberRowShowsPunctuation).map(letterButton)
+            if language == .english { englishNumberKeys = buttons }
+            let row = UIStackView(arrangedSubviews: buttons)
+            row.distribution = .fillEqually
+            row.spacing = 4
+            rows.addArrangedSubview(row)
+        }
         for (i, letters) in letterRows.enumerated() {
             var buttons = letters.map(letterButton)
             if language == .english && symbolPage == nil { englishLetters.append(contentsOf: buttons) }
@@ -597,8 +636,6 @@ final class KeyboardViewController: UIInputViewController {
                 rows.addArrangedSubview(wrapper)
             } else { rows.addArrangedSubview(row) }
         }
-        let bottom = UIStackView()
-        bottom.spacing = 4
         let symbols = command(symbolPage == nil ? digitsLabel :
                                 (language == .burmese ? "ကခ" : "ABC")) { [weak self] in
             guard let self else { return }
@@ -617,7 +654,6 @@ final class KeyboardViewController: UIInputViewController {
         let languages = command(destination) { [weak self] in self?.switchLanguage() }
         languages.fill = KeyColors.languageSwitch
         languages.accessibilityLabel = language == .burmese ? "Switch to English" : "Switch to Burmese"
-        bottom.addArrangedSubview(languages)
         bottom.addArrangedSubview(symbols)
         if needsInputModeSwitchKey {
             let globe = KeyButton(title: "Next keyboard", symbol: "globe", modifier: true)
@@ -625,10 +661,20 @@ final class KeyboardViewController: UIInputViewController {
             bottom.addArrangedSubview(globe)
         }
         let punctuation = symbolPage == 2 ? ["<",">"] : language == .burmese && symbolPage == nil ? ["၊","။"] : [",","."]
-        bottom.addArrangedSubview(letterButton(LetterKey(punctuation[0])))
-        if symbolPage == nil && !isSearchingEmoji {
-            bottom.addArrangedSubview(command("Emoji", symbol: "face.smiling") { [weak self] in self?.openEmoji() })
+        let offersEmoji = symbolPage == nil && !isSearchingEmoji
+        let comma = letterButton(LetterKey(punctuation[0], hint: offersEmoji ? "☺︎" : nil))
+        if offersEmoji {
+            let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdComma(_:)))
+            hold.minimumPressDuration = 0.35
+            comma.addGestureRecognizer(hold)
+            comma.accessibilityHint = "Hold to open emoji."
+            comma.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Open Emoji") { [weak self] _ in
+                self?.openEmoji()
+                return true
+            }]
         }
+        bottom.addArrangedSubview(comma)
+        bottom.addArrangedSubview(languages)
         let space = command(isSearchingEmoji ? "Emoji search" : language.title) { [weak self] in self?.tapSpace() }
         space.accessibilityLabel = "Space"
         space.fill = KeyColors.letter
@@ -647,7 +693,12 @@ final class KeyboardViewController: UIInputViewController {
             [weak self] in self?.insertLiteral("\n")
         }
         bottom.addArrangedSubview(enter)
-        rows.addArrangedSubview(bottom)
+        // Keep the bottom keys anchored when a symbol page replaces the number and letter rows.
+        let rowCount = numberRow ? (language == .english ? 4 : 5) : rows.arrangedSubviews.count
+        let count = CGFloat(rowCount)
+        bottomHeight = bottom.heightAnchor.constraint(equalTo: rows.heightAnchor, multiplier: 1 / count,
+                                                       constant: -rows.spacing * (count - 1) / count)
+        bottomHeight?.isActive = true
         for button in bottom.arrangedSubviews where button !== space {
             let fraction: CGFloat
             switch button {
@@ -657,6 +708,10 @@ final class KeyboardViewController: UIInputViewController {
             }
             button.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: fraction).isActive = true
         }
+    }
+
+    @objc private func holdComma(_ gesture: UILongPressGestureRecognizer) {
+        if gesture.state == .began { openEmoji() }
     }
 
     private func openEmoji() {

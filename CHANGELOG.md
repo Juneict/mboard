@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased, after 0.1.1
+
+- Hold English letters for accents such as `ñ`, `ç` and `ü`. The familiar digit holds remain available with Number Row off.
+- Switch English and Burmese with the blue key beside Space. Tap comma for punctuation or hold it for emoji.
+- Enable **Number Row** in the MBoard menu for one-tap digits in both languages. On Burmese, hold a digit for its Myanmar form.
+
 ## 0.1.1 — upcoming App Store update
 
 Build 12 is the release candidate.

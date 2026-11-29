@@ -119,6 +119,114 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons["Switch to " + destination].waitForExistence(timeout: 3))
     }
 
+    private func openEmoji(in app: XCUIApplication) {
+        let comma = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["key.,", "key.၊"])).firstMatch
+        comma.press(forDuration: 0.55)
+    }
+
+    func testNumberRowAndEnglishAlternates() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        let one = app.buttons["key.1"]
+        func toggleRow() {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons["Number Row"].tap()
+        }
+        let startedEnabled = one.exists
+        if startedEnabled { toggleRow() }
+        defer {
+            if one.exists != startedEnabled { toggleRow() }
+        }
+
+        func english(_ letter: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + letter)).firstMatch
+        }
+        english("e").press(forDuration: 0.55)
+        XCTAssertEqual(field.value as? String, "3")
+        english("n").press(forDuration: 0.55)
+        english("c").press(forDuration: 0.55)
+        XCTAssertEqual((field.value as? String)?.lowercased(), "3ñç")
+        let e = english("e").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        e.press(forDuration: 0.55, thenDragTo: e.withOffset(CGVector(dx: 54, dy: 0)))
+        XCTAssertEqual((field.value as? String)?.lowercased(), "3ñçé")
+        toggleRow()
+        one.tap()
+        english("e").press(forDuration: 0.55)
+        XCTAssertEqual((field.value as? String)?.lowercased(), "3ñçé1é")
+        app.buttons["Shift"].tap()
+        app.buttons["key.!"].tap()
+        XCTAssertTrue(one.isHittable)
+        app.buttons["Shift"].doubleTap()
+        XCTAssertEqual(app.buttons["Shift"].value as? String, "Caps Lock")
+        one.tap()
+        XCTAssertTrue(app.buttons["key.A"].isHittable)
+        let switchKey = app.buttons["Switch to Burmese"]
+        XCTAssertEqual(app.buttons["Space"].frame.minX - switchKey.frame.maxX, 4, accuracy: 1)
+        app.buttons["key.,"].tap()
+        let beforeEmoji = field.value as? String
+        openEmoji(in: app)
+        app.buttons["Back to Keyboard"].tap()
+        XCTAssertEqual(field.value as? String, beforeEmoji)
+        switchKey.tap()
+        for key in ["1", "2", "0", "0"] { app.buttons["key." + key].tap() }
+        app.buttons["key.ဝ"].press(forDuration: 0.55)
+        app.buttons["key.2"].press(forDuration: 0.55)
+        XCTAssertTrue((field.value as? String ?? "").hasSuffix(",1200ကျပ်၂"))
+        let original = app.buttons["Space"].frame
+        app.buttons["Show symbols"].tap()
+        XCTAssertEqual(app.buttons["Space"].frame.minY, original.minY, accuracy: 1)
+        XCTAssertFalse(one.exists)
+        app.buttons["Show letters"].tap()
+        XCTAssertTrue(one.isHittable)
+    }
+
+    func testNumberRowInCompactBurmeseAndAfterRelaunch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let one = app.buttons["key.1"]
+        let wasEnabled = one.exists
+        if !wasEnabled {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons["Number Row"].tap()
+        }
+        defer {
+            XCUIDevice.shared.orientation = .portrait
+            if !wasEnabled {
+                app.buttons["MBoard Menu"].tap()
+                app.buttons["Number Row"].tap()
+            }
+        }
+        app.terminate()
+        app.launch()
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        XCTAssertTrue(one.isHittable)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(one.isHittable)
+        XCTAssertGreaterThan(app.buttons["MBoard Menu"].frame.minY, 45)
+        one.tap()
+        app.buttons["key.ဝ"].press(forDuration: 0.55)
+        XCTAssertEqual(field.value as? String, "1ကျပ်")
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "Burmese Number Row in landscape"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        openEmoji(in: app)
+        app.buttons["emoji.search.query"].tap()
+        one.tap()
+        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "1")
+        XCTAssertEqual(field.value as? String, "1ကျပ်")
+        app.buttons["emoji.search.done"].tap()
+    }
+
     func testMixedScriptSpacingInThePracticeField() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -455,13 +563,13 @@ final class TypingTests: XCTestCase {
         app.launch()
         app.textViews["practice"].tap()
         selectKeyboard("Burmese", in: app)
-        app.buttons["Emoji"].tap()
+        openEmoji(in: app)
         let back = app.buttons["Back to Keyboard"]
         let backFrame = back.frame
         XCTAssertGreaterThan(app.buttons["emoji.search.query"].frame.width, backFrame.width)
         back.tap()
         XCTAssertTrue(app.buttons["Switch to English"].isHittable)
-        app.buttons["Emoji"].tap()
+        openEmoji(in: app)
         app.buttons["emoji.search.query"].tap()
         XCTAssertEqual(app.buttons["Back to emoji list"].frame.midX, backFrame.midX, accuracy: 1)
         XCTAssertEqual(app.buttons["Back to emoji list"].frame.width, backFrame.width, accuracy: 1)
@@ -483,7 +591,7 @@ final class TypingTests: XCTestCase {
         let candidates = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "completion."))
         XCTAssertTrue(candidates.firstMatch.waitForExistence(timeout: 3))
         let original = field.value as? String
-        app.buttons["Emoji"].tap()
+        openEmoji(in: app)
         app.buttons["emoji.search.query"].tap()
         XCTAssertEqual(candidates.count, 0)
         app.buttons["key.c"].tap()
@@ -502,14 +610,14 @@ final class TypingTests: XCTestCase {
             let key = app.buttons["key." + String(letter)]
             (key.exists ? key : app.buttons["key." + letter.uppercased()]).tap()
         }
-        app.buttons["Emoji"].tap()
+        openEmoji(in: app)
         app.buttons["emoji.search.query"].tap()
         app.buttons["key.c"].tap()
         XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "c")
 
         // Move from the end to the start without dismissing the keyboard.
         field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 6, dy: 24)).tap()
-        XCTAssertTrue(app.buttons["Emoji"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["emoji.search.query"].exists)
         let x = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key.x")).firstMatch
         x.tap()
@@ -528,12 +636,12 @@ final class TypingTests: XCTestCase {
                 let key = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(character))).firstMatch
                 key.tap()
             }
-            app.buttons["Emoji"].tap()
+            openEmoji(in: app)
             app.buttons["emoji.search.query"].tap()
             app.buttons["key.c"].tap()
             // Tap blank space on the first text line: the insertion point stays at its end.
             field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 160, dy: 24)).tap()
-            XCTAssertTrue(app.buttons["Emoji"].waitForExistence(timeout: 3))
+            XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 3))
             XCTAssertFalse(app.buttons["emoji.search.query"].exists)
             XCTAssertEqual((field.value as? String)?.lowercased(), text)
         }
@@ -551,10 +659,10 @@ final class TypingTests: XCTestCase {
             let key = app.buttons["key." + String(character)]
             (key.exists ? key : app.buttons["key." + character.uppercased()]).tap()
         }
-        app.buttons["Emoji"].tap()
+        openEmoji(in: app)
         app.buttons["emoji.search.query"].tap()
         field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 54, dy: 24)).doubleTap()
-        XCTAssertTrue(app.buttons["Emoji"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["emoji.search.query"].exists)
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertEqual((field.value as? String)?.lowercased().split(separator: " "), ["hi", "go"])
@@ -572,7 +680,7 @@ final class TypingTests: XCTestCase {
         let space = app.buttons["Space"]
         let normalKeyHeight = space.frame.height
         for query in ["", "cat"] {
-            app.buttons["Emoji"].tap()
+            openEmoji(in: app)
             app.buttons["emoji.search.query"].tap()
             for letter in query { app.buttons["key." + String(letter)].tap() }
             XCTAssertFalse(menu.exists)
@@ -583,7 +691,7 @@ final class TypingTests: XCTestCase {
             app.buttons["emoji.search.done"].tap()
             XCTAssertTrue(menu.isHittable)
             XCTAssertTrue(hide.isHittable)
-            XCTAssertTrue(app.buttons["Emoji"].waitForExistence(timeout: 3))
+            XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 3))
             XCTAssertFalse(app.buttons["emoji.search.query"].exists)
             XCTAssertEqual(field.value as? String, "")
         }
@@ -599,7 +707,7 @@ final class TypingTests: XCTestCase {
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("English", in: app)
-        app.buttons["Emoji"].tap()
+        openEmoji(in: app)
         let search = app.buttons["emoji.search.query"]
         search.tap()
         for query in ["happy", "thanks", "love", "lol", "pink heart"] {
@@ -632,7 +740,7 @@ final class TypingTests: XCTestCase {
         app.launch()
         field.tap()
         selectKeyboard("English", in: app)
-        app.buttons["Emoji"].tap()
+        openEmoji(in: app)
         let grid = app.collectionViews["emoji.grid"]
         XCTAssertTrue(grid.cells["emoji.item.🩷"].waitForExistence(timeout: 3))
         XCTAssertEqual(grid.cells.element(boundBy: 0).identifier, "emoji.item.🩷")
@@ -698,7 +806,7 @@ final class TypingTests: XCTestCase {
 
         let cKey = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key.c")).firstMatch
         let normalKeyHeight = cKey.frame.height
-        app.buttons["Emoji"].tap()
+        openEmoji(in: app)
         let search = app.buttons["emoji.search.query"]
         XCTAssertTrue(search.isHittable)
         XCTAssertFalse(cKey.isHittable)

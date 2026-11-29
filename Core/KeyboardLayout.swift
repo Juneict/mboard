@@ -156,8 +156,8 @@ struct LetterKey {
     let alternatives: [String]
     var defaultIndex = 0
     var hint: String?
-    // An expanded Gboard menu keeps its original choices in the row nearest the key.
-    var originalHoldRowWidth: Int?
+    // Keep the original Gboard rows nearest the key when adding more choices.
+    var originalHoldGrid: (columns: Int, count: Int)?
 
     init(_ text: String, alternatives: [String] = [], defaultIndex: Int = 0, hint: String? = nil) {
         self.text = text
@@ -208,20 +208,59 @@ enum KeyboardLayout {
     ]
 
     static let period = LetterKey(".", alternatives: ["&", "%", "+", "\"", "-", ":", "'", "@", ";", "/", "(", ")", "#", "!", ",", "?"], defaultIndex: 14)
-    static func letters(_ language: Language, shift: Bool) -> [[LetterKey]] {
+    // English letter variants from the iOS 27.2 simulator's Keyboard-en.plist.
+    // Keep the captured Gboard groups first, including their slide positions.
+    private static let englishAccents: [Character: String] = [
+        "a": "æãåāàáâäǎăą", "c": "çćčċ", "d": "ďð", "e": "ēêëèéěẽėę",
+        "g": "ğġ", "h": "ħ", "i": "ìíîïǐĩīıį", "k": "ķ", "l": "łļľ",
+        "n": "ñńņň", "o": "òóôöǒœøõōő", "r": "ř", "s": "ßşșśš",
+        "t": "țťþ", "u": "ùúûüǔũūűůų", "w": "ŵ", "y": "ýŷÿ", "z": "źžż"
+    ]
+
+    static func numberKeys(_ language: Language, punctuation: Bool) -> [LetterKey] {
+        if language == .english && punctuation {
+            return "!@#$%^&*()".map { LetterKey(String($0)) }
+        }
+        return zip("1234567890", "၁၂၃၄၅၆၇၈၉၀").map { digit, myanmar in
+            let alternate = String(myanmar)
+            return LetterKey(String(digit), alternatives: language == .burmese ? [alternate] : [],
+                             hint: language == .burmese ? alternate : nil)
+        }
+    }
+
+    private static func englishKey(_ char: Character, digit: String?, shift: Bool) -> LetterKey {
+        var choices = (englishAccents[char] ?? "").map(String.init)
+        var preferred = choices.first
+        if let digit {
+            choices.insert(digit, at: char == "e" ? 4 : 0)
+            preferred = digit
+        } else if char == "e" {
+            preferred = "é"
+        } else if char == "a" {
+            preferred = "à"
+        }
+        let index = preferred.flatMap { choices.firstIndex(of: $0) } ?? 0
+        if shift {
+            choices = choices.map {
+                switch $0 {
+                case "ß": return "ẞ"
+                case "ı": return "İ"
+                default: return $0.uppercased()
+                }
+            }
+        }
+        var key = LetterKey(shift ? char.uppercased() : String(char), alternatives: choices,
+                            defaultIndex: index, hint: digit)
+        if char == "a" { key.originalHoldGrid = (4, 8) }
+        if char == "e", digit != nil { key.originalHoldGrid = (3, 6) }
+        return key
+    }
+
+    static func letters(_ language: Language, shift: Bool, numberRow: Bool = false) -> [[LetterKey]] {
         if language == .english {
             return ["qwertyuiop","asdfghjkl","zxcvbnm"].enumerated().map { row, letters in
                 letters.enumerated().map { col, char in
-                    let digit = String((col + 1) % 10)
-                    let accents: [String]
-                    let index: Int
-                    switch char {
-                    case "e": accents = ["ē","ê","ë","è","3","é"]; index = 4
-                    case "a": accents = ["æ","ã","å","ā","à","á","â","ä"]; index = 4
-                    default: accents = row == 0 ? [digit] : []; index = 0
-                    }
-                    return LetterKey(shift ? char.uppercased() : String(char),
-                                     alternatives: shift ? accents.map { $0.uppercased() } : accents, defaultIndex: index, hint: row == 0 ? digit : nil)
+                    englishKey(char, digit: row == 0 && !numberRow ? String((col + 1) % 10) : nil, shift: shift)
                 }
             }
         }
@@ -232,8 +271,8 @@ enum KeyboardLayout {
                 let additions = additionalBurmeseHolds[letter] ?? []
                 var key = LetterKey(letter, alternatives: existing + additions,
                                     defaultIndex: row == 0 ? defaults[col] : 0,
-                                    hint: row == 0 ? String((col + 1) % 10) : nil)
-                if row == 0 && !additions.isEmpty { key.originalHoldRowWidth = existing.count }
+                                    hint: row == 0 && !numberRow ? String((col + 1) % 10) : nil)
+                if row == 0 && !additions.isEmpty { key.originalHoldGrid = (existing.count, existing.count) }
                 return key
             }
         }

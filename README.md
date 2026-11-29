@@ -42,6 +42,12 @@ Tap the settings gear to change capitalization, suggestions or keyboard appearan
 
 iOS uses its system keyboard in secure fields and in apps that require it.
 
+## Changes on the development branch after 0.1.1
+
+The blue **abc** or **ကခ** key is beside Space. Hold **,** or **၊** to open emoji. On English letters, hold and slide for accents, or hold and release **n** for **ñ**.
+
+Turn on **Number Row** in the MBoard menu to type **1–0** directly in both languages. On Burmese, hold a digit for its Myanmar form. For example, tap **1 2 0 0** and hold **ဝ** to type **1200ကျပ်**. On English, manual Shift changes the digit row to punctuation. Automatic capitalization and Caps Lock keep the digits.
+
 ## Build from source
 
 1. On a Mac with Xcode and an iOS simulator runtime installed, open `MBoard.xcodeproj`.
