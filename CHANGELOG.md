@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.1 — in development
+## 0.1.1 — upcoming App Store update
+
+Build 12 is the release candidate.
 
 - Choose when English capitals appear in mixed Burmese text. The Auto-Capitalization panel shows examples and saves each choice as you tap. The blue `abc` or `ကခ` key switches languages.
 - The keyboard now follows the system appearance. The logo and hide button have more clearance from the rounded top corners. Tap the logo for typing settings and Typing Tips. Tips follow the active language: Burmese explains hold-and-release alternatives and stacking with ္; English explains cursor dragging and double-Space punctuation. Back and Hide Keyboard stay above the scrolling tips. The typing toolbar also includes Hide Keyboard.
@@ -14,9 +16,9 @@
 - After accepting an English suggestion, keep typing to start the next word or tap punctuation to attach it directly.
 - Hold Space and drag to move the caret. Double-tap English Shift for Caps Lock.
 
-## 0.1 — awaiting App Store review
+## 0.1 — available on the App Store
 
-Submitted as build 11. The initial version includes offline English and Burmese typing, a practice app and support for iOS and iPadOS 16 or later.
+The first public release (build 11) includes offline English and Burmese typing and a practice app for iPhone and iPad running iOS or iPadOS 16 or later. [Download MBoard](https://apps.apple.com/app/id6839504034)
 
 - Switch languages in the keyboard. Type Burmese Unicode using the Gboard-style layout, familiar vowel ordering and long-press alternates.
 - Complete words using the on-device English dictionary and a bundled Burmese word list. Selected suggestions can move up in future matches.

@@ -2,6 +2,8 @@
 
 For help with MBoard on iPhone or iPad, email [eimg@fairwayweb.com](mailto:eimg@fairwayweb.com). Include your device model, iOS or iPadOS version, and the app where the issue appeared. A short example using invented text is usually enough.
 
+Install MBoard from the [App Store](https://apps.apple.com/app/id6839504034). It supports iPhone and iPad running iOS or iPadOS 16 or later.
+
 ## Enable the keyboard
 
 1. Open **Settings → General → Keyboard → Keyboards → Add New Keyboard** and choose **MBoard**.
@@ -12,4 +14,4 @@ MBoard works with Full Access off. The system keyboard appears in password field
 
 ## Manage suggestions
 
-Long-press a learned suggestion and choose **Forget This Suggestion**, or open the keyboard menu and choose **Clear Learned Words → Clear for Both Languages**. The menu opens from the MBoard logo in 0.1.1 or the settings gear in the submitted 0.1 build. Turn off **Word Suggestions** to hide candidates and pause new learning. [Privacy policy](PRIVACY.md)
+Long-press a learned suggestion and choose **Forget This Suggestion**, or open the keyboard menu and choose **Clear Learned Words → Clear for Both Languages**. In version 0.1, tap the settings gear. In 0.1.1, tap the MBoard logo. Turn off **Word Suggestions** to hide candidates and pause new learning. [Privacy policy](PRIVACY.md)

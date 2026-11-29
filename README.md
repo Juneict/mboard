@@ -4,19 +4,15 @@
 
 MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhone and iPad. You can switch languages without leaving the keyboard, complete a Burmese word in the middle of an unspaced sentence, and search emoji in either language.
 
+**[Download MBoard on the App Store](https://apps.apple.com/app/id6839504034)** · Requires iOS or iPadOS 16 or later.
+
 <p>
   <img src="docs/images/iphone/01-burmese-light.png" alt="Burmese keyboard in light mode on iPhone" width="31%">
   <img src="docs/images/iphone/02-burmese-dark.png" alt="Burmese keyboard in dark mode on iPhone" width="31%">
   <img src="docs/images/iphone/03-emoji.png" alt="MBoard emoji picker on iPhone" width="31%">
 </p>
 
-**Release status** · The screenshots show the 0.1 interface. Version 0.1 (build 11) has been submitted and is awaiting App Store review. The source and feature descriptions below cover 0.1.1 in development for iOS and iPadOS 16 or later.
-
-## Build from source
-
-1. On a Mac with Xcode and an iOS simulator runtime installed, open `MBoard.xcodeproj`.
-2. Select the **MBoard** scheme and an iPhone or iPad simulator, then choose **Product → Run**. Xcode installs the practice app and its keyboard extension together.
-3. For your own iPhone or iPad, select your development team under **Signing & Capabilities** for both the **MBoard** and **Keyboard** targets. Use a unique app bundle identifier and give the extension the same prefix, for example `org.example.mboard` and `org.example.mboard.keyboard`. Select your paired device and run the app.
+The screenshots show version **0.1** (build 11), now on the App Store. Version **0.1.1** is the next update. See the [release notes](CHANGELOG.md) for changes since 0.1.
 
 ## Enable MBoard
 
@@ -26,9 +22,15 @@ MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhon
 
 Open the MBoard app to practice typing and read the Myanmar setup instructions. Tap outside the practice field or drag the list to hide the keyboard. Tap **Settings ဖွင့်ရန်** to open iOS Settings.
 
-## Use the keyboard
+## Typing with the App Store version (0.1)
 
-- Use the far-left key on the bottom row. Tap **abc** for English or **ကခ** for Burmese.
+Tap **abc** or **ကခ** at the bottom left to switch languages. Hold a Burmese key for alternate characters. Tap a suggestion to finish a Burmese word even in the middle of an unspaced sentence. Double-tap Space after a word for the sentence ending in the active language. Tap the smiley to search emoji in English or Burmese.
+
+Tap the settings gear to change capitalization, suggestions or keyboard appearance. Typing, suggestions and emoji search all work with **Full Access** off.
+
+## Using the 0.1.1 keyboard
+
+- The blue **abc** or **ကခ** key switches languages. Start a word in the other language and MBoard inserts a space. Hold a Burmese key and slide to choose a stacked consonant, such as **က္က** on **က**.
 - Tap an English suggestion and keep typing to start the next word. The top suggestion stays in the center. Typing **Im** offers **I'm**. Typing **well** keeps **we'll** available as an alternative. Tap a correction while typing or when editing an existing word, or choose a suggested split such as **thank you** for **thankyou**. English uses Apple’s on-device dictionary. Burmese uses a bundled word list and everyday phrases, including inside text written without spaces.
 - Suggestions you pick and English words you repeatedly finish typing move up for future matches. The preceding English word can influence which suggestion appears first. Long-press a learned suggestion and choose **Forget This Suggestion** to reset its ranking. To reset both languages, tap the MBoard logo and choose **Clear Learned Words → Clear for Both Languages**.
 - Tap the smiley key for one full emoji list, with your saved recents and common emoji first. Search in English or Burmese, including everyday queries such as “happy”, “thanks” and “love”, or touch and hold an emoji for skin tones. Tap the left arrow to go back one step from skin tones, search results or the emoji list. To resume typing directly from search, tap **Done** or the app’s text field.
@@ -38,7 +40,13 @@ Open the MBoard app to practice typing and read the Myanmar setup instructions. 
 - Double-tap English Shift for Caps Lock. Tap Shift once to return to lowercase.
 - Hold Space until the keys dim, then drag left or right to move the cursor. Select text and tap Backspace once to delete the whole selection.
 
-Typing, suggestions, and emoji search work on your device with **Full Access** off. iOS uses its system keyboard in secure fields and in apps that require it.
+iOS uses its system keyboard in secure fields and in apps that require it.
+
+## Build from source
+
+1. On a Mac with Xcode and an iOS simulator runtime installed, open `MBoard.xcodeproj`.
+2. Select the **MBoard** scheme and an iPhone or iPad simulator, then choose **Product → Run**. Xcode installs the practice app and its keyboard extension together.
+3. For your own iPhone or iPad, select your development team under **Signing & Capabilities** for both the **MBoard** and **Keyboard** targets. Use a unique app bundle identifier and give the extension the same prefix, for example `org.example.mboard` and `org.example.mboard.keyboard`. Select your paired device and run the app.
 
 ## Project information
 
