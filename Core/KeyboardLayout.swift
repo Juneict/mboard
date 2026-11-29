@@ -212,7 +212,11 @@ enum KeyboardLayout {
     ]
 
     static func numberKeys(_ language: Language, punctuation: Bool) -> [LetterKey] {
-        if language == .burmese { return shifted[0].map { LetterKey($0) } }
+        if language == .burmese {
+            return zip(shifted[0], "1234567890").map { myanmar, ascii in
+                LetterKey(myanmar, alternatives: [String(ascii)])
+            }
+        }
         return (punctuation ? "!@#$%^&*()" : "1234567890").map { LetterKey(String($0)) }
     }
 

@@ -174,7 +174,8 @@ final class TypingTests: XCTestCase {
         switchKey.tap()
         for key in ["၁", "၂", "၀", "၀"] { app.buttons["numberRow." + key].tap() }
         app.buttons["key.ဝ"].press(forDuration: 0.55)
-        XCTAssertTrue((field.value as? String ?? "").hasSuffix(",၁၂၀၀ကျပ်"))
+        app.buttons["numberRow.၂"].press(forDuration: 0.55)
+        XCTAssertTrue((field.value as? String ?? "").hasSuffix(",၁၂၀၀ကျပ်2"))
         let original = app.buttons["Space"].frame
         app.buttons["Show symbols"].tap()
         XCTAssertEqual(app.buttons["Space"].frame.minY, original.minY, accuracy: 1)

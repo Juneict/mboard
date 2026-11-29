@@ -64,7 +64,7 @@ final class KeyButton: UIButton {
 
     func showEmojiShortcut() {
         let symbol = UIImage(systemName: "face.smiling", withConfiguration:
-            UIImage.SymbolConfiguration(pointSize: 22, weight: .medium))
+            UIImage.SymbolConfiguration(pointSize: 15, weight: .medium))
         let face = UIImageView(image: symbol)
         face.contentMode = .scaleAspectFit
         face.isAccessibilityElement = false
@@ -76,8 +76,8 @@ final class KeyButton: UIButton {
     override func layoutSubviews() {
         super.layoutSubviews()
         if let face = emojiShortcut {
-            let side = min(22, bounds.width * 0.76, bounds.height * 0.47)
-            let top = (bounds.height - side) * 0.14
+            let side = min(15, bounds.width * 0.5, bounds.height * 0.32)
+            let top = (bounds.height - side) * 0.22
             face.frame = CGRect(x: bounds.midX - side / 2, y: top, width: side, height: side)
             let textTop = face.frame.maxY
             titleLabel?.frame = CGRect(x: 0, y: textTop, width: bounds.width, height: bounds.height - textTop)

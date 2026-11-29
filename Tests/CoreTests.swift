@@ -176,7 +176,9 @@ final class CoreTests: XCTestCase {
         for (language, expected) in [(Language.burmese, "၁၂၃၄၅၆၇၈၉၀"), (.english, "1234567890")] {
             let digits = KeyboardLayout.numberKeys(language, punctuation: false)
             XCTAssertEqual(digits.map(\.text).joined(), expected)
-            XCTAssertTrue(digits.allSatisfy { $0.alternatives.isEmpty })
+            for (key, ascii) in zip(digits, "1234567890") {
+                XCTAssertEqual(key.alternatives, language == .burmese ? [String(ascii)] : [])
+            }
         }
         XCTAssertEqual(KeyboardLayout.numberKeys(.english, punctuation: true).map(\.text).joined(), "!@#$%^&*()")
     }
