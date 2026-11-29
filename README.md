@@ -12,7 +12,7 @@ MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhon
   <img src="docs/images/iphone/03-emoji.png" alt="MBoard emoji picker on iPhone" width="31%">
 </p>
 
-The screenshots show version **0.1** (build 11), now on the App Store. Version **0.1.1** is the next update. See the [release notes](CHANGELOG.md) for changes since 0.1.
+The screenshots show version **0.1** (build 11), now on the App Store. **0.1.1** (build 12) is pending App Store review. Building from source gives you **0.1.2** (build 13), currently in development. See the [release notes](CHANGELOG.md) for changes by version.
 
 ## Enable MBoard
 
@@ -42,7 +42,7 @@ Tap the settings gear to change capitalization, suggestions or keyboard appearan
 
 iOS uses its system keyboard in secure fields and in apps that require it.
 
-## Unreleased keyboard changes after 0.1.1
+## Keyboard changes in 0.1.2 (in development)
 
 The blue **abc** or **ကခ** key is beside Space. Hold **,** or **၊** until the larger smiley appears, then lift to open emoji. On English letters, hold and slide for accents, or hold and release **n** for **ñ**.
 

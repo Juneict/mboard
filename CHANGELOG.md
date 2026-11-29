@@ -1,14 +1,12 @@
 # Changelog
 
-## Unreleased, after 0.1.1
+## 0.1.2 — in development (build 13)
 
 - Hold English letters for accents such as `ñ`, `ç` and `ü`. Holding E gives é in either Number Row setting.
 - Switch English and Burmese with the blue key beside Space. Tap the comma for punctuation. Hold to preview the smiley, then lift to open emoji.
 - Enable **Number Row** in the MBoard menu for one-tap digits in both languages. Tap for Myanmar digits in Burmese or ASCII digits in English. Hold a Burmese number-row key for the corresponding ASCII digit. Letter holds are reserved for character alternatives.
 
-## 0.1.1 — upcoming App Store update
-
-Build 12 is the release candidate.
+## 0.1.1 — pending App Store review (build 12)
 
 - Choose when English capitals appear in mixed Burmese text. The Auto-Capitalization panel shows examples and saves each choice as you tap. The blue `abc` or `ကခ` key switches languages.
 - The keyboard now follows the system appearance. The logo and hide button have more clearance from the rounded top corners. Tap the logo for typing settings and Typing Tips. Tips follow the active language: Burmese explains hold-and-release alternatives and stacking with ္; English explains cursor dragging and double-Space punctuation. Back and Hide Keyboard stay above the scrolling tips. The typing toolbar also includes Hide Keyboard.
