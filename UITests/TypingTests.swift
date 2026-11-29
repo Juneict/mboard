@@ -1,6 +1,75 @@
+import Network
 import XCTest
 
 final class TypingTests: XCTestCase {
+    func testBurmeseEditingInSafari() throws {
+        continueAfterFailure = false
+        let html = """
+        <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>input,textarea{font:18px system-ui;width:95%;padding:6px;margin:8px 0}</style>
+        <form onsubmit="event.preventDefault();document.querySelector('output').textContent=++count+' '+this.q.value">
+        <input name="q" aria-label="Test search" type="search" enterkeyhint="search"></form>
+        <textarea aria-label="Test text" onclick="if(!this.started){this.setSelectionRange(2,2);this.started=true}">A  Z</textarea><output></output><script>let count=0</script>
+        """
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let listener = try NWListener(using: parameters)
+        let queue = DispatchQueue(label: "Safari typing fixture")
+        let ready = expectation(description: "Local form is available")
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { _, _, _, error in
+                guard error == nil else { connection.cancel(); return }
+                let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n" + html
+                connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        listener.start(queue: queue)
+        defer { listener.cancel() }
+        wait(for: [ready], timeout: 5)
+        let port = try XCTUnwrap(listener.port)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:\(port.rawValue)/")))
+        func type(_ keys: [String]) { for key in keys { safari.buttons["key." + key].tap() } }
+        let search = safari.searchFields["Test search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        search.tap()
+        selectKeyboard("Burmese", in: safari)
+        type(["ေ", "က", "ျ", "ာ", "့"])
+        XCTAssertEqual(search.value as? String, "ကျော့")
+        safari.buttons["Search"].firstMatch.tap()
+        XCTAssertTrue(safari.staticTexts["1 ကျော့"].waitForExistence(timeout: 4))
+        XCTAssertTrue(safari.buttons["MBoard Menu"].waitForNonExistence(timeout: 4))
+
+        let field = safari.textViews["Test text"]
+        field.tap()
+        selectKeyboard("Burmese", in: safari)
+        type(["ေ", "က"])
+        safari.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, "A က Z")
+        safari.buttons["Return"].firstMatch.tap()
+        type(["က", "ု", "ိ"])
+        safari.buttons["Space"].tap()
+        type(["က", "ိ", "ု"])
+        XCTAssertEqual(field.value as? String, "A က\nကို ကို Z")
+    }
+
+    func testAutomaticReturnAvailabilityFollowsHostText() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["MBOARD_TEST_AUTOMATIC_RETURN"] = "1"
+        app.launch()
+        app.textViews["practice"].tap()
+        selectKeyboard("English", in: app)
+        let send = app.buttons["Send"]
+        XCTAssertFalse(send.isEnabled)
+        app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.a'")).firstMatch.tap()
+        XCTAssertTrue(send.isEnabled)
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertFalse(send.isEnabled)
+    }
+
     func testNumericFieldKeepsManuallyChosenLettersAfterEmojiSearch() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -9,7 +78,9 @@ final class TypingTests: XCTestCase {
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("Burmese", in: app)
-        XCTAssertTrue(app.buttons["key.က"].exists)
+        app.buttons["key.က"].tap()
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch.waitForExistence(timeout: 1))
+        app.buttons["Delete"].firstMatch.tap()
         app.buttons["Switch to English"].tap()
         app.buttons["key.1"].tap()
         app.buttons["Show letters"].tap()
@@ -802,15 +873,22 @@ final class TypingTests: XCTestCase {
                 XCTAssertTrue(emoji.waitForExistence(timeout: 3))
                 XCTAssertTrue(app.buttons["Back to emoji list"].isHittable)
             }
-            if query == "pink heart" {
+            if query == "love" || query == "pink heart" {
                 emoji.tap()
-                XCTAssertEqual(field.value as? String, "🩷")
+                XCTAssertEqual(field.value as? String, query == "love" ? "❤️" : "❤️🩷")
                 XCTAssertTrue(search.exists, "Inserting a result keeps search available.")
                 XCTAssertEqual(search.value as? String, query)
             }
             app.buttons["Clear emoji search"].tap()
+            if query == "love" {
+                app.buttons["Back to emoji list"].tap()
+                XCTAssertEqual(app.collectionViews["emoji.grid"].cells.element(boundBy: 0).identifier, "emoji.item.❤️")
+                search.tap()
+            }
         }
-        app.buttons["emoji.search.done"].tap()
+        app.buttons["Back to emoji list"].tap()
+        XCTAssertEqual(app.collectionViews["emoji.grid"].cells.element(boundBy: 0).identifier, "emoji.item.🩷")
+        app.buttons["Back to Keyboard"].tap()
         app.terminate()
         app.launch()
         field.tap()

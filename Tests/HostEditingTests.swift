@@ -195,7 +195,7 @@ final class HostEditingTests: XCTestCase {
             editor.check(host.context, in: host)
         }
         editor.type("ိ", in: host)
-        XCTAssertEqual(host.left, prefix + "ကို")
+        XCTAssertEqual(host.text, prefix + "ကို")
     }
 
     @MainActor func testReplacementInAFieldThatFiltersZeroWidthSpace() async {
@@ -409,5 +409,36 @@ final class HostEditingTests: XCTestCase {
         host.marked = nil
         editor.type("ျ", in: host)
         XCTAssertEqual(host.text, "otherျ")
+    }
+
+    @MainActor func testVowelFirstSurvivesProxyWindowChange() {
+        for excludes in [true, false] {
+            let original = String(repeating: "old ", count: 20)
+            let tail = String(repeating: " tail", count: 15)
+            let host = EditingHost(original, right: tail)
+            host.limit = 60
+            host.excludesMark = excludes
+            var editor = BurmeseHostEditor()
+            editor.type("ေ", in: host)
+            host.limit = 32
+            editor.check(host.context, in: host)
+            editor.type("က", in: host)
+            editor.finish(in: host)
+            XCTAssertEqual(host.text, original + "ကေ" + tail, "excluded mark: \(excludes)")
+        }
+    }
+    @MainActor func testFinishingAlreadyCommittedMarkIsIdempotent() {
+        for excludes in [true, false] {
+            for prefix in ["before ", "ကေ"] {
+                let host = EditingHost(prefix, right: " after")
+                host.excludesMark = excludes
+                var editor = BurmeseHostEditor()
+                for key in ["ေ", "က"] { editor.type(key, in: host) }
+                host.unmark()
+                editor.check(host.context, in: host)
+                editor.finish(in: host)
+                XCTAssertEqual(host.text, prefix + "ကေ after")
+            }
+        }
     }
 }

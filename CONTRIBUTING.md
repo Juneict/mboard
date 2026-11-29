@@ -10,7 +10,7 @@ swift test
 
 For the UI tests, use an iPhone simulator running iOS 17 or later. Run the practice app once, enable MBoard in iOS Settings, and select it in the practice field using the globe. Make sure the software keyboard is visible, then choose **Product → Test** in Xcode with the **MBoard** scheme.
 
-For Safari editing changes, test a webpage’s search box and a multiline text field. Type `ေ`, `က`, `ျ`, `ာ`, `့` and check for `ကျော့`. Press Search while the syllable is still active and check that the page receives that exact query once and the keyboard closes. In the multiline field, Return should add a newline and leave the keyboard open. Also try Backspace after `ေ`, `က` and check that a single `က` remains.
+The UI suite opens a loopback-only test form in simulator Safari to verify both vowel orders, deletion and search submission. For manual Safari checks, test a webpage’s search box and a multiline text field. Type `ေ`, `က`, `ျ`, `ာ`, `့` and check for `ကျော့`. Press Search while the syllable is still active and check that the page receives that exact query once and the keyboard closes. In the multiline field, Return should add a newline and leave the keyboard open. Also try Backspace after `ေ`, `က` and check that a single `က` remains.
 
 ## Report a typing issue
 

@@ -215,7 +215,12 @@ protocol BurmeseEditHost {
 struct BurmeseHostEditor {
     private var pending = BurmeseComposition()
     private(set) var isMarked = false
-    private var startsWithPrebaseVowel = false
+    private var hostOmitsMark = false
+    // A single base is immediately selectable. Its following marks can reorder in WebKit.
+    private var committedPrefix = ""
+    private var markedText: String {
+        String(pending.text.unicodeScalars.dropFirst(committedPrefix.unicodeScalars.count))
+    }
     private var owner: HostContext?
     private var plainAnchor: String?
     private var emptyBoundary = false
@@ -227,18 +232,33 @@ struct BurmeseHostEditor {
         guard isMarked else { return }
         let context = host.context
         guard owner?.document == context.document else { return }
-        if owner == context { host.insert(pending.text) }
-        else { host.unmark() }
+        if owns(context), context.selection?.isEmpty != false, excludesMark(context) {
+            host.insert(markedText)
+        } else {
+            host.unmark()
+        }
     }
 
     private func owns(_ context: HostContext) -> Bool {
         guard let owner else { return false }
         if owner == context { return true }
-        guard !isMarked, owner.document == context.document, owner.after == context.after,
-              context.selection?.isEmpty != false, let expected = owner.before,
-              let left = context.before, endsWith(left, pending.text) else { return false }
-        // Inserting into a bounded context shifts its leading edge.
-        return endsWith(expected, left) || endsWith(left, expected)
+        guard owner.document == context.document, sameRightBoundary(owner.after, context.after),
+              owner.selection?.isEmpty != false, context.selection?.isEmpty != false,
+              sameLeftBoundary(owner.before, context.before) else { return false }
+        if isMarked { return hostOmitsMark ? excludesMark(context) : endsWith(context.before, markedText) }
+        return endsWith(context.before, pending.text)
+    }
+
+    private func sameLeftBoundary(_ original: String?, _ current: String?) -> Bool {
+        if original == current { return true }
+        guard let original, !original.isEmpty, let current, !current.isEmpty else { return false }
+        return endsWith(original, current) || endsWith(current, original)
+    }
+
+    private func sameRightBoundary(_ original: String?, _ current: String?) -> Bool {
+        if original == current { return true }
+        guard let original, !original.isEmpty, let current, !current.isEmpty else { return false }
+        return original.utf8.starts(with: current.utf8) || current.utf8.starts(with: original.utf8)
     }
 
     mutating func check(_ context: HostContext, in host: BurmeseEditHost) {
@@ -248,9 +268,16 @@ struct BurmeseHostEditor {
     /// UIKit omits the marked suffix from documentContextBeforeInput. Some
     /// hosts already include it, so compare against the captured boundary.
     func contextForSuggestions(_ raw: HostContext) -> HostContext {
-        guard owner == raw, isMarked, raw.before == markBoundary else { return raw }
-        return HostContext(document: raw.document, before: (raw.before ?? "") + pending.text,
+        guard isMarked, owns(raw), excludesMark(raw) else { return raw }
+        return HostContext(document: raw.document, before: (raw.before ?? "") + markedText,
                            after: raw.after, selection: raw.selection)
+    }
+
+    private func excludesMark(_ context: HostContext) -> Bool {
+        guard hostOmitsMark, sameLeftBoundary(markBoundary, context.before) else { return false }
+        if markBoundary == context.before { return true }
+        // If the host confirmed a mark, the left context can now include it.
+        return !sameLeftBoundary((markBoundary ?? "") + markedText, context.before)
     }
 
     private func endsWith(_ left: String?, _ suffix: String) -> Bool {
@@ -324,9 +351,26 @@ struct BurmeseHostEditor {
 
         var next = pending
         next.append(key)
-        if plainAnchor != nil, context.selection?.isEmpty != false, endsWith(context.before, pending.text) {
+        if isMarked, !next.text.unicodeScalars.starts(with: committedPrefix.unicodeScalars) {
+            // A compound can replace the base itself. Finish the mark before editing that base.
+            let active = pending
+            let anchor = plainAnchor
+            finish(in: host)
+            guard endsWith(host.context.before, active.text) else { host.insert(key); return }
+            pending = active
+            plainAnchor = anchor
             writePlain(next, key: key, in: host)
             return
+        }
+        if !isMarked, plainAnchor != nil, context.selection?.isEmpty != false, endsWith(context.before, pending.text) {
+            if hostOmitsMark, next.text != pending.text, next.text.unicodeScalars.starts(with: pending.text.unicodeScalars) {
+                committedPrefix = pending.text
+                markBoundary = context.before
+                isMarked = true
+            } else {
+                writePlain(next, key: key, in: host)
+                return
+            }
         }
         if !isMarked && !pending.isEmpty {
             // The proxy lost its anchor. This tap can only own a new range.
@@ -335,18 +379,17 @@ struct BurmeseHostEditor {
             next.append(key)
         }
         if pending.isEmpty {
-            startsWithPrebaseVowel = key == "ေ"
             markBoundary = context.before
             emptyBoundary = context.before == nil && (!host.hasText || context.selection?.isEmpty == false)
         }
+        if isMarked, excludesMark(context) { markBoundary = context.before }
         pending = next
         isMarked = true
-        host.mark(next.text)
+        host.mark(markedText)
         let updated = host.context
         guard updated.document == context.document else { self = BurmeseHostEditor(); return }
-        // A vowel-first syllable can change its leading scalars repeatedly.
-        // Web fields cannot reliably move the caret inside this grapheme.
-        if startsWithPrebaseVowel {
+        hostOmitsMark = updated.before == markBoundary
+        if key == "ေ" || owner != nil {
             owner = updated
             return
         }
@@ -358,7 +401,7 @@ struct BurmeseHostEditor {
             // A window exposing just one grapheme can contain both a leading
             // joiner and the previous character. Keep that ambiguous mark native.
             let separateBoundary = boundary.isEmpty || full.count > 1
-            guard updated.before == markBoundary || (exposesRange && separateBoundary) else {
+            guard hostOmitsMark || (exposesRange && separateBoundary) else {
                 owner = updated
                 return
             }
@@ -377,16 +420,17 @@ struct BurmeseHostEditor {
         let raw = host.context
         // WebKit excludes the active mark from its surrounding text. An
         // ordinary delete followed by a repair can then insert the base twice.
-        if startsWithPrebaseVowel, isMarked, owner == raw, raw.before == markBoundary,
+        if isMarked, owns(raw), excludesMark(raw),
            raw.selection?.isEmpty != false {
             pending.backspace()
-            host.mark(pending.text)
-            if pending.isEmpty {
+            host.mark(markedText)
+            if markedText.isEmpty {
                 host.unmark()
-                self = BurmeseHostEditor()
-            } else {
-                owner = host.context
+                isMarked = false
+                committedPrefix = ""
+                if pending.isEmpty { self = BurmeseHostEditor(); return }
             }
+            owner = host.context
             return
         }
         // Leave real selections and edits outside the owned mark to the host.

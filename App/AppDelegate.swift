@@ -48,6 +48,10 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
            let value = Int(raw), let type = UIKeyboardType(rawValue: value) {
             editor.keyboardType = type
         }
+        if ProcessInfo.processInfo.environment["MBOARD_TEST_AUTOMATIC_RETURN"] == "1" {
+            editor.returnKeyType = .send
+            editor.enablesReturnKeyAutomatically = true
+        }
         #endif
         editor.font = .preferredFont(forTextStyle: .title3)
         editor.adjustsFontForContentSizeCategory = true

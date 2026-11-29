@@ -8,7 +8,7 @@ Install MBoard from the [App Store](https://apps.apple.com/app/id6839504034). It
 
 1. Open **Settings → General → Keyboard → Keyboards → Add New Keyboard** and choose **MBoard**.
 2. Open the MBoard practice app and tap the writing field. If you use a hardware keyboard on iPad, show the onscreen keyboard first.
-3. Hold the system globe and select **MBoard**. Use the far-left key on the bottom row. Tap **abc** for English or **ကခ** for Burmese.
+3. Hold the system globe and select **MBoard**. Tap **abc** for English or **ကခ** for Burmese. This key is immediately left of Space in 0.1.2 and at the far left in 0.1 and 0.1.1.
 
 MBoard works with Full Access off. The system keyboard appears in password fields, some phone-number fields, and apps that restrict third-party keyboards.
 

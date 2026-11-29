@@ -177,15 +177,19 @@ final class CompletionTests: XCTestCase {
     func testReadsLegacyHistoryAndPersistsTypedPairCounts() async throws {
         let suite = "com.eimg.mboard.tests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(suite + ".json")
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: file)
+        }
         let legacy = ["choices": [["word": "older", "language": Language.english.rawValue,
                                     "weight": 1, "lastPicked": Date().timeIntervalSinceReferenceDate]]]
         defaults.set(try JSONSerialization.data(withJSONObject: legacy), forKey: "learnedCompletions.v1")
-        let store = LearnedWordStore(defaults: defaults)
+        let store = LearnedWordStore(defaults: defaults, file: file)
         for _ in 0..<3 { store.record("Yonder", language: .english, previous: "over", typed: true, intentionalCase: true) }
         let general = await store.ranked(for: .english)
         XCTAssertEqual(general, ["older", "Yonder"])
-        let reopened = LearnedWordStore(defaults: defaults)
+        let reopened = LearnedWordStore(defaults: defaults, file: file)
         let contextual = await reopened.ranking(for: .english, previous: "over")
         XCTAssertEqual(contextual.words, ["Yonder", "older"])
         XCTAssertEqual(contextual.personalCase["yonder"], "Yonder")
@@ -326,13 +330,17 @@ final class CompletionTests: XCTestCase {
     func testStorePersistsOnlyPicksAndForgetsInOrder() async throws {
         let suite = "com.eimg.mboard.tests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let store = LearnedWordStore(defaults: defaults)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(suite + ".json")
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: file)
+        }
+        let store = LearnedWordStore(defaults: defaults, file: file)
         store.record("he’ll", language: .english)
         store.record("ကျောင်းသား", language: .burmese)
         let ranked = await store.ranked(for: .english)
         XCTAssertEqual(ranked, ["he’ll"])
-        let reopened = LearnedWordStore(defaults: defaults)
+        let reopened = LearnedWordStore(defaults: defaults, file: file)
         let persisted = await reopened.ranked(for: .burmese)
         XCTAssertEqual(persisted, ["ကျောင်းသား"])
         reopened.forget("HE'LL", language: .english)
@@ -343,7 +351,29 @@ final class CompletionTests: XCTestCase {
         reopened.clear()
         let cleared = await reopened.ranked(for: .burmese)
         XCTAssertTrue(cleared.isEmpty)
-        let fresh = await LearnedWordStore(defaults: defaults).ranked(for: .english)
+        let fresh = await LearnedWordStore(defaults: defaults, file: file).ranked(for: .english)
         XCTAssertTrue(fresh.isEmpty)
+    }
+
+    func testClearSurvivesWriteFromPreviouslyLoadedInstance() async throws {
+        let name = "mboard.review." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(name + ".json")
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: file)
+        }
+        let first = LearnedWordStore(defaults: defaults, file: file)
+        first.record("sample", language: .english)
+        _ = await first.ranked(for: .english)
+        let other = LearnedWordStore(defaults: defaults, file: file)
+        _ = await other.ranked(for: .english)
+        first.clear()
+        _ = await first.ranked(for: .english)
+        other.record("later", language: .english)
+        _ = await other.ranked(for: .english)
+        let fresh = LearnedWordStore(defaults: defaults, file: file)
+        let saved = await fresh.ranked(for: .english)
+        XCTAssertEqual(saved, ["later"])
     }
 }

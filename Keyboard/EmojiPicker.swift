@@ -363,9 +363,11 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
         recent.removeAll { $0 == item }
         recent.insert(item, at: 0)
         recent = Array(recent.prefix(32))
+        if let catalog { allEmoji = catalog.browse(recent: recent) }
         UserDefaults.standard.set(recent.map(\.glyph), forKey: "recentEmoji")
         collectionView.deselectItem(at: indexPath, animated: false)
-        if variants != nil {
+        if !isSearching || variants != nil {
+            if !isSearching && variants == nil { allEmojiOffset = grid.contentOffset }
             variants = nil
             refresh()
         }

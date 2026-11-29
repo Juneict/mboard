@@ -96,16 +96,48 @@ struct LearnedWords: Codable {
 // the next lookup. Persistence and ranking stay off the input thread.
 final class LearnedWordStore: @unchecked Sendable {
     static let shared = LearnedWordStore()
-    private let queue = DispatchQueue(label: "com.eimg.mboard.learned-words")
+    private static let queue = DispatchQueue(label: "com.eimg.mboard.learned-words")
     private let defaults: UserDefaults
-    private let key = "learnedCompletions.v1"
-    private lazy var history: LearnedWords = {
-        guard let data = defaults.data(forKey: key),
-              let saved = try? JSONDecoder().decode(LearnedWords.self, from: data) else { return LearnedWords() }
-        return saved
-    }()
+    private let file: URL
+    private let legacyKey = "learnedCompletions.v1"
 
-    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    init(defaults: UserDefaults = .standard, file: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("MBoard", isDirectory: true).appendingPathComponent("learned-words.json")) {
+        self.defaults = defaults
+        self.file = file
+    }
+
+    // All extension instances use the same transaction boundary, including clear and forget.
+    // Read the current file inside the coordinated operation before applying a mutation.
+    private func withStorage<T>(fallback: T, _ operation: (URL) throws -> T) -> T {
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        } catch { return fallback }
+        var result = fallback
+        var error: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: file, options: [], error: &error) { url in
+            do { result = try operation(url) } catch { return }
+        }
+        return result
+    }
+
+    private func load(from url: URL) throws -> LearnedWords {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            guard let legacy = defaults.data(forKey: legacyKey),
+                  let history = try? JSONDecoder().decode(LearnedWords.self, from: legacy)
+            else { return LearnedWords() }
+            return history
+        }
+        return try JSONDecoder().decode(LearnedWords.self, from: data)
+    }
+
+    private func save(_ words: LearnedWords, to url: URL) throws {
+        try JSONEncoder().encode(words).write(to: url, options: .atomic)
+        defaults.removeObject(forKey: legacyKey)
+    }
 
     func ranked(for language: Language) async -> [String] {
         await ranking(for: language).words
@@ -113,7 +145,12 @@ final class LearnedWordStore: @unchecked Sendable {
 
     func ranking(for language: Language, previous: String? = nil) async -> LearnedWords.Ranking {
         await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: self.history.ranking(for: language, previous: previous)) }
+            Self.queue.async {
+                let result = self.withStorage(fallback: LearnedWords.Ranking()) {
+                    try self.load(from: $0).ranking(for: language, previous: previous)
+                }
+                continuation.resume(returning: result)
+            }
         }
     }
 
@@ -127,16 +164,18 @@ final class LearnedWordStore: @unchecked Sendable {
     }
 
     private func update(_ change: @escaping (inout LearnedWords) -> Void) {
-        queue.async {
-            change(&self.history)
-            if let data = try? JSONEncoder().encode(self.history) { self.defaults.set(data, forKey: self.key) }
+        Self.queue.async {
+            self.withStorage(fallback: ()) { url in
+                var words = try self.load(from: url)
+                change(&words)
+                try self.save(words, to: url)
+            }
         }
     }
 
     func clear() {
-        queue.async {
-            self.history = LearnedWords()
-            self.defaults.removeObject(forKey: self.key)
+        Self.queue.async {
+            self.withStorage(fallback: ()) { url in try self.save(LearnedWords(), to: url) }
         }
     }
 }

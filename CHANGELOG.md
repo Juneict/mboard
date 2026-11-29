@@ -2,8 +2,11 @@
 
 ## 0.1.2 — in development (build 13)
 
+- English shows field-specific punctuation for email, URLs and social text. Numeric fields open on symbols, and the decimal key uses your locale’s separator. Action keys show the app’s requested label and respect automatic disabling in empty fields.
+- Numbers-and-punctuation fields skip personal suggestions and learning in both languages.
+- Returning from emoji search immediately shows newly selected emoji in recents. Clearing or forgetting learned words takes effect across keyboard instances.
 - Taps between adjacent keys now register on the nearest key.
-- Burmese syllables that start with ေ now compose correctly in Safari search boxes and multiline web fields.
+- Burmese syllables that start with ေ compose in Safari search boxes and multiline web fields. Both vowel orders for ကို preserve the Unicode spelling.
 - The Search key submits the current query and closes the keyboard so you can see the results.
 - Hold English letters for accents such as `ñ`, `ç` and `ü`. Holding E gives é in either Number Row setting.
 - Switch English and Burmese with the blue key beside Space. Tap the comma for punctuation. Hold to preview the smiley, then lift to open emoji.

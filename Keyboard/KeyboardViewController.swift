@@ -17,7 +17,7 @@ extension UITextInputTraits {
     var permitsPersonalSuggestions: Bool {
         guard isSecureTextEntry != true else { return false }
         switch keyboardType {
-        case .emailAddress, .URL, .phonePad, .namePhonePad, .numberPad, .decimalPad, .asciiCapableNumberPad: return false
+        case .emailAddress, .URL, .phonePad, .namePhonePad, .numbersAndPunctuation, .numberPad, .decimalPad, .asciiCapableNumberPad: return false
         default: break
         }
         if #available(iOS 17.0, *) {
@@ -162,6 +162,7 @@ final class KeyboardViewController: UIInputViewController {
     private var lookup: Task<Void, Never>?
     private lazy var englishCompletions = EnglishWordCompletions()
     private var previousSwitchRequirement: Bool?
+    private weak var returnButton: KeyButton?
     private var currentReturnKey: UIReturnKeyType?
     private var fieldDocument: UUID?
     private var fieldLayout = EnglishFieldLayout.text
@@ -171,6 +172,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateHostLayout(document: UUID?) {
+        updateReturnAvailability()
         let layout = EnglishFieldLayout(textDocumentProxy.keyboardType)
         let fieldChanged = document != nil && document != fieldDocument
         let layoutChanged = layout != fieldLayout
@@ -752,6 +754,8 @@ final class KeyboardViewController: UIInputViewController {
         bottom.addArrangedSubview(space)
         bottom.addArrangedSubview(letterButton(punctuation.trailing))
         let enter = returnKey()
+        returnButton = enter
+        updateReturnAvailability()
         bottom.addArrangedSubview(enter)
         keyArea.keys.append(contentsOf: bottom.arrangedSubviews.compactMap { $0 as? KeyButton })
         // Size against the letter layout so Space stays put on both symbol pages.
@@ -769,6 +773,17 @@ final class KeyboardViewController: UIInputViewController {
             }
             button.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: fraction).isActive = true
         }
+    }
+
+    private var canReturn: Bool {
+        isSearchingEmoji || textDocumentProxy.enablesReturnKeyAutomatically != true || textDocumentProxy.hasText
+    }
+
+    private func updateReturnAvailability() {
+        guard let returnButton else { return }
+        let enabled = canReturn
+        returnButton.isEnabled = enabled
+        returnButton.alpha = enabled ? 1 : 0.45
     }
 
     private func returnKey() -> KeyButton {
@@ -995,6 +1010,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func tapReturn() {
         endEmojiSearchIfHostChanged()
+        guard canReturn else { return }
         let dismissAfterSearch = !isSearchingEmoji && textDocumentProxy.returnKeyType == .search
         let sendReturn = { [weak self] in
             guard let self else { return }
@@ -1104,6 +1120,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func didType() {
+        updateReturnAvailability()
         manualShiftContext = nil
         if language == .english { updateEnglishShift() }
         else if shift {
@@ -1130,6 +1147,7 @@ final class KeyboardViewController: UIInputViewController {
         let lastChoice = caseChoice
         caseChoice = nil
         editor.backspace(in: editHost)
+        updateReturnAvailability()
         caseChoice = lastChoice?.afterBackspace(from: before, in: editHost)
         if learnsEnglish { typingHistory.deleted(from: before, to: editHost.context) }
         updateEnglishShift()
