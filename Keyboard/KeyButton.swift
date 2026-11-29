@@ -72,7 +72,7 @@ final class KeyButton: UIButton {
         tintColor = KeyColors.ink
         setTitleColor(KeyColors.ink, for: .normal)
         let fontSize: CGFloat = modifier ? 16 : 23
-        titleLabel?.font = Self.labelFont(for: title, size: fontSize)
+        titleLabel?.font = Self.labelFont(for: title, size: fontSize, myanmarScale: 0.91)
         titleLabel?.adjustsFontSizeToFitWidth = true
         titleLabel?.minimumScaleFactor = 0.5
         titleLabel?.lineBreakMode = .byClipping
@@ -93,10 +93,10 @@ final class KeyButton: UIButton {
     }
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
-    static func labelFont(for text: String, size: CGFloat) -> UIFont {
+    static func labelFont(for text: String, size: CGFloat, myanmarScale: CGFloat = 0.83) -> UIFont {
         // Look at the glyphs so mixed symbol pages keep their Latin sizing.
         let isMyanmar = text.unicodeScalars.contains { (0x1000...0x109F).contains($0.value) }
-        return .systemFont(ofSize: isMyanmar ? (size * 0.83).rounded() : size)
+        return .systemFont(ofSize: isMyanmar ? (size * myanmarScale).rounded() : size)
     }
 
     func showEmojiShortcut() {

@@ -27,21 +27,20 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
     private let placeholder = UILabel()
     private lazy var practiceCell = makePracticeCell()
     private enum SetupRow {
-        case instruction(String, title: String? = nil)
+        case instruction(String)
         case link(title: String, id: String, url: String)
         case privacy
     }
 
     private let rows: [SetupRow] = {
         var instructions: [SetupRow] = [
-            .instruction("Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။", title: "MBoard ထည့်ရန်")
+            .instruction("Settings → General → Keyboard → Keyboards ထဲက Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။")
         ]
         if KeyboardHaptics.isSupported {
-            instructions.append(.instruction("စာရင်းထဲက MBoard ကို နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။",
-                                             title: "Haptic Feedback သုံးချင်ရင်"))
+            instructions.append(.instruction("Haptic Feedback သုံးလိုပါက Keyboards စာရင်းထဲက MBoard ကို ထပ်နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။"))
         }
         return instructions + [
-            .instruction("🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ English နဲ့ မြန်မာ ပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်ဘေးက “abc” ဒါမှမဟုတ် “ကခ” ကို နှိပ်ပါ။"),
+            .instruction("စာရိုက်တဲ့အခါ 🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ English နဲ့ မြန်မာ ပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်က “abc” ဒါမှမဟုတ် “ကခ” ကို နှိပ်ပါ။"),
             .link(title: "Settings ဖွင့်ရန်", id: "openSettings", url: UIApplication.openSettingsURLString),
             .privacy,
             .link(title: "Support", id: "support", url: "https://github.com/eimg/mboard/blob/main/SUPPORT.md")
@@ -136,7 +135,7 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
     override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         let header = UITableViewHeaderFooterView(reuseIdentifier: nil)
         var content = UIListContentConfiguration.groupedHeader()
-        content.text = section == 0 ? "စာရိုက်စမ်းရန်" : "Settings → General → Keyboard → Keyboards"
+        content.text = section == 0 ? "စာရိုက်စမ်းရန်" : "Keyboard ထည့်ရန်"
         content.textProperties.font = .preferredFont(forTextStyle: .subheadline)
         content.textProperties.numberOfLines = 0
         content.textProperties.transform = .none
@@ -145,24 +144,21 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
         return header
     }
 
-    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+    override func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? {
         guard section == 1, let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return nil }
-        return "Version " + version
-    }
-
-    override func tableView(_ tableView: UITableView, willDisplayFooterView view: UIView, forSection section: Int) {
-        guard let footer = view as? UITableViewHeaderFooterView,
-              let version = self.tableView(tableView, titleForFooterInSection: section) else { return }
+        let footer = UITableViewHeaderFooterView(reuseIdentifier: nil)
         var content = UIListContentConfiguration.groupedFooter()
-        content.text = version
+        content.text = "Version " + version
+        content.directionalLayoutMargins.top = 28
         content.textProperties.alignment = .center
         content.textProperties.font = .preferredFont(forTextStyle: .caption2)
         content.textProperties.color = .secondaryLabel
         footer.contentConfiguration = content
         footer.isAccessibilityElement = true
         footer.accessibilityTraits = .staticText
-        footer.accessibilityLabel = version
+        footer.accessibilityLabel = content.text
         footer.accessibilityIdentifier = "setupVersion"
+        return footer
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -170,22 +166,12 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
         var content = cell.defaultContentConfiguration()
         switch rows[indexPath.row] {
-        case .instruction(let text, let title):
+        case .instruction(let text):
             cell.selectionStyle = .none
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineSpacing = 6
-            let instruction = NSAttributedString(string: text, attributes: [.paragraphStyle: paragraph])
+            content.attributedText = NSAttributedString(string: text, attributes: [.paragraphStyle: paragraph])
             content.textProperties.numberOfLines = 0
-            if let title {
-                content.text = title
-                content.textProperties.font = .preferredFont(forTextStyle: .headline)
-                content.secondaryAttributedText = instruction
-                content.secondaryTextProperties.font = .preferredFont(forTextStyle: .body)
-                content.secondaryTextProperties.numberOfLines = 0
-                content.textToSecondaryTextVerticalPadding = 8
-            } else {
-                content.attributedText = instruction
-            }
         case .link(let title, let id, _):
             content.text = title
             cell.accessibilityIdentifier = id

@@ -237,25 +237,26 @@ final class TypingTests: XCTestCase {
         let table = app.tables.firstMatch
         let settingsLink = table.cells["openSettings"]
         let path = table.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Settings → General → Keyboard → Keyboards")).firstMatch
-        XCTAssertTrue(path.exists)
-        let keyboardInstruction = table.staticTexts["MBoard ထည့်ရန်"]
-        let hapticInstruction = table.staticTexts["Haptic Feedback သုံးချင်ရင်"]
-        XCTAssertTrue(table.staticTexts["Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။"].exists)
-        XCTAssertLessThan(path.frame.midY, keyboardInstruction.frame.midY)
-        let languageTip = table.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '🌐'")).firstMatch
+        XCTAssertFalse(path.exists)
+        XCTAssertFalse(table.staticTexts["Mboard ထည့်ရန်"].exists)
+        let heading = table.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Keyboard ထည့်ရန်")).firstMatch
+        let instruction = table.staticTexts["Settings → General → Keyboard → Keyboards ထဲက Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။"]
+        XCTAssertTrue(instruction.exists)
+        XCTAssertLessThan(heading.frame.midY, instruction.frame.minY)
+        XCTAssertFalse(table.staticTexts["Haptic Feedback သုံးချင်ရင်"].exists)
+        let languageTip = table.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'စာရိုက်တဲ့အခါ 🌐'")).firstMatch
+        let haptics = table.cells.containing(.staticText, identifier: "Haptic Feedback သုံးလိုပါက Keyboards စာရင်းထဲက MBoard ကို ထပ်နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။").element
         if UIDevice.current.userInterfaceIdiom == .phone {
-            XCTAssertTrue(table.staticTexts["စာရင်းထဲက MBoard ကို နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။"].exists)
-            XCTAssertLessThan(keyboardInstruction.frame.midY, hapticInstruction.frame.midY)
-            XCTAssertLessThan(hapticInstruction.frame.midY, languageTip.frame.midY)
+            XCTAssertLessThanOrEqual(instruction.frame.maxY, haptics.frame.minY)
+            XCTAssertLessThanOrEqual(haptics.frame.maxY, languageTip.frame.minY)
         } else {
-            XCTAssertFalse(hapticInstruction.exists)
-            XCTAssertFalse(table.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Allow Full Access'")).firstMatch.exists)
-            XCTAssertLessThan(keyboardInstruction.frame.midY, languageTip.frame.midY)
+            XCTAssertFalse(haptics.exists)
         }
+        XCTAssertLessThan(instruction.frame.midY, languageTip.frame.midY)
         XCTAssertLessThan(languageTip.frame.midY, settingsLink.frame.midY)
         XCTAssertEqual(table.staticTexts.matching(identifier: "Settings ဖွင့်ရန်").count, 1)
         table.swipeUp()
-        let version = app.descendants(matching: .any)["setupVersion"]
+        let version = table.staticTexts["setupVersion"]
         XCTAssertTrue(version.label.hasPrefix("Version "))
         XCTAssertGreaterThan(version.frame.height, 0)
         XCTAssertTrue(app.frame.contains(version.frame))
