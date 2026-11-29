@@ -172,6 +172,12 @@ final class TypingTests: XCTestCase {
         app.buttons["Back to Keyboard"].tap()
         XCTAssertEqual(field.value as? String, beforeEmoji)
         switchKey.tap()
+        toggleRow()
+        let spaceWithRowOff = app.buttons["Space"].frame
+        app.buttons["Show symbols"].tap()
+        XCTAssertEqual(app.buttons["Space"].frame.minY, spaceWithRowOff.minY, accuracy: 1)
+        app.buttons["Show letters"].tap()
+        toggleRow()
         for key in ["၁", "၂", "၀", "၀"] { app.buttons["numberRow." + key].tap() }
         app.buttons["key.ဝ"].press(forDuration: 0.55)
         app.buttons["numberRow.၂"].press(forDuration: 0.55)

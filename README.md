@@ -42,7 +42,7 @@ Tap the settings gear to change capitalization, suggestions or keyboard appearan
 
 iOS uses its system keyboard in secure fields and in apps that require it.
 
-## Changes on the development branch after 0.1.1
+## Unreleased keyboard changes after 0.1.1
 
 The blue **abc** or **ကခ** key is beside Space. Hold **,** or **၊** until the larger smiley appears, then lift to open emoji. On English letters, hold and slide for accents, or hold and release **n** for **ñ**.
 

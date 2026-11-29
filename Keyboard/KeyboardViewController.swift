@@ -241,6 +241,12 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         capitalizationStyle = CapitalizationStyle(defaults: .standard)
+        let savedNumberRow = UserDefaults.standard.bool(forKey: "numberRow")
+        if numberRow != savedNumberRow {
+            numberRow = savedNumberRow
+            configureSettingsMenu()
+            rebuild()
+        }
         manualShiftContext = nil
         updateEnglishShift()
         updateSuggestions()
@@ -429,6 +435,7 @@ final class KeyboardViewController: UIInputViewController {
         highlightedSuggestion?.removeFromSuperview()
         cursorDrag = nil
         rows.alpha = 1
+        bottom.alpha = 1
         keyPopup.dismiss()
         repeatingDelete?.invalidate()
         repeatingDelete = nil
@@ -532,13 +539,16 @@ final class KeyboardViewController: UIInputViewController {
         case .began:
             cancelGestures()
             keyPopup.show(letter.alternatives, for: key, in: board, defaultIndex: letter.defaultIndex, start: point)
-        case .changed: keyPopup.track(point)
-        case .ended:
+        case .changed, .ended:
+            guard keyPopup.isChoosingAlternate(for: key) else { return }
             keyPopup.track(point)
-            let value = keyPopup.selectedAlternate
-            cancelGestures()
-            if let value { insert(value) }
-        case .cancelled, .failed: cancelGestures()
+            if gesture.state == .ended {
+                let value = keyPopup.selectedAlternate
+                keyPopup.dismiss()
+                if let value { insert(value) }
+            }
+        case .cancelled, .failed:
+            if keyPopup.isChoosingAlternate(for: key) { keyPopup.dismiss() }
         default: break
         }
     }
@@ -699,9 +709,9 @@ final class KeyboardViewController: UIInputViewController {
             [weak self] in self?.insertLiteral("\n")
         }
         bottom.addArrangedSubview(enter)
-        // Keep the bottom keys anchored when a symbol page replaces the number and letter rows.
-        let rowCount = numberRow ? (language == .english ? 4 : 5) : rows.arrangedSubviews.count
-        let count = CGFloat(rowCount)
+        // Size against the letter layout so Space stays put on both symbol pages.
+        let letterRowCount = language == .english ? 3 : KeyboardLayout.base.count
+        let count = CGFloat(letterRowCount + (numberRow ? 1 : 0))
         bottomHeight = bottom.heightAnchor.constraint(equalTo: rows.heightAnchor, multiplier: 1 / count,
                                                        constant: -rows.spacing * (count - 1) / count)
         bottomHeight?.isActive = true
@@ -861,6 +871,7 @@ final class KeyboardViewController: UIInputViewController {
             finishComposition()
             cursorDrag = SpacebarCursorDrag(document: document, x: x)
             rows.alpha = 0.65
+            bottom.alpha = 0.65
             updateSuggestions()
         case .changed, .ended:
             guard cursorDrag != nil else { return }
