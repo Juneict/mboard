@@ -385,6 +385,18 @@ struct BurmeseHostEditor {
         if isMarked, excludesMark(context) { markBoundary = context.before }
         pending = next
         isMarked = true
+        // A bounded window can look identical before and after a repeated
+        // syllable is confirmed. Replace the previous mark in one host edit
+        // while we still know which range is active.
+        if hostOmitsMark, committedPrefix.isEmpty, let anchor = markBoundary,
+           !anchor.isEmpty, endsWith(anchor + markedText, anchor) {
+            host.insert(markedText)
+            plainAnchor = anchor
+            isMarked = false
+            owner = HostContext(document: context.document, before: anchor + pending.text,
+                                after: context.after, selection: nil)
+            return
+        }
         host.mark(markedText)
         let updated = host.context
         guard updated.document == context.document else { self = BurmeseHostEditor(); return }

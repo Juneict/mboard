@@ -1,19 +1,20 @@
 # Changelog
 
-## 0.1.2 — in development (build 13)
+## 0.1.2 (build 13)
 
 - On supported iPhones, feel one light tap when MBoard accepts a key. **Every Keypress** is selected by default. Choose **Alternates Only** or **Off** in the logo menu under **Haptic Feedback**. Haptics require the optional iOS **Allow Full Access** setting. The keyboard stays offline and typing works with access off.
+- The practice guide separates keyboard setup, optional haptics and language switching. Burmese character labels are larger on the keys.
 - English shows field-specific punctuation for email, URLs and social text. Numeric fields open on symbols, and the decimal key uses your locale’s separator. Action keys show the app’s requested label and respect automatic disabling in empty fields.
 - Numbers-and-punctuation fields skip personal suggestions and learning in both languages.
-- Returning from emoji search immediately shows newly selected emoji in recents. Clearing or forgetting learned words takes effect across keyboard instances.
+- Returning from emoji search immediately shows newly selected emoji in recents. Clearing or forgetting learned words takes effect across keyboard instances. Returning to a previously used keyboard also picks up the saved Word Suggestions setting.
 - Taps between adjacent keys now register on the nearest key.
-- Burmese syllables that start with ေ compose in Safari search boxes and multiline web fields. Both vowel orders for ကို preserve the Unicode spelling.
+- Burmese syllables that start with ေ compose in Safari search boxes and multiline web fields. Both vowel orders for ကို preserve the Unicode spelling. Confirming a repeated syllable in a field with limited surrounding text preserves the number of syllables typed.
 - The Search key submits the current query and closes the keyboard so you can see the results.
 - Hold English letters for accents such as `ñ`, `ç` and `ü`. Holding E gives é in either Number Row setting.
 - Switch English and Burmese with the blue key beside Space. Tap the comma for punctuation. Hold to preview the smiley, then lift to open emoji.
 - Enable **Number Row** in the MBoard menu for one-tap digits in both languages. Tap for Myanmar digits in Burmese or ASCII digits in English. Hold a Burmese number-row key for the corresponding ASCII digit. Letter holds are reserved for character alternatives.
 
-## 0.1.1 — pending App Store review (build 12)
+## 0.1.1 (build 12)
 
 - Choose when English capitals appear in mixed Burmese text. The Auto-Capitalization panel shows examples and saves each choice as you tap. The blue `abc` or `ကခ` key switches languages.
 - The keyboard now follows the system appearance. The logo and hide button have more clearance from the rounded top corners. Tap the logo for typing settings and Typing Tips. Tips follow the active language: Burmese explains hold-and-release alternatives and stacking with ္; English explains cursor dragging and double-Space punctuation. Back and Hide Keyboard stay above the scrolling tips. The typing toolbar also includes Hide Keyboard.
@@ -27,7 +28,7 @@
 - After accepting an English suggestion, keep typing to start the next word or tap punctuation to attach it directly.
 - Hold Space and drag to move the caret. Double-tap English Shift for Caps Lock.
 
-## 0.1 — available on the App Store
+## 0.1 (build 11)
 
 The first public release (build 11) includes offline English and Burmese typing and a practice app for iPhone and iPad running iOS or iPadOS 16 or later. [Download MBoard](https://apps.apple.com/app/id6839504034)
 

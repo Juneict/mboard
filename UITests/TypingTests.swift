@@ -55,6 +55,47 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "A က\nကို ကို Z")
     }
 
+    func testWordSuggestionsRefreshWhenReturningToAnotherApp() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+
+        func toggleSuggestions(in host: XCUIApplication) {
+            host.buttons["MBoard Menu"].tap()
+            host.buttons["Word Suggestions"].tap()
+        }
+        func typePrefix() {
+            for key in "thankyo" {
+                app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(key))).firstMatch.tap()
+            }
+        }
+        let suggestion = app.buttons.matching(NSPredicate(format: "identifier =[c] 'completion.thank you'")).firstMatch
+        typePrefix()
+        let initiallyEnabled = suggestion.waitForExistence(timeout: 3)
+        if !initiallyEnabled { toggleSuggestions(in: app) }
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 3))
+
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.open(try XCTUnwrap(URL(string: "about:blank")))
+        let address = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Address'")).firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 10))
+        address.tap()
+        selectKeyboard("English", in: safari)
+        toggleSuggestions(in: safari)
+
+        app.activate()
+        field.tap()
+        selectKeyboard("English", in: app)
+        defer { if initiallyEnabled { toggleSuggestions(in: app) } }
+        app.buttons["Space"].tap()
+        typePrefix()
+        XCTAssertTrue((field.value as? String)?.lowercased().hasSuffix(" thankyo") == true)
+        XCTAssertFalse(suggestion.waitForExistence(timeout: 3))
+    }
+
     func testAutomaticReturnAvailabilityFollowsHostText() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -1057,6 +1098,9 @@ final class TypingTests: XCTestCase {
         }
         XCTAssertEqual((field.value as? String)?.unicodeScalars.map(\.value),
                        [0x1000, 0x103B, 0x1031, 0x102C, 0x1037])
+        for key in ["ေ", "က", "ျ", "ာ", "့"] { app.buttons["key." + key].tap() }
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, "ကျော့ကျော့ ")
     }
 
     func testBurmeseAndEnglishInTextView() throws {

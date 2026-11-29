@@ -441,4 +441,22 @@ final class HostEditingTests: XCTestCase {
             }
         }
     }
+
+    @MainActor func testFinishingRepeatedSyllableWithOneVisibleGrapheme() {
+        for alreadyCommitted in [false, true] {
+            for (remainingKeys, expected) in [([], "ကေကေ!"), (["ျ", "ာ"], "ကေကျော!")] {
+                let host = EditingHost("ကေ", right: "!")
+                host.excludesMark = true
+                host.limit = 1
+                var editor = BurmeseHostEditor()
+                editor.type("ေ", in: host)
+                editor.type("က", in: host)
+                if alreadyCommitted { host.unmark() }
+                for key in remainingKeys { editor.type(key, in: host) }
+                editor.finish(in: host)
+                XCTAssertEqual(host.text, expected)
+                XCTAssertNil(host.marked)
+            }
+        }
+    }
 }

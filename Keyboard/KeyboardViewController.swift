@@ -288,12 +288,18 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         capitalizationStyle = CapitalizationStyle(defaults: .standard)
         hapticMode = HapticMode(defaults: .standard)
+        let savedSuggestions = UserDefaults.standard.object(forKey: "wordSuggestions") as? Bool ?? true
+        if savedSuggestions != wordSuggestions {
+            wordSuggestions = savedSuggestions
+            typingHistory = EnglishTypingHistory()
+            deferredSpace = DeferredEnglishSpace()
+        }
         let savedNumberRow = UserDefaults.standard.bool(forKey: "numberRow")
         if numberRow != savedNumberRow {
             numberRow = savedNumberRow
-            configureSettingsMenu()
             rebuild()
         }
+        configureSettingsMenu()
         manualShiftContext = nil
         updateHostLayout(document: HostContext.identifier(textDocumentProxy))
         updateEnglishShift()
