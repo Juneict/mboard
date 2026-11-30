@@ -22,8 +22,25 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
+#if DEBUG && targetEnvironment(simulator)
+/// Lets the UI suite inspect UIKit's actual marked range between key events.
+private final class CompositionTestTextView: UITextView {
+    override var accessibilityValue: String? {
+        get { "\(markedTextRange == nil ? "plain" : "marked") \(text ?? "")" }
+        set { super.accessibilityValue = newValue }
+    }
+}
+#endif
+
 final class SetupController: UITableViewController, UITextViewDelegate, UIGestureRecognizerDelegate {
-    private let editor = UITextView()
+    private let editor: UITextView = {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["MBOARD_TEST_MARKED_RANGE"] == "1" {
+            return CompositionTestTextView()
+        }
+        #endif
+        return UITextView()
+    }()
     private let placeholder = UILabel()
     private lazy var practiceCell = makePracticeCell()
     private enum SetupRow {

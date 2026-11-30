@@ -2,6 +2,34 @@ import Network
 import XCTest
 
 final class TypingTests: XCTestCase {
+    private func captureComposition(_ app: XCUIApplication, _ name: String) {
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
+    }
+    #if targetEnvironment(simulator)
+    func testUnaddressedMessagesTyping() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
+        app.open(try XCTUnwrap(URL(string: "sms:?body=MBoard%20")))
+        let field = app.textFields["messageBodyField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        XCTAssertEqual(field.value as? String, "MBoard ")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        defer { if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() } }
+        for key in ["ေ","က","ျ","ာ","့"] { app.buttons["key." + key].tap() }
+        XCTAssertEqual(field.value as? String, "MBoard ကျော့")
+        captureComposition(app, "Messages composition")
+        for keys in [["က","ု","ိ"], ["က","ိ","ု"]] {
+            for key in keys { app.buttons["key." + key].tap() }
+        }
+        XCTAssertEqual(field.value as? String, "MBoard ကျော့ကိုကို")
+    }
+    #endif
+
     func testBurmeseEditingInSafari() throws {
         continueAfterFailure = false
         let html = """
@@ -9,7 +37,13 @@ final class TypingTests: XCTestCase {
         <style>input,textarea{font:18px system-ui;width:95%;padding:6px;margin:8px 0}</style>
         <form onsubmit="event.preventDefault();document.querySelector('output').textContent=++count+' '+this.q.value">
         <input name="q" aria-label="Test search" type="search" enterkeyhint="search"></form>
-        <textarea aria-label="Test text" onclick="if(!this.started){this.setSelectionRange(2,2);this.started=true}">A  Z</textarea><output></output><script>let count=0</script>
+        <textarea aria-label="Test text" onclick="if(!this.started){this.setSelectionRange(2,2);this.started=true}">A  Z</textarea><output></output><span id="state">Plain text</span>
+        <textarea aria-label="Long text" id="longField" onclick="this.setSelectionRange(this.value.length,this.value.length)"></textarea>
+        <script>let count=0;
+        document.querySelector('#longField').value='paragraph '.repeat(40);
+        const state=document.querySelector('#state');
+        document.addEventListener('compositionstart',()=>state.textContent='Marked text');
+        document.addEventListener('compositionend',()=>state.textContent='Plain text');</script>
         """
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
@@ -31,13 +65,20 @@ final class TypingTests: XCTestCase {
         let port = try XCTUnwrap(listener.port)
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:\(port.rawValue)/")))
-        func type(_ keys: [String]) { for key in keys { safari.buttons["key." + key].tap() } }
+        func type(_ keys: [String]) {
+            for key in keys {
+                if key == "ီ" { safari.buttons["Shift"].tap() }
+                safari.buttons["key." + key].tap()
+                XCTAssertTrue(safari.staticTexts["Plain text"].waitForExistence(timeout: 2), key)
+            }
+        }
         let search = safari.searchFields["Test search"]
         XCTAssertTrue(search.waitForExistence(timeout: 15))
         search.tap()
         selectKeyboard("Burmese", in: safari)
         type(["ေ", "က", "ျ", "ာ", "့"])
         XCTAssertEqual(search.value as? String, "ကျော့")
+        captureComposition(safari, "Safari composition")
         safari.buttons["Search"].firstMatch.tap()
         XCTAssertTrue(safari.staticTexts["1 ကျော့"].waitForExistence(timeout: 4))
         XCTAssertTrue(safari.buttons["MBoard Menu"].waitForNonExistence(timeout: 4))
@@ -53,6 +94,12 @@ final class TypingTests: XCTestCase {
         safari.buttons["Space"].tap()
         type(["က", "ိ", "ု"])
         XCTAssertEqual(field.value as? String, "A က\nကို ကို Z")
+
+        let long = safari.textViews["Long text"]
+        long.tap()
+        type(["ေ", "က", "ျ", "ာ", "့", "က", "ု", "ိ", "ီ", "က", "ီ", "ု"])
+        type(["စ", "ျ"])
+        XCTAssertEqual(long.value as? String, String(repeating: "paragraph ", count: 40) + "ကျော့ကီုကီုဈ")
     }
 
     func testWordSuggestionsRefreshWhenReturningToAnotherApp() throws {
@@ -1088,19 +1135,22 @@ final class TypingTests: XCTestCase {
     func testBurmeseKyawWithDotBelow() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchEnvironment["MBOARD_TEST_MARKED_RANGE"] = "1"
         app.launch()
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("Burmese", in: app)
 
-        for key in ["ေ", "က", "ျ", "ာ", "့"] {
-            app.buttons["key." + key].tap()
+        let steps = [("ေ", "\u{200C}ေ"), ("က", "ကေ"), ("ျ", "ကျေ"), ("ာ", "ကျော"), ("့", "ကျော့")]
+        for prefix in ["", "ကျော့"] {
+            for (key, expected) in steps {
+                app.buttons["key." + key].tap()
+                XCTAssertEqual(field.value as? String, "plain " + prefix + expected)
+            }
+            if prefix.isEmpty { captureComposition(app, "Practice composition") }
         }
-        XCTAssertEqual((field.value as? String)?.unicodeScalars.map(\.value),
-                       [0x1000, 0x103B, 0x1031, 0x102C, 0x1037])
-        for key in ["ေ", "က", "ျ", "ာ", "့"] { app.buttons["key." + key].tap() }
         app.buttons["Space"].tap()
-        XCTAssertEqual(field.value as? String, "ကျော့ကျော့ ")
+        XCTAssertEqual(field.value as? String, "plain ကျော့ကျော့ ")
     }
 
     func testBurmeseAndEnglishInTextView() throws {

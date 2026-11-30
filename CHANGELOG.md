@@ -2,6 +2,7 @@
 
 ## 0.1.2 (build 13)
 
+- Burmese typing, including words that start with ေ, now stays free of the composition underline in ordinary iOS fields and Safari. Fields that expose too little text to safely reorder a syllable can still underline it temporarily.
 - On supported iPhones, feel one light tap when MBoard accepts a key. **Every Keypress** is selected by default. Choose **Alternates Only** or **Off** in the logo menu under **Haptic Feedback**. Haptics require the optional iOS **Allow Full Access** setting. The keyboard stays offline and typing works with access off.
 - The practice guide separates keyboard setup, optional haptics and language switching. Burmese character labels are larger on the keys.
 - English shows field-specific punctuation for email, URLs and social text. Numeric fields open on symbols, and the decimal key uses your locale’s separator. Action keys show the app’s requested label and respect automatic disabling in empty fields.

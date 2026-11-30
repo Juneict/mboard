@@ -7,6 +7,9 @@ struct BurmeseComposition {
     private(set) var text = ""
 
     var isEmpty: Bool { text.isEmpty }
+    var isSingleBase: Bool {
+        text.unicodeScalars.count == 1 && text.unicodeScalars.first.map(Self.isBase) == true
+    }
 
     static func canCompose(_ key: String) -> Bool {
         guard let first = key.unicodeScalars.first else { return false }
@@ -116,6 +119,15 @@ struct BurmeseComposition {
         }
     }
 
+    /// A trailing sign outside the editable run seals the scalars before it.
+    /// The virama and prebase vowel can still participate in stacking.
+    var canStillChangeTail: Bool {
+        guard let first = text.unicodeScalars.first, let last = text.unicodeScalars.last else { return false }
+        if !Self.isBase(first), last != "ေ", last != "္", !Self.isBase(last) { return false }
+        if Self.isBase(last) || last == "္" || pendingStackBase != nil { return true }
+        return Self.editableMarks.contains(last) || last == "ါ" || last == "ာ"
+    }
+
     private var pendingStackBase: Unicode.Scalar? {
         let tail = text.unicodeScalars.suffix(4)
         guard tail.count == 4, tail.starts(with: "\u{200C}ေ".unicodeScalars),
@@ -216,12 +228,15 @@ struct BurmeseHostEditor {
     private var pending = BurmeseComposition()
     private(set) var isMarked = false
     private var hostOmitsMark = false
+    private var filteredPrebase = false
+    private var plainText: String { filteredPrebase ? "ေ" : pending.text }
     // A single base is immediately selectable. Its following marks can reorder in WebKit.
     private var committedPrefix = ""
     private var markedText: String {
         String(pending.text.unicodeScalars.dropFirst(committedPrefix.unicodeScalars.count))
     }
     private var owner: HostContext?
+    private var intermediateContext: HostContext?
     private var plainAnchor: String?
     private var emptyBoundary = false
     private var markBoundary: String?
@@ -246,7 +261,7 @@ struct BurmeseHostEditor {
               owner.selection?.isEmpty != false, context.selection?.isEmpty != false,
               sameLeftBoundary(owner.before, context.before) else { return false }
         if isMarked { return hostOmitsMark ? excludesMark(context) : endsWith(context.before, markedText) }
-        return endsWith(context.before, pending.text)
+        return endsWith(context.before, plainText)
     }
 
     private func sameLeftBoundary(_ original: String?, _ current: String?) -> Bool {
@@ -261,15 +276,46 @@ struct BurmeseHostEditor {
         return original.utf8.starts(with: current.utf8) || current.utf8.starts(with: original.utf8)
     }
 
+    /// The proxy can report a transient cursor position until UIKit delivers
+    /// the edit. A matching notification may wait. A new key must verify the
+    /// predicted position before writing anything else.
+    private mutating func expectPlain(_ left: String?, at original: HostContext, in host: BurmeseEditHost) {
+        filteredPrebase = false
+        owner = HostContext(document: original.document, before: left, after: original.after, selection: nil)
+        let observed = host.context
+        intermediateContext = observed.document == original.document && observed.selection?.isEmpty != false
+            && !owns(observed) ? observed : nil
+    }
+
     mutating func check(_ context: HostContext, in host: BurmeseEditHost) {
+        // Some fields strip the ZWNJ from a committed vowel-first placeholder.
+        // Only adopt that exact projection at the original, unchanged caret.
+        if !isMarked, !filteredPrebase, pending.text == "\u{200C}ေ", let anchor = plainAnchor,
+           owner?.document == context.document, context.selection?.isEmpty != false,
+           sameRightBoundary(owner?.after, context.after), context.before == anchor + "ေ" {
+            filteredPrebase = true
+            owner = context
+        }
+        if context == intermediateContext { return }
+        intermediateContext = nil
         if owner != nil, !owns(context) { finish(in: host) }
     }
 
     /// UIKit omits the marked suffix from documentContextBeforeInput. Some
     /// hosts already include it, so compare against the captured boundary.
     func contextForSuggestions(_ raw: HostContext) -> HostContext {
-        guard isMarked, owns(raw), excludesMark(raw) else { return raw }
-        return HostContext(document: raw.document, before: (raw.before ?? "") + markedText,
+        if raw == intermediateContext, let owner { return owner }
+        guard owns(raw) else { return raw }
+        let left: String
+        if !committedPrefix.isEmpty, raw.before?.isEmpty != false {
+            // A sealed prefix can still belong to this syllable after the host
+            // stops exposing it. Count it once when suggesting the next mark.
+            left = (plainAnchor ?? "") + committedPrefix
+        } else {
+            guard isMarked, excludesMark(raw) else { return raw }
+            left = raw.before ?? ""
+        }
+        return HostContext(document: raw.document, before: left + (isMarked ? markedText : ""),
                            after: raw.after, selection: raw.selection)
     }
 
@@ -288,7 +334,7 @@ struct BurmeseHostEditor {
     /// moves the caret temporarily and never deletes the existing syllable.
     private mutating func writePlain(_ next: BurmeseComposition, key: String, in host: BurmeseEditHost) {
         let original = host.context
-        let old = pending.text.unicodeScalars, new = next.text.unicodeScalars
+        let old = plainText.unicodeScalars, new = next.text.unicodeScalars
         let shared = zip(old, new).prefix { $0 == $1 }.count
         let oldTail = old.dropFirst(shared), newTail = new.dropFirst(shared)
         let trailing = zip(oldTail.reversed(), newTail.reversed()).prefix { $0 == $1 }.count
@@ -339,11 +385,122 @@ struct BurmeseHostEditor {
         // Cursor moves are delivered to UIKit in order, but an immediate
         // proxy read can still describe an intermediate caret position.
         let prefix = String((original.before ?? "").unicodeScalars.dropLast(old.count))
-        owner = HostContext(document: original.document, before: prefix + next.text,
-                            after: original.after, selection: original.selection)
+        expectPlain(prefix + next.text, at: original, in: host)
+    }
+
+    /// When a deletion hides the left window, a reversible one-position move
+    /// can expose the surviving scalar or grapheme on the right. Include a
+    /// rejected delete among the possibilities. Require a unique observation.
+    private func hiddenDeletion(before: String, at caret: HostContext, in host: BurmeseEditHost) -> String? {
+        guard let cluster = before.last else { return nil }
+        let right = caret.after ?? ""
+        host.moveCaret(byUTF16: -1)
+        let probe = host.context
+        guard probe.document == caret.document, probe.selection?.isEmpty != false,
+              let shifted = probe.after, shifted != right, endsWith(shifted, right) else { return nil }
+        let witness = String(shifted.unicodeScalars.dropLast(right.unicodeScalars.count))
+        let counts = (0...cluster.unicodeScalars.count).filter { count in
+            let survivor = String(before.unicodeScalars.dropLast(count))
+            return survivor.unicodeScalars.last.map(String.init) == witness || survivor.last.map(String.init) == witness
+        }
+        // Undo only a move accounted for by the original text and right edge.
+        guard !counts.isEmpty else { return nil }
+        host.moveCaret(byUTF16: 1)
+        let restored = host.context
+        guard counts.count == 1, let count = counts.first, count > 0,
+              restored.document == caret.document, restored.selection?.isEmpty != false,
+              restored.after == caret.after else { return nil }
+        return String(before.unicodeScalars.suffix(count))
+    }
+
+    /// The proxy may move a caret by graphemes even when it accepts a scalar
+    /// Backspace. Rewrite from the end and account for each observed deletion.
+    private mutating func writeFromEnd(_ next: BurmeseComposition, keepMarked: Bool = false, in host: BurmeseEditHost) {
+        let original = host.context
+        guard let before = original.before, endsWith(before, plainText) else { return }
+        let old = plainText.unicodeScalars, new = next.text.unicodeScalars
+        let shared = zip(old, new).prefix { $0 == $1 }.count
+        var remaining = old.count - shared
+        // If the proxy can prove an insertion point immediately before the
+        // final mark, this order needs no deletion, even in fields that stop
+        // reporting left context after Backspace. A one-step round trip is
+        // reversible for both scalar and grapheme cursor movement.
+        if remaining == 1, new.count > old.count, old.last == new.last,
+           let last = old.last, let cluster = before.last, cluster.unicodeScalars.count > 1 {
+            let suffix = String(last)
+            let target = String(before.unicodeScalars.dropLast())
+            host.moveCaret(byUTF16: -suffix.utf16.count)
+            let position = host.context
+            if position.document == original.document, position.selection?.isEmpty != false,
+               sameLeftBoundary(target, position.before ?? ""),
+               position.after?.utf8.starts(with: suffix.utf8) == true,
+               sameRightBoundary(suffix + (original.after ?? ""), position.after) {
+                let addition = String(new.dropFirst(shared).dropLast())
+                host.insert(addition)
+                host.moveCaret(byUTF16: suffix.utf16.count)
+                pending = next
+                expectPlain(target + addition + suffix, at: original, in: host)
+                return
+            }
+            guard position.document == original.document, position.selection?.isEmpty != false,
+                  position.after?.utf8.starts(with: String(cluster).utf8) == true else {
+                self = Self(); return
+            }
+            host.moveCaret(byUTF16: suffix.utf16.count)
+            guard owns(host.context) else { self = Self(); return }
+        }
+        var left = before
+        var replacement = String(new.dropFirst(shared))
+        var lostLeftWindow = false
+        while remaining > 0 {
+            host.deleteBackward()
+            let read = host.context
+            guard read.document == original.document, read.selection?.isEmpty != false,
+                  sameRightBoundary(original.after, read.after) else { self = Self(); return }
+            let atStart = plainAnchor == "" && left.unicodeScalars.count == 1
+            let removed: String
+            if let observed = read.before ?? (!host.hasText || atStart && read.after?.isEmpty == false ? "" : nil),
+               let suffix = BurmeseDeletion.removedSuffix(before: left, after: observed) {
+                removed = suffix
+                left = observed
+            } else if read.before == nil, let suffix = hiddenDeletion(before: left, at: read, in: host) {
+                removed = suffix
+                left.unicodeScalars.removeLast(suffix.unicodeScalars.count)
+                lostLeftWindow = true
+            } else {
+                self = Self()
+                return
+            }
+            let count = removed.unicodeScalars.count
+            if count > remaining {
+                replacement = String(removed.unicodeScalars.dropLast(remaining)) + replacement
+            }
+            remaining -= count
+        }
+        pending = next
+        filteredPrebase = false
+        if (lostLeftWindow || keepMarked) && !replacement.isEmpty {
+            // Resume with an owned native range after the confirmed removal.
+            // A grapheme delete may also have swallowed a preceding neighbor.
+            let owned = min(new.count, replacement.unicodeScalars.count)
+            let neighbor = String(replacement.unicodeScalars.dropLast(owned))
+            if !neighbor.isEmpty { host.insert(neighbor) }
+            committedPrefix = String(new.dropLast(owned))
+            markBoundary = host.context.before
+            host.mark(markedText)
+            owner = host.context
+            hostOmitsMark = owner?.before == markBoundary
+            isMarked = true
+            return
+        }
+        if !replacement.isEmpty { host.insert(replacement) }
+        expectPlain(left + replacement, at: original, in: host)
+        // A proxy can deliver an intermediate window until the next key. The
+        // next ownership check verifies this prediction before any more edits.
     }
 
     mutating func type(_ key: String, in host: BurmeseEditHost) {
+        intermediateContext = nil
         check(host.context, in: host)
         if pending.startsNewSegment(key) { finish(in: host) }
         let context = host.context
@@ -354,23 +511,52 @@ struct BurmeseHostEditor {
         if isMarked, !next.text.unicodeScalars.starts(with: committedPrefix.unicodeScalars) {
             // A compound can replace the base itself. Finish the mark before editing that base.
             let active = pending
+            let excludesRange = hostOmitsMark
             let anchor = plainAnchor
             finish(in: host)
             guard endsWith(host.context.before, active.text) else { host.insert(key); return }
             pending = active
             plainAnchor = anchor
-            writePlain(next, key: key, in: host)
+            if excludesRange {
+                writeFromEnd(next, keepMarked: true, in: host)
+            } else {
+                writePlain(next, key: key, in: host)
+            }
             return
         }
-        if !isMarked, plainAnchor != nil, context.selection?.isEmpty != false, endsWith(context.before, pending.text) {
-            if hostOmitsMark, next.text != pending.text, next.text.unicodeScalars.starts(with: pending.text.unicodeScalars) {
-                committedPrefix = pending.text
-                markBoundary = context.before
-                isMarked = true
-            } else {
+        if !isMarked, !committedPrefix.isEmpty, committedPrefix == pending.text,
+           next.text.unicodeScalars.starts(with: committedPrefix.unicodeScalars) {
+            markBoundary = context.before
+            isMarked = true
+        }
+        if !isMarked, plainAnchor != nil, context.selection?.isEmpty != false, endsWith(context.before, plainText) {
+            // Vowel-first input previously stayed marked in every host. Its
+            // placeholder and stack rewrites need the checked path even when
+            // the host exposes marked text.
+            if !hostOmitsMark && !pending.text.unicodeScalars.contains("ေ") && !filteredPrebase {
                 writePlain(next, key: key, in: host)
                 return
             }
+            guard next.text != pending.text else { return }
+            let visibleAnchor = String((context.before ?? "").unicodeScalars.dropLast(plainText.unicodeScalars.count))
+            let readable = sameLeftBoundary(plainAnchor, visibleAnchor)
+            // A whole-letter substitution has no interior caret positions.
+            // Stage the new letter first so a field that rejects it keeps the
+            // original letter. Compound graphemes need the verified end edit.
+            if readable, pending.isSingleBase, next.isSingleBase,
+               context.before?.last?.unicodeScalars.count == 1 {
+                writePlain(next, key: key, in: host)
+                return
+            }
+            if readable || !next.text.unicodeScalars.starts(with: pending.text.unicodeScalars) {
+                writeFromEnd(next, keepMarked: !readable, in: host)
+                return
+            }
+            // The window contains only the committed syllable. Keep the new
+            // editable suffix native in case the next key needs to reorder it.
+            committedPrefix = pending.text
+            markBoundary = context.before
+            isMarked = true
         }
         if !isMarked && !pending.isEmpty {
             // The proxy lost its anchor. This tap can only own a new range.
@@ -393,15 +579,24 @@ struct BurmeseHostEditor {
             host.insert(markedText)
             plainAnchor = anchor
             isMarked = false
-            owner = HostContext(document: context.document, before: anchor + pending.text,
-                                after: context.after, selection: nil)
+            expectPlain(anchor + pending.text, at: context, in: host)
             return
         }
         host.mark(markedText)
         let updated = host.context
         guard updated.document == context.document else { self = BurmeseHostEditor(); return }
         hostOmitsMark = updated.before == markBoundary
-        if key == "ေ" || owner != nil {
+        if !pending.canStillChangeTail {
+            let confirmed = markedText
+            plainAnchor = plainAnchor ?? boundary
+            host.unmark()
+            isMarked = false
+            committedPrefix = pending.text
+            let left = hostOmitsMark ? updated.before.map { $0 + confirmed } : updated.before
+            expectPlain(left, at: context, in: host)
+            return
+        }
+        if owner != nil {
             owner = updated
             return
         }
@@ -410,10 +605,10 @@ struct BurmeseHostEditor {
         if let boundary {
             let full = boundary + next.text
             let exposesRange = updated.before?.unicodeScalars.elementsEqual(full.unicodeScalars) == true
-            // A window exposing just one grapheme can contain both a leading
-            // joiner and the previous character. Keep that ambiguous mark native.
             let separateBoundary = boundary.isEmpty || full.count > 1
-            guard hostOmitsMark || (exposesRange && separateBoundary) else {
+            // A single visible grapheme that absorbs the joiner cannot establish
+            // a left boundary for replacement. Keep that provisional range.
+            guard (hostOmitsMark || (exposesRange && separateBoundary)) && (key != "ေ" || separateBoundary) else {
                 owner = updated
                 return
             }
@@ -422,7 +617,7 @@ struct BurmeseHostEditor {
             isMarked = false
             // The proxy can report its old window until the next key event.
             // Verify the predicted caret against the next live context.
-            owner = HostContext(document: context.document, before: full, after: context.after, selection: nil)
+            expectPlain(full, at: context, in: host)
             return
         }
         owner = host.context
@@ -449,6 +644,7 @@ struct BurmeseHostEditor {
         let owned = owns(raw)
         if isMarked, owner?.document == raw.document { host.unmark() }
         let active = pending
+        let omitsMark = hostOmitsMark
         let expectedAnchor = plainAnchor ?? boundary
         let before = host.context
         self = BurmeseHostEditor()
@@ -476,6 +672,7 @@ struct BurmeseHostEditor {
         guard !survivor.isEmpty, let finalLeft = host.context.before,
               endsWith(finalLeft, survivor.text) else { return }
         pending = survivor
+        hostOmitsMark = omitsMark
         plainAnchor = anchor
         owner = host.context
     }
