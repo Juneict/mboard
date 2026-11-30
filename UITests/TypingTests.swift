@@ -27,6 +27,9 @@ final class TypingTests: XCTestCase {
             for key in keys { app.buttons["key." + key].tap() }
         }
         XCTAssertEqual(field.value as? String, "MBoard ကျော့ကိုကို")
+        app.buttons["Space"].tap()
+        for key in ["တ", "င", "်", "ေ", "က", "ြ"] { app.buttons["key." + key].tap() }
+        XCTAssertEqual(field.value as? String, "MBoard ကျော့ကိုကို တင်ကြေ")
     }
     #endif
 
@@ -99,7 +102,8 @@ final class TypingTests: XCTestCase {
         long.tap()
         type(["ေ", "က", "ျ", "ာ", "့", "က", "ု", "ိ", "ီ", "က", "ီ", "ု"])
         type(["စ", "ျ"])
-        XCTAssertEqual(long.value as? String, String(repeating: "paragraph ", count: 40) + "ကျော့ကီုကီုဈ")
+        type(["အ", "ဆ", "င", "်", "ေ", "ပ", "ြ"])
+        XCTAssertEqual(long.value as? String, String(repeating: "paragraph ", count: 40) + "ကျော့ကီုကီုဈအဆင်ပြေ")
     }
 
     func testWordSuggestionsRefreshWhenReturningToAnotherApp() throws {
@@ -1132,10 +1136,35 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "ကျာ ")
     }
 
+    func testVowelFirstTypingAfterNgaAsat() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        for (key, expected) in [("အ","အ"), ("ဆ","အဆ"), ("င","အဆင"), ("်","အဆင်"),
+                                ("ေ","အဆင်\u{200C}ေ"), ("ပ","အဆင်ပေ"), ("ြ","အဆင်ပြေ")] {
+            app.buttons["key." + key].tap()
+            XCTAssertEqual(field.value as? String, expected, key)
+        }
+        app.buttons["Space"].tap()
+        for key in ["တ", "င", "်", "ေ", "က", "ြ"] { app.buttons["key." + key].tap() }
+        XCTAssertEqual(field.value as? String, "အဆင်ပြေ တင်ကြေ")
+        app.buttons["Space"].tap()
+        for key in ["ေ", "အ", "ာ", "င", "်", "ေ", "မ", "ြ"] { app.buttons["key." + key].tap() }
+        XCTAssertEqual(field.value as? String, "အဆင်ပြေ တင်ကြေ အောင်မြေ")
+    }
+
     func testBurmeseKyawWithDotBelow() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        #if DEBUG && targetEnvironment(simulator)
+        let plain = "plain "
         app.launchEnvironment["MBOARD_TEST_MARKED_RANGE"] = "1"
+        #else
+        let plain = ""
+        #endif
         app.launch()
         let field = app.textViews["practice"]
         field.tap()
@@ -1145,12 +1174,12 @@ final class TypingTests: XCTestCase {
         for prefix in ["", "ကျော့"] {
             for (key, expected) in steps {
                 app.buttons["key." + key].tap()
-                XCTAssertEqual(field.value as? String, "plain " + prefix + expected)
+                XCTAssertEqual(field.value as? String, plain + prefix + expected)
             }
             if prefix.isEmpty { captureComposition(app, "Practice composition") }
         }
         app.buttons["Space"].tap()
-        XCTAssertEqual(field.value as? String, "plain ကျော့ကျော့ ")
+        XCTAssertEqual(field.value as? String, plain + "ကျော့ကျော့ ")
     }
 
     func testBurmeseAndEnglishInTextView() throws {

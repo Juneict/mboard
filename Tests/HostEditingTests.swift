@@ -11,6 +11,7 @@ private final class EditingHost: BurmeseEditHost {
     var selected: String?
     var limit = 100
     var delaysUnmarkContext = false
+    var delaysInsertContext = false
     var cachedContext: HostContext?
     var movesByGrapheme = false
     var stripsJoiner = false
@@ -44,6 +45,7 @@ private final class EditingHost: BurmeseEditHost {
         marked = nil
     }
     func insert(_ text: String) {
+        if delaysInsertContext { cachedContext = context }
         marked = nil
         selected = nil
         if text != rejectedInput { left += output(text) }
@@ -52,6 +54,7 @@ private final class EditingHost: BurmeseEditHost {
         stripsJoiner ? text.replacingOccurrences(of: "\u{200C}", with: "") : text
     }
     func moveCaret(byUTF16 offset: Int) {
+        if delaysInsertContext { cachedContext = nil }
         caretMoves += 1
         if movesByGrapheme {
             let text = left + right
@@ -218,8 +221,7 @@ final class HostEditingTests: XCTestCase {
         host.rejectedInput = "\u{200B}"
         var editor = BurmeseHostEditor()
         for tap in ["က", "ိ", "ု", "ီ"] { editor.type(tap, in: host) }
-        XCTAssertEqual(host.text, "A ကိုီ end")
-        XCTAssertEqual(host.deletions, 0)
+        XCTAssertEqual(host.text, "A ကီု end")
     }
 
     @MainActor func testDeclinedReplacementKeepsExistingText() async {
@@ -274,18 +276,20 @@ final class HostEditingTests: XCTestCase {
             let expected = fields[1] == "{empty}" ? "" : fields[1].replacingOccurrences(of: "{ZWNJ}", with: "\u{200C}")
             for excludesMark in [false, true] {
                 for scalarDeletion in [false, true] {
-                    let host = EditingHost("A ", right: " Z")
-                    host.deletesScalar = scalarDeletion
-                    host.excludesMark = excludesMark
-                    host.movesByGrapheme = excludesMark
-                    var editor = BurmeseHostEditor()
-                    for tap in taps {
-                        if tap == "⌫" { editor.backspace(in: host) }
-                        else { editor.type(tap, in: host) }
+                    for snaps in [false, true] {
+                        let host = EditingHost("A ", right: " Z")
+                        host.deletesScalar = scalarDeletion
+                        host.excludesMark = excludesMark
+                        host.movesByGrapheme = snaps
+                        var editor = BurmeseHostEditor()
+                        for tap in taps {
+                            if tap == "⌫" { editor.backspace(in: host) }
+                            else { editor.type(tap, in: host) }
+                        }
+                        editor.finish(in: host)
+                        XCTAssertEqual(host.text.unicodeScalars.map(\.value),
+                                       ("A " + expected + " Z").unicodeScalars.map(\.value), String(fields[0]))
                     }
-                    editor.finish(in: host)
-                    XCTAssertEqual(host.text.unicodeScalars.map(\.value),
-                                   ("A " + expected + " Z").unicodeScalars.map(\.value), String(fields[0]))
                 }
             }
         }
@@ -359,6 +363,33 @@ final class HostEditingTests: XCTestCase {
         }
     }
 
+    @MainActor func testPrebaseSyllableImmediatelyAfterNgaAsat() {
+        let cases = [
+            (["အ", "ဆ", "င", "်", "ေ", "ပ", "ြ"], "အဆင်ပြေ"),
+            (["တ", "င", "်", "ေ", "က", "ြ"], "တင်ကြေ"),
+            (["ေ", "အ", "ာ", "င", "်", "ေ", "မ", "ြ"], "အောင်မြေ"),
+            (["ေ", "ပ", "ြ", "လ", "ည", "်"], "ပြေလည်")
+        ]
+        for (keys, expected) in cases {
+            for limit in [1, 100] {
+                let host = EditingHost()
+                host.excludesMark = true
+                host.movesByGrapheme = true
+                host.deletesScalar = true
+                host.limit = limit
+                var editor = BurmeseHostEditor()
+                for key in keys {
+                    let moves = host.caretMoves
+                    editor.type(key, in: host)
+                    editor.check(host.context, in: host)
+                    if limit == 100 && key == "ြ" { XCTAssertEqual(host.caretMoves, moves) }
+                }
+                editor.finish(in: host)
+                XCTAssertEqual(host.left, expected)
+            }
+        }
+    }
+
     @MainActor func testVisibleMarkDoesNotImplyScalarCaretMovement() {
         let host = EditingHost("abc ", right: " tail")
         host.movesByGrapheme = true
@@ -371,20 +402,44 @@ final class HostEditingTests: XCTestCase {
         XCTAssertEqual(host.text, "abc က္ကျေ tail")
     }
 
+    @MainActor func testRejectedAndDelayedVowelRewritesPreservePreviouslyTypedText() {
+        for tail in ["", " tail"] {
+            for scalarDelete in [false, true] {
+                for rejects in [false, true] {
+                    let host = EditingHost("abc ", right: tail)
+                    host.excludesMark = true
+                    host.movesByGrapheme = true
+                    host.deletesScalar = scalarDelete
+                    var editor = BurmeseHostEditor()
+                    for key in ["က", "ိ", "ု"] { editor.type(key, in: host) }
+                    if rejects { host.rejectedInput = scalarDelete ? "ီု" : "ကီု" }
+                    host.delaysInsertContext = true
+                    editor.type("ီ", in: host)
+                    host.cachedContext = nil
+                    editor.finish(in: host)
+                    XCTAssertEqual(host.left, rejects ? "abc ကို" : "abc ကီု")
+                    XCTAssertEqual(host.right, tail)
+                }
+            }
+        }
+    }
+
     @MainActor func testDisappearingLeftWindowResumesWithAMarkedSuffix() {
         for scalarDelete in [false, true] {
-            let host = EditingHost("A ", right: " end")
+            let host = EditingHost("A ", right: " ending")
+            host.limit = 3
             host.deletesScalar = scalarDelete
             host.excludesMark = true
             host.movesByGrapheme = true
             host.hidesLeftAfterDeletion = true
             var editor = BurmeseHostEditor()
             for key in ["က", "ိ", "ု", "ီ"] { editor.type(key, in: host) }
-            XCTAssertEqual(host.text, "A ကီု end")
+            XCTAssertEqual(host.text, "A ကီု ending")
             XCTAssertNotNil(host.marked)
             editor.type("့", in: host)
             editor.finish(in: host)
-            XCTAssertEqual(host.text, "A ကီု့ end")
+            XCTAssertEqual(host.left, "A ကီု့")
+            XCTAssertEqual(host.right, " ending")
         }
     }
 
