@@ -8,6 +8,21 @@ MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhon
 
 This source tree builds **0.1.2 (build 13)**. See the [changelog](CHANGELOG.md) for features by version.
 
+<p>
+  <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="Burmese keyboard in system light mode"></a>
+  <a href="docs/images/iphone/02-burmese-dark.png"><img src="docs/images/iphone/02-burmese-dark.png" width="30%" alt="Burmese keyboard in system dark mode"></a>
+  <a href="docs/images/iphone/03-emoji.png"><img src="docs/images/iphone/03-emoji.png" width="30%" alt="MBoard emoji picker"></a>
+</p>
+
+<details>
+<summary>iPad screenshots</summary>
+<p>
+  <a href="docs/images/ipad/01-burmese-light.png"><img src="docs/images/ipad/01-burmese-light.png" width="31%" alt="Burmese keyboard in system light mode on iPad"></a>
+  <a href="docs/images/ipad/02-burmese-dark.png"><img src="docs/images/ipad/02-burmese-dark.png" width="31%" alt="Burmese keyboard in system dark mode on iPad"></a>
+  <a href="docs/images/ipad/03-emoji.png"><img src="docs/images/ipad/03-emoji.png" width="31%" alt="MBoard emoji picker on iPad"></a>
+</p>
+</details>
+
 ## Enable MBoard
 
 1. Once MBoard is installed, open **Settings → General → Keyboard → Keyboards → Add New Keyboard**.

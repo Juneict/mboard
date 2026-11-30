@@ -22,7 +22,7 @@ enum Language: String {
     }
 }
 
-/// A drag advances by visible characters. UIKit's text proxy measures offsets in UTF-16.
+/// Convert drag distance to visible characters, regardless of the host’s caret units.
 struct SpacebarCursorDrag {
     let document: UUID
     private var anchorX: CGFloat
@@ -33,16 +33,63 @@ struct SpacebarCursorDrag {
         anchorX = x
     }
 
-    mutating func offset(to x: CGFloat, in context: HostContext) -> Int {
+    mutating func steps(to x: CGFloat, in context: HostContext) -> Int {
         guard context.document == document else { return 0 }
         let steps = Int((x - anchorX) / Self.pointsPerCharacter)
         guard steps != 0 else { return 0 }
         anchorX += CGFloat(steps) * Self.pointsPerCharacter
         if steps < 0 {
-            return -((context.before ?? "").suffix(-steps).utf16.count)
+            return -((context.before ?? "").suffix(-steps).count)
         }
-        return (context.after ?? "").prefix(steps).utf16.count
+        return (context.after ?? "").prefix(steps).count
     }
+
+    struct Correction {
+        let start: HostContext
+        let partialLeft: String
+        let partialRight: String
+        let targetLeft: String
+        let targetRight: String
+        let remaining: Int
+
+        @MainActor func finish(in host: BurmeseEditHost) -> Bool {
+            let current = host.context
+            guard !atDestination(current), current != start,
+                  current.matchesCaret(in: start, before: partialLeft, after: partialRight) else { return false }
+            host.moveCaret(byUTF16: remaining)
+            return true
+        }
+
+        func atDestination(_ context: HostContext) -> Bool {
+            context.matchesCaret(in: start, before: targetLeft, after: targetRight)
+        }
+    }
+
+    /// WebKit moves by characters. UIKit text views can initially report that
+    /// same destination, then publish the actual UTF-16 position a frame later.
+    @discardableResult @MainActor static func move(_ steps: Int, document: UUID, in host: BurmeseEditHost) -> Correction? {
+        let start = host.context
+        guard steps != 0, start.document == document, start.selection?.isEmpty != false else { return nil }
+        let left = start.before ?? "", right = start.after ?? ""
+        let forward = steps > 0
+        let crossed = forward ? String(right.prefix(steps)) : String(left.suffix(-steps))
+        let count = crossed.count
+        guard count > 0 else { return nil }
+        let direction = forward ? 1 : -1
+        host.moveCaret(byUTF16: direction * count)
+        let units = crossed as NSString
+        guard units.length > count else { return nil }
+        let targetLeft = forward ? left + crossed : String(left.dropLast(count))
+        let targetRight = forward ? String(right.dropFirst(count)) : crossed + right
+        let split = forward ? count : units.length - count
+        let correction = Correction(start: start,
+                                    partialLeft: (forward ? left : targetLeft) + units.substring(to: split),
+                                    partialRight: units.substring(from: split) + (forward ? targetRight : right),
+                                    targetLeft: targetLeft, targetRight: targetRight,
+                                    remaining: direction * (units.length - count))
+        return correction.finish(in: host) ? nil : correction
+    }
+
 }
 
 /// Only a pair of Space key taps at the same insertion point can end a sentence.

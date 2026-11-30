@@ -18,10 +18,12 @@ private final class EditingHost: BurmeseEditHost {
     var deletesScalar = false
     var hidesLeft = false
     var excludesMark = false
+    var maximumLength: Int?
     var rejectedInput: String?
     var hidesLeftAfterDeletion = false
     private(set) var deletions = 0
     private(set) var caretMoves = 0
+    private(set) var movesLeftFromPrebase = 0
 
     init(_ left: String = "", right: String = "") {
         self.left = left
@@ -48,7 +50,11 @@ private final class EditingHost: BurmeseEditHost {
         if delaysInsertContext { cachedContext = context }
         marked = nil
         selected = nil
-        if text != rejectedInput { left += output(text) }
+        guard text != rejectedInput else { return }
+        if let maximumLength {
+            let available = max(0, maximumLength - left.utf16.count - right.utf16.count)
+            left += (output(text) as NSString).substring(to: min(available, output(text).utf16.count))
+        } else { left += output(text) }
     }
     private func output(_ text: String) -> String {
         stripsJoiner ? text.replacingOccurrences(of: "\u{200C}", with: "") : text
@@ -56,6 +62,7 @@ private final class EditingHost: BurmeseEditHost {
     func moveCaret(byUTF16 offset: Int) {
         if delaysInsertContext { cachedContext = nil }
         caretMoves += 1
+        if offset < 0, left.unicodeScalars.last == "ေ" { movesLeftFromPrebase += 1 }
         if movesByGrapheme {
             let text = left + right
             let position = min(max(0, left.count + offset), text.count)
@@ -224,6 +231,82 @@ final class HostEditingTests: XCTestCase {
         XCTAssertEqual(host.text, "A ကီု end")
     }
 
+    @MainActor func testLengthLimitPreservesTheExistingVowel() {
+        for scalarDelete in [true, false] {
+            for prefix in ["", "example ", String(repeating: "abc ", count: 30)] {
+                let host = EditingHost(prefix, right: "!")
+                host.excludesMark = true
+                host.maximumLength = prefix.utf16.count + 3
+                host.movesByGrapheme = true
+                host.deletesScalar = scalarDelete
+                var editor = BurmeseHostEditor()
+                for key in ["က", "ု"] { editor.type(key, in: host) }
+                host.delaysInsertContext = !prefix.isEmpty
+                editor.type("ိ", in: host)
+                host.cachedContext = nil
+                editor.finish(in: host)
+                XCTAssertEqual(host.left, prefix + "ကု")
+                XCTAssertEqual(host.right, "!")
+            }
+        }
+    }
+
+    @MainActor func testVowelReplacementAfterTrimmedIntermediateWebNotification() {
+        let host = EditingHost("paragraph ")
+        host.excludesMark = true
+        host.movesByGrapheme = true
+        host.deletesScalar = true
+        var editor = BurmeseHostEditor()
+        for key in ["က", "ု", "ိ"] { editor.type(key, in: host) }
+        let notification = HostContext(document: host.document, before: "aragraph က", after: "က", selection: nil)
+        editor.check(notification, in: host)
+        editor.type("ီ", in: host)
+        XCTAssertEqual(host.left, "paragraph ကီု")
+    }
+
+    @MainActor func testBaseConversionsInOneCharacterWindow() {
+        for (base, mark, result) in [("စ", "ျ", "ဈ"), ("ဥ", "ီ", "ဦ"), ("သ", "ြ", "ဩ")] {
+            for prefix in ["A ", base, result] {
+                let host = EditingHost(prefix, right: " Z")
+                host.limit = 1
+                host.excludesMark = true
+                var editor = BurmeseHostEditor()
+                editor.type(base, in: host)
+                host.delaysInsertContext = prefix == result
+                editor.type(mark, in: host)
+                host.cachedContext = nil
+                editor.finish(in: host)
+                XCTAssertEqual(host.left, prefix + result)
+                XCTAssertEqual(host.right, " Z")
+            }
+        }
+    }
+
+    @MainActor func testFullFieldAcceptsAnEqualLengthBaseConversion() {
+        for prefix in ["", "example က"] {
+            let host = EditingHost(prefix)
+            host.excludesMark = true
+            host.maximumLength = prefix.utf16.count + 1
+            var editor = BurmeseHostEditor()
+            editor.type("စ", in: host)
+            editor.type("ျ", in: host)
+            XCTAssertEqual(host.left, prefix + "ဈ")
+        }
+    }
+
+    @MainActor func testCursorDragAcrossACompoundCharacterInBothHostModels() {
+        for grapheme in [true, false] {
+            let host = EditingHost("aကို", right: "b")
+            host.movesByGrapheme = grapheme
+            SpacebarCursorDrag.move(-1, document: host.document, in: host)
+            XCTAssertEqual(host.left, "a")
+            XCTAssertEqual(host.right, "ကိုb")
+            SpacebarCursorDrag.move(1, document: host.document, in: host)
+            XCTAssertEqual(host.left, "aကို")
+            XCTAssertEqual(host.right, "b")
+        }
+    }
+
     @MainActor func testDeclinedReplacementKeepsExistingText() async {
         for excludes in [false, true] {
             let host = EditingHost("A ", right: " end")
@@ -379,10 +462,10 @@ final class HostEditingTests: XCTestCase {
                 host.limit = limit
                 var editor = BurmeseHostEditor()
                 for key in keys {
-                    let moves = host.caretMoves
+                    let probes = host.movesLeftFromPrebase
                     editor.type(key, in: host)
                     editor.check(host.context, in: host)
-                    if limit == 100 && key == "ြ" { XCTAssertEqual(host.caretMoves, moves) }
+                    if limit == 100 && key == "ြ" { XCTAssertEqual(host.movesLeftFromPrebase, probes) }
                 }
                 editor.finish(in: host)
                 XCTAssertEqual(host.left, expected)

@@ -137,6 +137,8 @@ final class KeyboardViewController: UIInputViewController {
     private var shift = false
     private var capsLockDocument: UUID?
     private var cursorDrag: SpacebarCursorDrag?
+    private var cursorMoveTask: Task<Void, Never>?
+    private var queuedCursorSteps = 0
     private var doubleSpace = DoubleSpaceShortcut()
     private var deferredSpace = DeferredEnglishSpace()
     private var typingHistory = EnglishTypingHistory()
@@ -510,7 +512,12 @@ final class KeyboardViewController: UIInputViewController {
         updateSuggestions()
     }
 
-    private func cancelGestures() {
+    private func cancelGestures(finishingDrag: Bool = false) {
+        if !finishingDrag {
+            cursorMoveTask?.cancel()
+            cursorMoveTask = nil
+            queuedCursorSteps = 0
+        }
         highlightedSuggestion?.removeFromSuperview()
         cursorDrag = nil
         rows.alpha = 1
@@ -1014,9 +1021,9 @@ final class KeyboardViewController: UIInputViewController {
         case .changed, .ended:
             guard cursorDrag != nil else { return }
             let context = HostContext(textDocumentProxy)
-            if cursorDrag?.document == context.document {
-                let delta = cursorDrag?.offset(to: x, in: context) ?? 0
-                if delta != 0 { editHost.moveCaret(byUTF16: delta) }
+            if let document = context.document, cursorDrag?.document == document {
+                let steps = cursorDrag?.steps(to: x, in: context) ?? 0
+                moveCursor(steps, document: document)
                 if gesture.state == .changed { return }
             }
             finishCursorDrag()
@@ -1026,8 +1033,31 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private func moveCursor(_ steps: Int, document: UUID) {
+        queuedCursorSteps += steps
+        guard cursorMoveTask == nil, queuedCursorSteps != 0 else { return }
+        let requested = queuedCursorSteps
+        queuedCursorSteps = 0
+        guard let correction = SpacebarCursorDrag.move(requested, document: document, in: editHost) else { return }
+        // Do not compound provisional positions during a fast drag. Only
+        // advance the extra units if the host reports the exact interior caret.
+        cursorMoveTask = Task { [weak self] in
+            var adjusted = false
+            for delay: UInt64 in [16_000_000, 32_000_000, 48_000_000] {
+                try? await Task.sleep(nanoseconds: delay)
+                guard !Task.isCancelled, let self else { return }
+                if !adjusted { adjusted = correction.finish(in: editHost) }
+                if adjusted, correction.atDestination(editHost.context) { break }
+            }
+            guard !Task.isCancelled, let self else { return }
+            cursorMoveTask = nil
+            if correction.atDestination(editHost.context) { moveCursor(0, document: document) }
+            else { queuedCursorSteps = 0 }
+        }
+    }
+
     private func finishCursorDrag() {
-        cancelGestures()
+        cancelGestures(finishingDrag: true)
         updateEnglishShift()
         updateSuggestions()
     }

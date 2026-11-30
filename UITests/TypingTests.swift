@@ -42,6 +42,7 @@ final class TypingTests: XCTestCase {
         <input name="q" aria-label="Test search" type="search" enterkeyhint="search"></form>
         <textarea aria-label="Test text" onclick="if(!this.started){this.setSelectionRange(2,2);this.started=true}">A  Z</textarea><output></output><span id="state">Plain text</span>
         <textarea aria-label="Long text" id="longField" onclick="this.setSelectionRange(this.value.length,this.value.length)"></textarea>
+        <input aria-label="Limited text" maxlength="10" value="example " onclick="this.setSelectionRange(this.value.length,this.value.length)">
         <script>let count=0;
         document.querySelector('#longField').value='paragraph '.repeat(40);
         const state=document.querySelector('#state');
@@ -67,6 +68,7 @@ final class TypingTests: XCTestCase {
         wait(for: [ready], timeout: 5)
         let port = try XCTUnwrap(listener.port)
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.terminate()
         safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:\(port.rawValue)/")))
         func type(_ keys: [String]) {
             for key in keys {
@@ -103,7 +105,28 @@ final class TypingTests: XCTestCase {
         type(["ေ", "က", "ျ", "ာ", "့", "က", "ု", "ိ", "ီ", "က", "ီ", "ု"])
         type(["စ", "ျ"])
         type(["အ", "ဆ", "င", "်", "ေ", "ပ", "ြ"])
-        XCTAssertEqual(long.value as? String, String(repeating: "paragraph ", count: 40) + "ကျော့ကီုကီုဈအဆင်ပြေ")
+        let paragraph = String(repeating: "paragraph ", count: 40) + "ကျော့ကီုကီုဈအဆင်ပြေ"
+        XCTAssertEqual(long.value as? String, paragraph)
+        type(["က", "ု", "ိ"])
+        let space = safari.buttons["Space"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        space.press(forDuration: 0.6, thenDragTo: space.withOffset(CGVector(dx: -15, dy: 0)))
+        safari.buttons["key.။"].tap()
+        XCTAssertEqual(long.value as? String, paragraph + "။ကို")
+
+        let limited = safari.textFields["Limited text"]
+        limited.tap()
+        for key in ["က", "ု"] { safari.buttons["key." + key].tap() }
+        XCTAssertEqual(limited.value as? String, "example ကု")
+        safari.buttons["key.ိ"].tap()
+        XCTAssertEqual(limited.value as? String, "example ကု")
+        safari.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(limited.value as? String, "example က")
+        safari.buttons["key.ိ"].tap()
+        XCTAssertEqual(limited.value as? String, "example ကိ")
+        safari.buttons["Delete"].firstMatch.tap()
+        safari.buttons["Delete"].firstMatch.tap()
+        for key in ["က", "စ", "ျ"] { safari.buttons["key." + key].tap() }
+        XCTAssertEqual(limited.value as? String, "example ကဈ")
     }
 
     func testWordSuggestionsRefreshWhenReturningToAnotherApp() throws {
@@ -1134,6 +1157,23 @@ final class TypingTests: XCTestCase {
         app.buttons["key.ာ"].tap()
         app.buttons["Space"].tap()
         XCTAssertEqual(field.value as? String, "ကျာ ")
+    }
+
+    func testSpaceDragAcrossBurmeseInPracticeField() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        for key in ["မ", "က", "ု", "ိ"] { app.buttons["key." + key].tap() }
+        let space = app.buttons["Space"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        space.press(forDuration: 0.6, thenDragTo: space.withOffset(CGVector(dx: -15, dy: 0)))
+        app.buttons["key.။"].tap()
+        XCTAssertEqual(field.value as? String, "မ။ကို")
+        space.press(forDuration: 0.6, thenDragTo: space.withOffset(CGVector(dx: 15, dy: 0)))
+        app.buttons["key.။"].tap()
+        XCTAssertEqual(field.value as? String, "မ။ကို။")
     }
 
     func testVowelFirstTypingAfterNgaAsat() {
