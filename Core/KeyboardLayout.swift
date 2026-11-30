@@ -1,5 +1,33 @@
 import Foundation
 
+/// Sizes the typing surface without using its own height as an input. The host
+/// can relayout a keyboard repeatedly while negotiating its requested height.
+struct KeyboardSizing {
+    static let topInset: CGFloat = 10
+    static let toolbarHeight: CGFloat = 33
+    static let rowSpacing: CGFloat = 5
+    static let emojiSearchResultsHeight: CGFloat = 140
+
+    let typingHeight: CGFloat
+    let keyScale: CGFloat
+
+    init(isPad: Bool, width: CGFloat, availableHeight: CGFloat, compact: Bool,
+         language: Language, numberRow: Bool) {
+        let base: CGFloat = compact ? 199 : 275
+        let numberHeight: CGFloat = numberRow ? (compact ? 24 : (language == .english ? 58 : 47)) : 0
+        let keyRows = CGFloat((language == .english ? 3 : KeyboardLayout.base.count) + 1)
+        let fullGrowth: CGFloat = 100 * (numberRow ? 1 + 1 / keyRows : 1)
+        // Leave room for the host and populated emoji search. Reserving search
+        // space up front keeps typing keys the same size when search opens.
+        let searchGrowth = Self.emojiSearchResultsHeight - Self.toolbarHeight
+        let spareHeight = max(0, availableHeight * 0.55 - Self.topInset - base - numberHeight - searchGrowth)
+        let growth = isPad && !compact
+            ? min(1, max(0, (width - 600) / 400), spareHeight / fullGrowth) : 0
+        typingHeight = base + numberHeight + fullGrowth * growth
+        keyScale = 1 + 0.3 * growth
+    }
+}
+
 enum Language: String {
     case burmese = "my", english = "en"
     var title: String { self == .burmese ? "မြန်မာ" : "English" }

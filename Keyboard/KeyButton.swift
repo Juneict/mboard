@@ -46,7 +46,7 @@ final class TypingKeyArea: UIStackView {
 
 final class KeyButton: UIButton {
     static let columnSpacing: CGFloat = 4
-    static let rowSpacing: CGFloat = 5
+    static let rowSpacing = KeyboardSizing.rowSpacing
 
     // Half a screen point covers rounding between neighboring key frames.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
@@ -54,6 +54,8 @@ final class KeyButton: UIButton {
     }
 
     var letter: LetterKey?
+    private let modifier: Bool
+    private var keyScale: CGFloat = 1
     private var emojiShortcut: UIImageView?
     var fill: UIColor = KeyColors.letter { didSet { updateFill() } }
     override var isHighlighted: Bool { didSet { updateFill() } }
@@ -63,6 +65,7 @@ final class KeyButton: UIButton {
     }
 
     init(title: String, symbol: String? = nil, modifier: Bool = false) {
+        self.modifier = modifier
         super.init(frame: .zero)
         fill = modifier ? KeyColors.modifier : KeyColors.letter
         layer.cornerRadius = 8
@@ -93,6 +96,19 @@ final class KeyButton: UIButton {
     }
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
+    func updateSizing(scale: CGFloat) {
+        guard keyScale != scale else { return }
+        keyScale = scale
+        titleLabel?.font = Self.labelFont(for: currentTitle ?? "", size: (modifier ? 16 : 23) * scale,
+                                         myanmarScale: 0.91)
+        setPreferredSymbolConfiguration(.init(pointSize: 17 * scale, weight: .medium), forImageIn: .normal)
+        if let face = emojiShortcut {
+            face.image = UIImage(systemName: "face.smiling", withConfiguration:
+                UIImage.SymbolConfiguration(pointSize: 15 * scale, weight: .medium))
+        }
+        setNeedsLayout()
+    }
+
     static func labelFont(for text: String, size: CGFloat, myanmarScale: CGFloat = 0.83) -> UIFont {
         // Look at the glyphs so mixed symbol pages keep their Latin sizing.
         let isMyanmar = text.unicodeScalars.contains { (0x1000...0x109F).contains($0.value) }
@@ -113,7 +129,7 @@ final class KeyButton: UIButton {
     override func layoutSubviews() {
         super.layoutSubviews()
         if let face = emojiShortcut {
-            let side = min(15, bounds.width * 0.5, bounds.height * 0.32)
+            let side = min(15 * keyScale, bounds.width * 0.5, bounds.height * 0.32)
             let top = (bounds.height - side) * 0.22
             face.frame = CGRect(x: bounds.midX - side / 2, y: top, width: side, height: side)
             let textTop = face.frame.maxY

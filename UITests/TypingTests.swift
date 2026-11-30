@@ -350,6 +350,12 @@ final class TypingTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         let table = app.tables.firstMatch
+        XCTAssertLessThanOrEqual(table.frame.width, 760)
+        XCTAssertEqual(table.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 1)
+        if UIDevice.current.userInterfaceIdiom == .pad && table.frame.width >= 600 && app.windows.firstMatch.frame.height >= 600 {
+            XCTAssertGreaterThanOrEqual(app.textViews["practice"].frame.height, 192)
+        }
+        captureComposition(app, "Practice screen")
         let settingsLink = table.cells["openSettings"]
         let path = table.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Settings → General → Keyboard → Keyboards")).firstMatch
         XCTAssertFalse(path.exists)
@@ -510,6 +516,78 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons["key.၁"].isHittable)
         app.buttons["Show letters"].tap()
         XCTAssertTrue(app.buttons["numberRow.၁"].isHittable)
+    }
+
+    func testTabletTypingSizeSurvivesLayersSearchAndRotation() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launch()
+        guard UIDevice.current.userInterfaceIdiom == .pad, app.windows.firstMatch.frame.width >= 1000 else {
+            throw XCTSkip("Checks the spacious iPad layout.")
+        }
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let startedWithNumbers = app.buttons["numberRow.၁"].exists
+        func toggleNumbers() {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons["Number Row"].tap()
+        }
+        if startedWithNumbers { toggleNumbers() }
+        defer {
+            XCUIDevice.shared.orientation = .portrait
+            if app.buttons["emoji.search.done"].exists { app.buttons["emoji.search.done"].tap() }
+            selectKeyboard("Burmese", in: app)
+            if app.buttons["numberRow.၁"].exists != startedWithNumbers { toggleNumbers() }
+        }
+
+        for language in ["Burmese", "English"] {
+            selectKeyboard(language, in: app)
+            let plainHeight = app.buttons["Space"].frame.height
+            XCTAssertGreaterThan(plainHeight, language == "Burmese" ? 55 : 70)
+            captureComposition(app, language + " tablet typing")
+            toggleNumbers()
+            let withNumbers = app.buttons["Space"].frame
+            XCTAssertEqual(withNumbers.height, plainHeight, accuracy: 1)
+            app.buttons["Show symbols"].tap()
+            XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
+            app.buttons["Show letters"].tap()
+
+            openEmoji(in: app)
+            app.buttons["emoji.search.query"].tap()
+            let query = language == "Burmese" ? "က" : "c"
+            for populated in [false, true] {
+                if populated { app.buttons["key." + query].tap() }
+                XCTAssertEqual(app.buttons["Space"].frame.height, withNumbers.height, accuracy: 2)
+                XCTAssertTrue(app.buttons["emoji.search.done"].isHittable)
+            }
+            captureComposition(app, language + " tablet emoji search")
+            app.buttons["emoji.search.done"].tap()
+            XCTAssertEqual(field.value as? String, "")
+            toggleNumbers()
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let frame = app.windows.firstMatch.frame
+            return frame.width > frame.height
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
+        XCTAssertTrue(app.buttons["Space"].isHittable)
+        XCTAssertGreaterThan(app.buttons["Space"].frame.height, 70)
+        XCTAssertTrue(app.buttons["Delete"].firstMatch.isHittable)
+        let landscapeImage = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        landscapeImage.name = "Tablet landscape typing"
+        landscapeImage.lifetime = .keepAlways
+        add(landscapeImage)
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertGreaterThan(app.buttons["Space"].frame.height, 70)
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.tables.firstMatch.frame.maxY)
+        // The wide screen's empty side margin should dismiss typing too.
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 20, dy: field.frame.midY)).tap()
+        XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
+        field.tap()
+        XCTAssertTrue(app.buttons["Space"].waitForExistence(timeout: 3))
     }
 
     func testNumberRowInCompactBurmeseAndAfterRelaunch() {
@@ -1049,7 +1127,8 @@ final class TypingTests: XCTestCase {
             XCTAssertFalse(hide.exists)
             XCTAssertEqual(space.frame.height, normalKeyHeight, accuracy: 2)
             let searchBottom = app.buttons["emoji.search.query"].frame.maxY
-            XCTAssertEqual(app.buttons["key.q"].frame.minY - searchBottom, 8, accuracy: 1)
+            let firstRow = app.buttons["key.1"].exists ? app.buttons["key.1"] : app.buttons["key.q"]
+            XCTAssertEqual(firstRow.frame.minY - searchBottom, 8, accuracy: 1)
             app.buttons["emoji.search.done"].tap()
             XCTAssertTrue(menu.isHittable)
             XCTAssertTrue(hide.isHittable)

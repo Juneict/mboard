@@ -15,7 +15,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
-        let navigation = UINavigationController(rootViewController: SetupController(style: .insetGrouped))
+        let navigation = UINavigationController(rootViewController: SetupController())
         window.rootViewController = navigation
         window.makeKeyAndVisible()
         self.window = window
@@ -32,7 +32,9 @@ private final class CompositionTestTextView: UITextView {
 }
 #endif
 
-final class SetupController: UITableViewController, UITextViewDelegate, UIGestureRecognizerDelegate {
+final class SetupController: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextViewDelegate, UIGestureRecognizerDelegate {
+    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
+    private var practiceHeight: NSLayoutConstraint?
     private let editor: UITextView = {
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["MBOARD_TEST_MARKED_RANGE"] == "1" {
@@ -68,6 +70,22 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
         super.viewDidLoad()
         title = "MBoard"
         navigationItem.titleView = makeTitleView()
+        view.backgroundColor = .systemGroupedBackground
+        tableView.backgroundColor = .clear
+        tableView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+        tableView.dataSource = self
+        tableView.delegate = self
+        tableView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(tableView)
+        let fullWidth = tableView.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor)
+        fullWidth.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            tableView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            fullWidth,
+            tableView.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
+            tableView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            tableView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+        ])
         editor.accessibilityLabel = "စာရိုက်စမ်းရန်"
         editor.accessibilityIdentifier = "practice"
         #if DEBUG && targetEnvironment(simulator)
@@ -98,7 +116,24 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
         let dismissTap = UITapGestureRecognizer(target: self, action: #selector(endTyping))
         dismissTap.cancelsTouchesInView = false
         dismissTap.delegate = self
-        tableView.addGestureRecognizer(dismissTap)
+        view.addGestureRecognizer(dismissTap)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Use the host view's height so showing the keyboard does not shrink
+        // the practice field. Short windows retain the compact field.
+        let height = preferredPracticeHeight
+        if let practiceHeight, practiceHeight.constant != height {
+            practiceHeight.constant = height
+            tableView.beginUpdates()
+            tableView.endUpdates()
+        }
+    }
+
+    private var preferredPracticeHeight: CGFloat {
+        let width = min(760, view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right)
+        return traitCollection.userInterfaceIdiom == .pad && width >= 600 && view.bounds.height >= 600 ? 192 : 128
     }
 
     private func makeTitleView() -> UIView {
@@ -145,11 +180,11 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
         placeholder.isHidden = !textView.text.isEmpty
     }
 
-    override func numberOfSections(in tableView: UITableView) -> Int { 2 }
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+    func numberOfSections(in tableView: UITableView) -> Int { 2 }
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         section == 0 ? 1 : rows.count
     }
-    override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+    func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         let header = UITableViewHeaderFooterView(reuseIdentifier: nil)
         var content = UIListContentConfiguration.groupedHeader()
         content.text = section == 0 ? "စာရိုက်စမ်းရန်" : "Keyboard ထည့်ရန်"
@@ -161,7 +196,7 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
         return header
     }
 
-    override func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? {
+    func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? {
         guard section == 1, let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return nil }
         let footer = UITableViewHeaderFooterView(reuseIdentifier: nil)
         var content = UIListContentConfiguration.groupedFooter()
@@ -178,7 +213,7 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
         return footer
     }
 
-    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         if indexPath.section == 0 { return practiceCell }
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
         var content = cell.defaultContentConfiguration()
@@ -205,7 +240,7 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
         return cell
     }
 
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         guard indexPath.section == 1 else { return }
         tableView.deselectRow(at: indexPath, animated: true)
         switch rows[indexPath.row] {
@@ -232,12 +267,14 @@ final class SetupController: UITableViewController, UITextViewDelegate, UIGestur
         placeholder.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(editor)
         content.addSubview(placeholder)
+        let height = editor.heightAnchor.constraint(greaterThanOrEqualToConstant: preferredPracticeHeight)
+        practiceHeight = height
         NSLayoutConstraint.activate([
             editor.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             editor.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             editor.topAnchor.constraint(equalTo: content.topAnchor),
             editor.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            editor.heightAnchor.constraint(greaterThanOrEqualToConstant: 128),
+            height,
             placeholder.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 17),
             placeholder.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -17),
             placeholder.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),

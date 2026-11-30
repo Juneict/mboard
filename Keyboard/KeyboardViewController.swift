@@ -107,10 +107,10 @@ private final class SuggestionButton: UIButton {
 
 final class KeyboardViewController: UIInputViewController {
     private let board = UIView()
-    private let contentTopInset: CGFloat = 10
+    private let contentTopInset = KeyboardSizing.topInset
     private let keyArea = TypingKeyArea()
     private let toolbar = UIStackView()
-    private lazy var toolbarHeight = toolbar.heightAnchor.constraint(equalToConstant: 33)
+    private lazy var toolbarHeight = toolbar.heightAnchor.constraint(equalToConstant: KeyboardSizing.toolbarHeight)
     private let rows = UIStackView()
     private let bottom = UIStackView()
     private var bottomHeight: NSLayoutConstraint?
@@ -310,21 +310,25 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        updateKeyboardHeight()
         if previousSwitchRequirement != needsInputModeSwitchKey { rebuild() }
+        updateKeyboardHeight()
     }
 
     private func updateKeyboardHeight() {
         let compact = traitCollection.verticalSizeClass == .compact
-        var contentHeight: CGFloat = compact ? 199 : (keyboardPanel?.preferredPortraitHeight ?? 275)
-        if numberRow && keyboardPanel == nil && (emojiPicker == nil || isSearchingEmoji) {
-            // Preserve portrait letter sizes. Limit the extra height in landscape.
-            contentHeight += compact ? 24 : (language == .english ? 58 : 47)
-        }
+        // The scene describes the available display/window, unlike view.bounds
+        // whose height is the keyboard height we are currently requesting.
+        let availableHeight = view.window?.windowScene?.coordinateSpace.bounds.height ?? 0
+        let sizing = KeyboardSizing(isPad: traitCollection.userInterfaceIdiom == .pad,
+                                    width: view.bounds.width, availableHeight: availableHeight,
+                                    compact: compact, language: language,
+                                    numberRow: numberRow && keyboardPanel == nil && (emojiPicker == nil || isSearchingEmoji))
+        for key in keyArea.keys { key.updateSizing(scale: sizing.keyScale) }
+        var contentHeight = keyboardPanel.map { compact ? 199 : $0.preferredPortraitHeight } ?? sizing.typingHeight
         var panelHeight: CGFloat = 0
         if let emojiPicker, emojiPicker.isSearching {
             contentHeight -= toolbarHeight.constant + keyArea.spacing
-            panelHeight = emojiPicker.showsResults ? (compact ? 92 : 140) : 42
+            panelHeight = emojiPicker.showsResults ? (compact ? 92 : KeyboardSizing.emojiSearchResultsHeight) : 42
             panelHeight += keyArea.spacing
         }
         height?.constant = contentTopInset + contentHeight + panelHeight
