@@ -33,16 +33,16 @@ The practice app’s **Keyboard ထည့်ရန်** guide shows setup first,
 
 ## Typing with MBoard 0.1.3
 
-- Tap the blue **abc** or **ကခ** key immediately left of Space to switch languages. Hold a Burmese key for an alternate or slide to choose a compound. Hold an English letter for its accents. Enable **Number Row** in the MBoard menu for digits in either language. Holding a Myanmar digit enters its ASCII equivalent.
+- Tap the blue **abc** or **ကခ** key immediately left of Space to switch languages. Hold a Burmese key for an alternate or slide to choose a compound. Hold an English letter for its accents. Enable **Number Row** under **Layout & Display** in the MBoard menu for digits in either language. Holding a Myanmar digit enters its ASCII equivalent.
 - With **Number Row** on, Burmese **Shift** shows symbols above the top letters’ hold alternatives. English automatic capitals and Caps Lock keep digits; manual one-shot Shift shows symbols.
 - Tap **?123** or **?၁၂၃** for numbers and common symbols, including `= % < > [ ] { } \ |`. **÷×** opens more symbols such as `≤ ≥ ≠ ± … —`. Tap the digit-labeled key to return, or **abc** / **ကခ** for letters.
-- Tap a suggestion to complete a word, correct a spelling, or restore a missing apostrophe. The top suggestion appears in the center. The keyboard learns locally. **Word Suggestions** controls suggestions and new learning. Hold a learned suggestion to forget it, or use **Clear Learned Words → Clear for Both Languages**.
+- Tap a suggestion to complete a word, correct a spelling, or restore a missing apostrophe. The top suggestion appears in the center. The keyboard learns locally. **Word Suggestions** controls suggestions and new learning. Hold a learned suggestion to forget it, or use **Clear Learned Words → Clear for Both Languages** under **Typing**.
 - Hold Space and drag to move the caret. Double-tap Space after a word in ordinary text to end the sentence. English adapts punctuation and action keys to the field. Email and URL fields use literal spaces. Numeric fields start on symbols when iOS allows the extension.
 - Hold the punctuation key with the smiley and lift to open emoji. Browse or search in either language. Hold an emoji for skin tones. Tap **Done** in search to return to typing.
 - In Burmese, hold `။` and release for English period `.`. Slide left for comma `,`, then `? ! : ;`. Tap still enters `။`.
-- Enable **Show Key Alternatives** in the MBoard menu to see a small hint for each key’s default hold result, such as `ဥ` on `က` or `é` on `e`. It starts off and applies to both languages.
-- Choose **Long-Press Delay → Short** (default), **Normal** or **Long** in the MBoard menu. A brief hold shows the default alternate; keep holding to open all choices. The same preference adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations.
-- Tap the MBoard logo for **Auto-Capitalization**, **Word Suggestions**, **Haptic Feedback**, **Number Row** and language-specific **Typing Tips**. The keyboard follows the system appearance.
+- Enable **Key Alternatives** under **Layout & Display** in the MBoard menu to see a small hint for each key’s default hold result, such as `ဥ` on `က` or `é` on `e`. It starts off and applies to both languages.
+- Choose **Long-Press Delay → Short** (default), **Normal** or **Long** under **Touch & Feedback** in the MBoard menu. A brief hold shows the default alternate; keep holding to open all choices. The same preference adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations.
+- Tap the MBoard logo for a flat menu with **Typing**, **Layout & Display**, **Touch & Feedback** and language-specific **Typing Tips** sections. The keyboard follows the system appearance.
 - On supported iPhones, tap **MBoard** in the iOS Keyboards list and enable **Allow Full Access** for haptics. **Every Keypress** is the default. Choose **Alternates Only** for a tick when the default alternate is ready, or **Off** for silence. Typing, suggestions and emoji work with Full Access off. [Full Access and privacy](PRIVACY.md#optional-full-access-for-haptic-feedback)
 
 iOS uses its system keyboard in secure fields and in apps that require it.

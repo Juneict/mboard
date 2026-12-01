@@ -459,7 +459,7 @@ final class KeyboardViewController: UIInputViewController {
             LearnedWordStore.shared.clear()
             self?.updateSuggestions(force: true)
         }
-        let alternatives = UIAction(title: "Show Key Alternatives", state: showKeyAlternatives ? .on : .off) { [weak self] _ in
+        let alternatives = UIAction(title: "Key Alternatives", state: showKeyAlternatives ? .on : .off) { [weak self] _ in
             guard let self else { return }
             showKeyAlternatives.toggle()
             UserDefaults.standard.set(showKeyAlternatives, forKey: "showKeyAlternatives")
@@ -467,13 +467,17 @@ final class KeyboardViewController: UIInputViewController {
             configureSettingsMenu()
         }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
-        let settings = UIMenu(title: "Keyboard Settings", options: .displayInline,
-                              children: [capitalization, suggestions, replacements, haptics, holdDelay, numbers, alternatives, learned])
+        let typing = UIMenu(title: "Typing", options: .displayInline,
+                            children: [capitalization, suggestions, replacements, learned])
+        let layout = UIMenu(title: "Layout & Display", options: .displayInline,
+                            children: [numbers, alternatives])
+        let touch = UIMenu(title: "Touch & Feedback", options: .displayInline,
+                           children: [haptics, holdDelay])
         let tips = UIAction(title: language == .burmese ? "Burmese Typing" : "English Typing") { [weak self] _ in
             guard let self else { return }
             showKeyboardPanel(KeyboardTipsView(language: language))
         }
-        menuButton.menu = UIMenu(children: [settings,
+        menuButton.menu = UIMenu(children: [typing, layout, touch,
                                           UIMenu(title: "Typing Tips", options: .displayInline, children: [tips])])
     }
 

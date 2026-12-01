@@ -58,24 +58,43 @@ final class TypingTests: XCTestCase {
         }
     }
 
+    private func visibleMenuItem(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        let item = app.buttons[title]
+        // Native menus may scroll on compact keyboard heights.
+        for _ in 0..<4 {
+            if item.exists && item.isHittable { return item }
+            let menu = app.collectionViews.firstMatch
+            guard menu.exists else { break }
+            // Native menu AX bounds include content clipped by the keyboard.
+            // Start well inside the visible area instead of the usual bottom edge.
+            menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(
+                forDuration: 0.01, thenDragTo: menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        }
+        XCTAssertTrue(item.waitForExistence(timeout: 3), title)
+        XCTAssertTrue(item.isHittable, title)
+        return item
+    }
+
+    private func menuChoice(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons["MBoard Menu"].tap()
+        return visibleMenuItem(title, in: app)
+    }
+
     @discardableResult
     private func setMenuChoice(_ title: String, enabled: Bool, in app: XCUIApplication) -> Bool {
-        app.buttons["MBoard Menu"].tap()
-        let choice = app.buttons[title]
+        let choice = self.menuChoice(title, in: app)
         let previous = choice.isSelected
         // Choosing a row dismisses the menu without moving the host's caret.
         choice.tap()
         if previous == enabled {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons[title].tap()
+            self.menuChoice(title, in: app).tap()
         }
         return previous
     }
 
     @discardableResult
     private func selectLongPressDelay(_ delay: String, in app: XCUIApplication) -> String {
-        app.buttons["MBoard Menu"].tap()
-        app.buttons["Long-Press Delay"].tap()
+        self.menuChoice("Long-Press Delay", in: app).tap()
         let previous = ["short", "normal", "long"].first { app.buttons["longPressDelay." + $0].isSelected }
         XCTAssertNotNil(previous)
         app.buttons["longPressDelay." + delay].tap()
@@ -111,15 +130,13 @@ final class TypingTests: XCTestCase {
         let expansion = app.buttons["completion." + phrase]
         let initiallyEnabled = expansion.waitForExistence(timeout: 5)
         if !initiallyEnabled {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Word Suggestions"].tap()
+            self.menuChoice("Word Suggestions", in: app).tap()
         }
         addTeardownBlock {
             if !initiallyEnabled {
                 app.activate()
                 field.tap()
-                app.buttons["MBoard Menu"].tap()
-                app.buttons["Word Suggestions"].tap()
+                self.menuChoice("Word Suggestions", in: app).tap()
             }
         }
         XCTAssertTrue(expansion.waitForExistence(timeout: 5), app.debugDescription)
@@ -157,11 +174,9 @@ final class TypingTests: XCTestCase {
         app.buttons["Switch to English"].tap()
         typeShortcut()
         XCTAssertTrue(expansion.waitForExistence(timeout: 3))
-        app.buttons["MBoard Menu"].tap()
-        app.buttons["Word Suggestions"].tap()
+        self.menuChoice("Word Suggestions", in: app).tap()
         XCTAssertTrue(expansion.waitForNonExistence(timeout: 2))
-        app.buttons["MBoard Menu"].tap()
-        app.buttons["Word Suggestions"].tap()
+        self.menuChoice("Word Suggestions", in: app).tap()
         XCTAssertTrue(expansion.waitForExistence(timeout: 5))
 
         app.buttons["Space"].tap()
@@ -563,8 +578,7 @@ final class TypingTests: XCTestCase {
         selectKeyboard("English", in: app)
 
         func toggleSuggestions(in host: XCUIApplication) {
-            host.buttons["MBoard Menu"].tap()
-            host.buttons["Word Suggestions"].tap()
+            self.menuChoice("Word Suggestions", in: host).tap()
         }
         func typePrefix() {
             for key in "thankyo" {
@@ -654,36 +668,26 @@ final class TypingTests: XCTestCase {
         field.tap()
         selectKeyboard("Burmese", in: app)
 
-        func menuItem(_ title: String) -> XCUIElement {
-            let item = app.buttons[title]
-            // Flat menus scroll inside the extension on compact keyboard heights.
-            for _ in 0..<4 {
-                if item.exists && item.isHittable { return item }
-                let menu = app.collectionViews.firstMatch
-                guard menu.exists else { break }
-                // Native menu AX bounds include content clipped by the keyboard.
-                // Start well inside the visible area instead of the usual bottom edge.
-                menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(
-                    forDuration: 0.01, thenDragTo: menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
-            }
-            XCTAssertTrue(item.waitForExistence(timeout: 3), title)
-            XCTAssertTrue(item.isHittable, title)
-            return item
-        }
         func openTips(_ language: String) {
             app.buttons["MBoard Menu"].tap()
-            XCTAssertTrue(app.buttons["Auto-Capitalization"].waitForExistence(timeout: 3))
+            for category in ["Typing", "Layout & Display", "Touch & Feedback"] {
+                XCTAssertFalse(app.buttons[category].exists, "Section titles should not open submenus.")
+            }
+            XCTAssertTrue(app.staticTexts["Typing"].waitForExistence(timeout: 3))
+            XCTAssertTrue(app.buttons["Auto-Capitalization"].exists)
             XCTAssertTrue(app.buttons["Word Suggestions"].exists)
-            XCTAssertFalse(app.buttons["Keyboard Settings"].exists, "Settings should be inline, not a submenu.")
+            XCTAssertFalse(app.buttons["Clear for Both Languages"].exists,
+                           "Clearing learned words still requires its confirmation submenu.")
+            XCTAssertFalse(app.buttons["Keyboard Settings"].exists)
             XCTAssertFalse(app.staticTexts["Appearance"].exists)
             for title in ["Appearance", "System", "Light", "Dark"] {
                 XCTAssertFalse(app.buttons[title].exists, title)
             }
             XCTAssertFalse(app.buttons["About & Privacy"].exists)
             if language == "Burmese" {
-                snapshot("Flat menu before scrolling")
+                snapshot("Flat menu with section titles")
             }
-            let tips = menuItem(language + " Typing")
+            let tips = visibleMenuItem(language + " Typing", in: app)
             XCTAssertTrue(app.staticTexts["Typing Tips"].exists)
             if language == "Burmese" { snapshot("MBoard menu") }
             tips.tap()
@@ -828,8 +832,7 @@ final class TypingTests: XCTestCase {
         let app = XCUIApplication()
         let field = app.textViews["practice"]
         func openChoices() {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Long-Press Delay"].tap()
+            self.menuChoice("Long-Press Delay", in: app).tap()
         }
         func choose(_ delay: String) {
             openChoices()
@@ -902,8 +905,7 @@ final class TypingTests: XCTestCase {
         let app = XCUIApplication()
         let field = app.textViews["practice"]
         func openModes() {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Haptic Feedback"].tap()
+            self.menuChoice("Haptic Feedback", in: app).tap()
         }
         let back = app.buttons["Back to Keyboard"]
         let every = app.buttons["haptics.everyKeypress"]
@@ -961,8 +963,7 @@ final class TypingTests: XCTestCase {
         defer { selectLongPressDelay(originalDelay, in: app) }
         let one = app.buttons["key.1"]
         func toggleRow() {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Number Row"].tap()
+            self.menuChoice("Number Row", in: app).tap()
         }
         let startedEnabled = one.exists
         if startedEnabled { toggleRow() }
@@ -1085,8 +1086,7 @@ final class TypingTests: XCTestCase {
         selectKeyboard("Burmese", in: app)
         let startedWithNumbers = app.buttons["numberRow.၁"].exists
         func toggleNumbers() {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Number Row"].tap()
+            self.menuChoice("Number Row", in: app).tap()
         }
         if startedWithNumbers { toggleNumbers() }
         defer {
@@ -1154,14 +1154,12 @@ final class TypingTests: XCTestCase {
         let one = app.buttons["numberRow.၁"]
         let wasEnabled = one.exists
         if !wasEnabled {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Number Row"].tap()
+            self.menuChoice("Number Row", in: app).tap()
         }
         defer {
             XCUIDevice.shared.orientation = .portrait
             if !wasEnabled {
-                app.buttons["MBoard Menu"].tap()
-                app.buttons["Number Row"].tap()
+                self.menuChoice("Number Row", in: app).tap()
             }
         }
         app.terminate()
@@ -1267,13 +1265,11 @@ final class TypingTests: XCTestCase {
         let hello = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "completion.hello")).firstMatch
         let initiallyEnabled = hello.waitForExistence(timeout: 2)
         if !initiallyEnabled {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Word Suggestions"].tap()
+            self.menuChoice("Word Suggestions", in: app).tap()
             addTeardownBlock {
                 app.activate()
                 field.tap()
-                app.buttons["MBoard Menu"].tap()
-                app.buttons["Word Suggestions"].tap()
+                self.menuChoice("Word Suggestions", in: app).tap()
             }
         }
         XCTAssertTrue(hello.waitForExistence(timeout: 4))
@@ -1313,8 +1309,7 @@ final class TypingTests: XCTestCase {
         let startedWithHints = ka.value as? String == "Hold for ဥ"
         let startedWithNumbers = app.buttons["numberRow.၁"].exists
         func toggle(_ title: String) {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons[title].tap()
+            self.menuChoice(title, in: app).tap()
         }
         defer {
             XCUIDevice.shared.orientation = .portrait
@@ -1322,14 +1317,14 @@ final class TypingTests: XCTestCase {
             selectKeyboard("Burmese", in: app)
             if app.buttons["Show letters"].exists { app.buttons["Show letters"].tap() }
             if app.buttons["Shift"].value as? String == "On" { app.buttons["Shift"].tap() }
-            if (ka.value as? String == "Hold for ဥ") != startedWithHints { toggle("Show Key Alternatives") }
+            if (ka.value as? String == "Hold for ဥ") != startedWithHints { toggle("Key Alternatives") }
             if app.buttons["numberRow.၁"].exists != startedWithNumbers { toggle("Number Row") }
         }
-        if startedWithHints { toggle("Show Key Alternatives") }
+        if startedWithHints { toggle("Key Alternatives") }
         XCTAssertNil(ka.value)
         let originalSize = ka.frame.size
         ka.tap()
-        toggle("Show Key Alternatives")
+        toggle("Key Alternatives")
         XCTAssertEqual(field.value as? String, "က")
         XCTAssertEqual(ka.frame.size, originalSize)
         XCTAssertEqual(ka.value as? String, "Hold for ဥ")
@@ -1359,9 +1354,9 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(app.buttons["key.E"].value as? String, "Hold for É")
         app.buttons["key.E"].press(forDuration: 0.55)
         XCTAssertEqual(field.value as? String, "ကဥ.éÉ")
-        toggle("Show Key Alternatives")
+        toggle("Key Alternatives")
         XCTAssertNil(app.buttons["key.e"].value)
-        toggle("Show Key Alternatives")
+        toggle("Key Alternatives")
 
         selectKeyboard("Burmese", in: app)
         if !app.buttons["numberRow.၁"].exists { toggle("Number Row") }
@@ -1405,8 +1400,7 @@ final class TypingTests: XCTestCase {
         defer { selectLongPressDelay(originalDelay, in: app) }
         let startedWithNumbers = app.buttons["numberRow.၁"].exists
         func toggleNumbers() {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Number Row"].tap()
+            self.menuChoice("Number Row", in: app).tap()
         }
         defer {
             if app.buttons["numberRow.၁"].exists != startedWithNumbers { toggleNumbers() }
@@ -1536,12 +1530,10 @@ final class TypingTests: XCTestCase {
         selectKeyboard("English", in: app)
         let startedWithNumbers = app.buttons["key.1"].exists
         func toggleNumbers() {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Number Row"].tap()
+            self.menuChoice("Number Row", in: app).tap()
         }
         func openCapitalization() {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Auto-Capitalization"].tap()
+            self.menuChoice("Auto-Capitalization", in: app).tap()
         }
         openCapitalization()
         let originalStyle = ["off", "sentenceStarts", "firstEnglishWord", "everyEnglishWord"].first {
@@ -1686,8 +1678,7 @@ final class TypingTests: XCTestCase {
         selectKeyboard("English", in: app)
 
         func openPanel() {
-            app.buttons["MBoard Menu"].tap()
-            app.buttons["Auto-Capitalization"].tap()
+            self.menuChoice("Auto-Capitalization", in: app).tap()
             XCTAssertTrue(app.staticTexts["All enabled modes capitalize sentence starts."].waitForExistence(timeout: 3))
         }
 

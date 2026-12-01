@@ -20,7 +20,7 @@
 
 ## 0.1.2 (build 14)
 
-- Enable **Show Key Alternatives** to display each key’s default hold result in a small corner hint. The optional setting starts off, works in both languages and preserves existing tap and hold behavior.
+- Enable **Key Alternatives** to display each key’s default hold result in a small corner hint. The optional setting starts off, works in both languages and preserves existing tap and hold behavior.
 
 - Key letters and text commands no longer gain underlines when iOS Button Shapes is enabled. Rounded keycaps and VoiceOver support are preserved.
 
