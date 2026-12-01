@@ -4,13 +4,33 @@ struct Completion: Equatable {
     let title: String
     let suffix: String
     var learned = false
-    enum Action: Equatable { case append, replace(EnglishToken), selection, keep }
+    enum Action: Equatable {
+        case append, replace(EnglishToken), selection, keep
+        case textReplacement(TextReplacementMatch), keepShortcut(String)
+    }
     var action = Action.append
 
+    var keepsSpelling: Bool {
+        switch action {
+        case .keep, .keepShortcut: return true
+        default: return false
+        }
+    }
+
+    var isTextReplacement: Bool {
+        if case .textReplacement = action { return true }
+        return false
+    }
+
     func confirmed(from original: HostContext, to result: HostContext) -> Bool {
-        guard let visible = result.before, !visible.isEmpty, result != original || action == .keep else { return false }
+        guard let visible = result.before, !visible.isEmpty, result != original || keepsSpelling else { return false }
         let before = original.before ?? "", after = original.after ?? ""
         switch action {
+        case .keepShortcut(let input):
+            return result == original && original.document != nil && original.selection?.isEmpty != false
+                && before.hasSuffix(input)
+        case .textReplacement(let match):
+            return match.confirmed(from: original, to: result)
         case .keep:
             guard result == original, original.document != nil, original.selection?.isEmpty != false,
                   let token = EnglishToken(before: before, after: after) else { return false }

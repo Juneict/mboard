@@ -2,6 +2,181 @@ import Network
 import XCTest
 
 final class TypingTests: XCTestCase {
+    func testSystemTextReplacementSuggestions() throws {
+        continueAfterFailure = false
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.terminate()
+        let shortcut = "mbtrq"
+        let phrase = "MBoard replacement 🥰"
+        func openReplacements() {
+            settings.activate()
+            if settings.buttons["Save"].exists { settings.navigationBars.firstMatch.buttons.firstMatch.tap() }
+            if !settings.navigationBars["Text Replacement"].waitForExistence(timeout: 1) {
+                if settings.navigationBars["Keyboards"].exists { settings.buttons["BackButton"].tap() }
+                let general = settings.cells.containing(.staticText, identifier: "General").firstMatch
+                if general.exists { general.tap() }
+                let keyboard = settings.cells.containing(.staticText, identifier: "Keyboard").firstMatch
+                if settings.navigationBars["General"].exists {
+                    for _ in 0..<4 where !keyboard.isHittable { settings.swipeUp() }
+                }
+                if keyboard.exists { keyboard.tap() }
+                let replacements = settings.cells.containing(.staticText, identifier: "Text Replacement").firstMatch
+                XCTAssertTrue(replacements.waitForExistence(timeout: 3), settings.debugDescription)
+                replacements.tap()
+            }
+            XCTAssertTrue(settings.navigationBars["Text Replacement"].waitForExistence(timeout: 8), settings.debugDescription)
+        }
+        openReplacements()
+        let burmeseShortcut = "ကခဂ"
+        let burmesePhrase = "MBoard မြန်မာ 🥰"
+        for (input, output) in [(shortcut, phrase), (burmeseShortcut, burmesePhrase)] {
+            // Clean up only this fixture's entries after an interrupted run.
+            let previousRow = settings.cells.containing(.staticText, identifier: output).firstMatch
+            while previousRow.exists {
+                previousRow.swipeLeft()
+                settings.buttons["Delete"].firstMatch.tap()
+            }
+            settings.buttons["Add"].tap()
+            let phraseField = settings.textFields["Phrase"]
+            XCTAssertTrue(phraseField.waitForExistence(timeout: 3), settings.debugDescription)
+            phraseField.tap()
+            if settings.buttons["MBoard Menu"].exists {
+                settings.buttons["Next keyboard"].firstMatch.press(forDuration: 0.8)
+                let systemEnglish = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'English (US)' ")).firstMatch
+                XCTAssertTrue(systemEnglish.waitForExistence(timeout: 3), settings.debugDescription)
+                systemEnglish.tap()
+            }
+            phraseField.typeText(output)
+            XCTAssertEqual(phraseField.value as? String, output)
+            settings.textFields["Shortcut"].tap()
+            settings.textFields["Shortcut"].typeText(input)
+            XCTAssertEqual(settings.textFields["Shortcut"].value as? String, input)
+            settings.buttons["Save"].tap()
+            addTeardownBlock {
+                openReplacements()
+                let row = settings.cells.containing(.staticText, identifier: output).firstMatch
+                if row.waitForExistence(timeout: 3) {
+                    row.swipeLeft()
+                    settings.buttons["Delete"].firstMatch.tap()
+                }
+            }
+        }
+
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        func typeShortcut() {
+            for key in shortcut {
+                app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(key))).firstMatch.tap()
+            }
+        }
+        typeShortcut()
+        let expansion = app.buttons["completion." + phrase]
+        let initiallyEnabled = expansion.waitForExistence(timeout: 5)
+        if !initiallyEnabled {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons["Word Suggestions"].tap()
+        }
+        addTeardownBlock {
+            if !initiallyEnabled {
+                app.activate()
+                field.tap()
+                app.buttons["MBoard Menu"].tap()
+                app.buttons["Word Suggestions"].tap()
+            }
+        }
+        XCTAssertTrue(expansion.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual((field.value as? String)?.lowercased(), shortcut)
+        XCTAssertEqual(expansion.frame.midX, field.frame.midX, accuracy: 3)
+        expansion.tap()
+        XCTAssertEqual(field.value as? String, phrase)
+        app.buttons["Space"].tap()
+        typeShortcut()
+        XCTAssertTrue(expansion.waitForExistence(timeout: 3))
+        app.buttons["Space"].tap()
+        XCTAssertEqual((field.value as? String)?.lowercased(), phrase.lowercased() + " " + shortcut + " ")
+        typeShortcut()
+        XCTAssertTrue(expansion.waitForExistence(timeout: 3))
+        let keep = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "completion." + shortcut)).firstMatch
+        XCTAssertGreaterThan(keep.frame.midX, expansion.frame.midX)
+        keep.tap()
+        XCTAssertTrue(expansion.waitForNonExistence(timeout: 2))
+        app.buttons["Space"].tap()
+        typeShortcut()
+        app.buttons["Switch to Burmese"].tap()
+        XCTAssertTrue(expansion.waitForExistence(timeout: 3))
+        expansion.tap()
+        XCTAssertEqual((field.value as? String)?.lowercased(), phrase.lowercased() + " " + shortcut + " " + shortcut + " " + phrase.lowercased())
+        app.buttons["Space"].tap()
+        for key in ["က", "ခ", "ဂ"] { app.buttons["key." + key].tap() }
+        let burmeseExpansion = app.buttons["completion." + burmesePhrase]
+        XCTAssertTrue(burmeseExpansion.waitForExistence(timeout: 3))
+        burmeseExpansion.tap()
+        XCTAssertTrue((field.value as? String)?.hasSuffix(burmesePhrase) == true)
+        captureComposition(app, "System text replacement")
+
+        // Disable and re-enable suggestions at the same caret.
+        app.buttons["Space"].tap()
+        app.buttons["Switch to English"].tap()
+        typeShortcut()
+        XCTAssertTrue(expansion.waitForExistence(timeout: 3))
+        app.buttons["MBoard Menu"].tap()
+        app.buttons["Word Suggestions"].tap()
+        XCTAssertTrue(expansion.waitForNonExistence(timeout: 2))
+        app.buttons["MBoard Menu"].tap()
+        app.buttons["Word Suggestions"].tap()
+        XCTAssertTrue(expansion.waitForExistence(timeout: 5))
+
+        let html = """
+        <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>input,textarea{font:22px system-ui;width:90%;padding:10px;margin:15px 0}</style>
+        <textarea aria-label="Replacement text" onclick="this.setSelectionRange(this.value.length,this.value.length)">\(burmeseShortcut)</textarea>
+        <input aria-label="Limited replacement" maxlength="5" value="\(shortcut)" onclick="this.setSelectionRange(this.value.length,this.value.length)">
+        """
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let listener = try NWListener(using: parameters)
+        let queue = DispatchQueue(label: "Text replacement form")
+        let ready = expectation(description: "Text replacement form is available")
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { _, _, _, error in
+                guard error == nil else { connection.cancel(); return }
+                let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n" + html
+                connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        listener.start(queue: queue)
+        addTeardownBlock { listener.cancel() }
+        wait(for: [ready], timeout: 5)
+        let port = try XCTUnwrap(listener.port)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:\(port.rawValue)/")))
+        let webField = safari.textViews["Replacement text"]
+        XCTAssertTrue(webField.waitForExistence(timeout: 10))
+        webField.tap()
+        selectKeyboard("Burmese", in: safari)
+        let webExpansion = safari.buttons["completion." + burmesePhrase]
+        XCTAssertTrue(webExpansion.waitForExistence(timeout: 5))
+        webExpansion.tap()
+        XCTAssertEqual(webField.value as? String, burmesePhrase)
+        let limited = safari.textFields["Limited replacement"]
+        limited.tap()
+        selectKeyboard("English", in: safari)
+        let limitedExpansion = safari.buttons["completion." + phrase]
+        XCTAssertTrue(limitedExpansion.waitForExistence(timeout: 5))
+        limitedExpansion.tap()
+        // WebKit reports the full requested phrase through the proxy even
+        // though HTML maxlength clips the actual value. Respect the host's
+        // limit; the extension cannot verify an atomic rollback in this case.
+        XCTAssertEqual(limited.value as? String, "MBoar")
+        XCTAssertEqual(webField.value as? String, burmesePhrase)
+        captureComposition(safari, "Length-limited host clips replacement")
+    }
+
     private func captureComposition(_ app: XCUIApplication, _ name: String) {
         let image = XCTAttachment(screenshot: app.screenshot())
         image.name = name
@@ -764,6 +939,17 @@ final class TypingTests: XCTestCase {
         (h.exists ? h : app.buttons["key.h"]).tap()
         app.buttons["key.e"].tap()
         let hello = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "completion.hello")).firstMatch
+        let initiallyEnabled = hello.waitForExistence(timeout: 2)
+        if !initiallyEnabled {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons["Word Suggestions"].tap()
+            addTeardownBlock {
+                app.activate()
+                field.tap()
+                app.buttons["MBoard Menu"].tap()
+                app.buttons["Word Suggestions"].tap()
+            }
+        }
         XCTAssertTrue(hello.waitForExistence(timeout: 4))
         hello.tap()
         func expect(_ value: String) {

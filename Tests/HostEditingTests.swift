@@ -17,6 +17,7 @@ private final class EditingHost: BurmeseEditHost {
     var stripsJoiner = false
     var deletesScalar = false
     var hidesLeft = false
+    var nilAtEmptyEdges = false
     var excludesMark = false
     var maximumLength: Int?
     var rejectedInput: String?
@@ -33,8 +34,9 @@ private final class EditingHost: BurmeseEditHost {
     var text: String { left + (selected ?? marked ?? "") + right }
     var hasText: Bool { !text.isEmpty }
     var context: HostContext {
-        cachedContext ?? HostContext(document: document, before: hidesLeft ? nil : String((left + (excludesMark ? "" : (marked ?? ""))).suffix(limit)),
-                    after: String(right.prefix(limit)), selection: marked == nil ? selected : nil)
+        let visibleLeft = left + (excludesMark ? "" : (marked ?? ""))
+        return cachedContext ?? HostContext(document: document, before: hidesLeft || (nilAtEmptyEdges && visibleLeft.isEmpty) ? nil : String(visibleLeft.suffix(limit)),
+                    after: nilAtEmptyEdges && right.isEmpty ? nil : String(right.prefix(limit)), selection: marked == nil ? selected : nil)
     }
 
     func mark(_ text: String) {
@@ -88,6 +90,110 @@ private final class EditingHost: BurmeseEditHost {
 }
 
 final class HostEditingTests: XCTestCase {
+    @MainActor func testTextReplacementAtUIKitDocumentEdges() {
+        for right in ["", "!", " next"] {
+            for input in ["Omw", "ကို"] {
+                let host = EditingHost(input, right: right)
+                host.nilAtEmptyEdges = true
+                let original = host.context
+                let match = TextReplacementMatch(input: input, replacement: "On my way! 🥰")
+                XCTAssertTrue(match.replace(at: original, in: host))
+                XCTAssertEqual(host.text, "On my way! 🥰" + right)
+                XCTAssertTrue(match.confirmed(from: original, to: host.context))
+            }
+        }
+    }
+    @MainActor func testTextReplacementPreservesNeighborsAcrossScriptsAndDeletionUnits() {
+        for scalarDeletion in [false, true] {
+            for movesByGrapheme in [false, true] {
+                for (input, output) in [("Omw", "On my way!"), ("addr1", "123 Example Street"),
+                                         (";mail", "a@example.test"), ("မဂ", "မင်္ဂလာပါ 🙏🏽"),
+                                         ("ကို", "Hello 👨‍👩‍👧‍👦"), ("family", "👨‍👩‍👧‍👦"),
+                                         ("😊", "a smile"), ("brb", "ခဏစောင့်ပါ")] {
+                    let host = EditingHost("ရှေ့ 🥰 " + input, right: ", နောက်")
+                    host.deletesScalar = scalarDeletion
+                    host.movesByGrapheme = movesByGrapheme
+                    let original = host.context
+                    let match = TextReplacementMatch(input: input, replacement: output)
+                    let candidate = Completion(title: output, suffix: "", action: .textReplacement(match))
+                    XCTAssertTrue(match.replace(at: original, in: host), input)
+                    XCTAssertEqual(host.left, "ရှေ့ 🥰 " + output)
+                    XCTAssertEqual(host.right, ", နောက်")
+                    XCTAssertEqual(host.caretMoves, 0)
+                    XCTAssertTrue(candidate.confirmed(from: original, to: host.context))
+                    XCTAssertFalse(candidate.learned)
+                    XCTAssertTrue(candidate.isTextReplacement)
+                    XCTAssertFalse(match.replace(at: original, in: host))
+                }
+            }
+        }
+    }
+
+    @MainActor func testTextReplacementRestoresObservableRejectedOrTruncatedInsertion() {
+        for scalarDeletion in [false, true] {
+            for output in ["On my way!", "မင်္ဂလာပါ", "👨‍👩‍👧‍👦 hello"] {
+                for maximum in [nil, 10, 11, 14] as [Int?] {
+                    let host = EditingHost("say omw", right: "!")
+                    host.deletesScalar = scalarDeletion
+                    host.maximumLength = maximum
+                    if maximum == nil { host.rejectedInput = output }
+                    let original = host.context
+                    let match = TextReplacementMatch(input: "omw", replacement: output)
+                    if !match.replace(at: original, in: host) {
+                        XCTAssertEqual(host.text, "say omw!", "\(output), max \(String(describing: maximum))")
+                    } else {
+                        XCTAssertEqual(host.text, "say " + output + "!")
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor func testTextReplacementSkipsStaleSelectionsAndUnreadableShortcuts() {
+        let match = TextReplacementMatch(input: "omw", replacement: "On my way!")
+        let host = EditingHost("say omw")
+        let original = host.context
+        host.document = UUID()
+        XCTAssertFalse(match.replace(at: original, in: host))
+        host.selected = "selection"
+        XCTAssertFalse(match.replace(at: host.context, in: host))
+        host.selected = nil
+        host.limit = 2
+        XCTAssertFalse(match.replace(at: host.context, in: host))
+        host.hidesLeft = true
+        XCTAssertFalse(match.replace(at: host.context, in: host))
+        XCTAssertEqual(host.deletions, 0)
+        XCTAssertEqual(host.text, "say omw")
+    }
+
+    @MainActor func testTextReplacementWithASlidingHostWindow() {
+        for limit in [4, 8, 16] {
+            let host = EditingHost("a paragraph ending with omw", right: "!")
+            host.limit = limit
+            let original = host.context
+            let match = TextReplacementMatch(input: "omw", replacement: "On my way to the meeting!")
+            XCTAssertTrue(match.replace(at: original, in: host))
+            XCTAssertEqual(host.text, "a paragraph ending with On my way to the meeting!!")
+            XCTAssertTrue(match.confirmed(from: original, to: host.context))
+        }
+    }
+
+    @MainActor func testTextReplacementAfterCommittingActiveBurmeseComposition() {
+        for excludesMark in [false, true] {
+            let host = EditingHost("say ", right: "!")
+            host.excludesMark = excludesMark
+            var editor = BurmeseHostEditor()
+            for key in ["က", "ု", "ိ"] { editor.type(key, in: host) }
+            let suggested = editor.contextForSuggestions(host.context)
+            let replacements = TextReplacements([.init(input: "ကို", replacement: "မင်္ဂလာပါ")])
+            let match = replacements.matches(at: suggested).first
+            XCTAssertNotNil(match)
+            editor.finish(in: host)
+            XCTAssertTrue(match?.replace(at: host.context, in: host) == true)
+            XCTAssertEqual(host.text, "say မင်္ဂလာပါ!")
+        }
+    }
+
     @MainActor func testCapitalizationUndoRequiresTheOriginalCaretAndAnActualDeletion() {
         let host = EditingHost("say I,", right: " here")
         let caret = host.context

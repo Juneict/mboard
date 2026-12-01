@@ -1,6 +1,6 @@
 # MBoard privacy policy
 
-Effective November 29, 2026. This policy covers the MBoard practice app and keyboard extension on iPhone and iPad.
+Effective December 1, 2026. This policy covers the MBoard practice app and keyboard extension on iPhone and iPad.
 
 MBoard processes typing, suggestions, and emoji searches on the device. MBoard has no accounts, analytics, or service that receives keystrokes.
 
@@ -16,10 +16,11 @@ Versions 0.1 and 0.1.1 do not request Full Access. Starting in 0.1.2, you can gr
 - In the App Store release 0.1 (build 11), MBoard learns from single-word suggestions you tap. Version 0.1.1 also learns English words you finish typing on the keyboard when **Word Suggestions** is on. It keeps up to 256 word records across both languages, including spelling, capitalization, usage counts, a ranking weight and the time of the latest use. Recent use carries more weight.
 - In versions with typed-word learning, an English word can have up to six associated preceding words and their weights. For example, repeatedly typing “good morning” can move “morning” up when you next type “good m”. The keyboard stores these associations locally. It does not save a transcript.
 - The keyboard reads nearby text to compose Burmese, determine capitalization and find suggestions. Version 0.1.1 skips suggestions and learning on numeric keypads and in fields the app marks for usernames, passwords, verification codes, card numbers, email addresses, URLs or phone numbers. Version 0.1.2 also skips suggestions and learning in numbers-and-punctuation fields in both languages. Pasted text and emoji searches do not train the personal vocabulary. Version 0.1.1 saves up to 32 recently chosen emoji locally across keyboard sessions. Version 0.1 keeps recent emoji in memory.
+- When **Word Suggestions** is on, the keyboard can request a supplementary lexicon from iOS to offer text replacements. Apple supplies a mixture of your Text Replacement shortcuts, common words and individual contact names, without identifying each entry's source. MBoard uses differing input/output pairs only to offer matching replacements while typing. This lexicon stays in memory, is not saved or transmitted, and works without Full Access. Accepting a replacement does not add its expansion to learned-word history. Replacements follow the same sensitive-field restrictions as other suggestions and are not used in emoji search. You manage your saved shortcuts in **Settings → General → Keyboard → Text Replacement**; iOS controls which entries and updates it supplies.
 
 ## Manage learned choices
 
-Hold a learned suggestion and select **Forget This Suggestion** to remove its personal record and associated word pairs. To remove all learned choices, open the keyboard menu and select **Clear Learned Words → Clear for Both Languages**. Open the menu from the MBoard logo in 0.1.1 and later or the settings gear in version 0.1. A word in the bundled dictionary or Apple’s English completions can still appear after clearing. **Word Suggestions** can be turned off to stop suggestions and new learning.
+Hold a learned suggestion and select **Forget This Suggestion** to remove its personal record and associated word pairs. To remove all learned choices, open the keyboard menu and select **Clear Learned Words → Clear for Both Languages**. Open the menu from the MBoard logo in 0.1.1 and later or the settings gear in version 0.1. A word in the bundled dictionary or Apple’s English completions can still appear after clearing. Clearing learned words leaves iOS Text Replacement entries intact. **Word Suggestions** can be turned off to stop suggestions, including text replacements, and new learning.
 
 The app where you type receives the text you insert and handles that text under its own privacy practices.
 

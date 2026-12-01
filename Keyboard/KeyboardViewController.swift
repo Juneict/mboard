@@ -169,6 +169,8 @@ final class KeyboardViewController: UIInputViewController {
     private var suggestionRequest: SuggestionRequest?
     private var lookup: Task<Void, Never>?
     private lazy var englishCompletions = EnglishWordCompletions()
+    private var textReplacements = TextReplacements()
+    private var lexiconRequest: UUID?
     private var previousSwitchRequirement: Bool?
     private weak var returnButton: KeyButton?
     private var currentReturnKey: UIReturnKeyType?
@@ -311,7 +313,33 @@ final class KeyboardViewController: UIInputViewController {
         manualShiftContext = nil
         updateHostLayout(document: HostContext.identifier(textDocumentProxy))
         updateEnglishShift()
+        refreshTextReplacements()
         updateSuggestions()
+    }
+
+    private func refreshTextReplacements() {
+        let request = UUID()
+        lexiconRequest = request
+        textReplacements = TextReplacements()
+        updateSuggestions(force: true)
+        guard wordSuggestions else { return }
+        requestSupplementaryLexicon { [weak self] lexicon in
+            Task { @MainActor [weak self] in
+                guard let self, self.lexiconRequest == request, self.wordSuggestions else { return }
+                let entries = lexicon.entries.map {
+                    TextReplacements.Entry(input: $0.userInput, replacement: $0.documentText)
+                }
+                let replacements = await Task.detached(priority: .utility) { TextReplacements(entries) }.value
+                guard self.lexiconRequest == request, self.wordSuggestions else { return }
+                self.textReplacements = replacements
+                // Do not replace a target while a finger is tracking it. The
+                // refreshed lexicon will be used on the next input/context change.
+                guard !self.candidates.arrangedSubviews.flatMap(\.subviews).contains(where: {
+                    ($0 as? UIButton)?.isTracking == true
+                }) else { return }
+                self.updateSuggestions(force: true)
+            }
+        }
     }
 
     override func viewWillLayoutSubviews() {
@@ -343,6 +371,8 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        lexiconRequest = nil
+        textReplacements = TextReplacements()
         caseChoice = nil
         finishTypingHistory()
         capsLockDocument = nil
@@ -369,6 +399,7 @@ final class KeyboardViewController: UIInputViewController {
             typingHistory = EnglishTypingHistory()
             deferredSpace = DeferredEnglishSpace()
             UserDefaults.standard.set(wordSuggestions, forKey: "wordSuggestions")
+            refreshTextReplacements()
             updateSuggestions()
             configureSettingsMenu()
         }
@@ -1286,14 +1317,25 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func accept(_ candidate: Completion, context: HostContext, from button: UIButton) {
+        guard suggestionContext == context else { return }
         // Updating the editor can immediately remove the tapped button.
         let slot = button.convert(button.bounds, to: board)
         deferredSpace = DeferredEnglishSpace()
         doubleSpace = DoubleSpaceShortcut()
         finishComposition()
         switch candidate.action {
-        case .keep:
+        case .keep, .keepShortcut:
             guard HostContext(textDocumentProxy) == context else { return }
+        case .textReplacement(let match):
+            // Committing a marked syllable may change the proxy's visible window.
+            // Revalidate the fully exposed shortcut before making any deletion.
+            let committed = HostContext(textDocumentProxy)
+            guard committed.matchesCaret(in: context, before: context.before ?? "", after: context.after ?? "") else { return }
+            let replaced = match.replace(at: committed, in: editHost)
+            guard replaced else {
+                updateSuggestions(force: true)
+                return
+            }
         case .append:
             textDocumentProxy.insertText(candidate.suffix)
         case .selection:
@@ -1309,14 +1351,17 @@ final class KeyboardViewController: UIInputViewController {
         let accepted = candidate.confirmed(from: context, to: result)
         if accepted {
             caseChoice = nil
-            if candidate.action == .keep {
+            if candidate.keepsSpelling {
                 caseChoice = EnglishCaseChoice(action: .keepSpelling, caret: result)
                 typingHistory = EnglishTypingHistory()
                 // Track the boundary so the next typed word can be learned normally.
                 // Keeping this spelling does not record a dictionary choice.
-                if learnsEnglish, (result.after ?? "").isEmpty {
+                if candidate.action == .keep, learnsEnglish, (result.after ?? "").isEmpty {
                     _ = typingHistory.accepted(candidate.title, from: context, to: result)
                 }
+            } else if candidate.isTextReplacement {
+                settleWord?.cancel()
+                typingHistory = EnglishTypingHistory()
             } else if !candidate.title.contains(" "), language == .burmese || learnsEnglish {
                 let previous = language == .english ? typingHistory.accepted(candidate.title, from: context, to: result) : nil
                 LearnedWordStore.shared.record(candidate.title, language: language, previous: previous)
@@ -1388,11 +1433,20 @@ final class KeyboardViewController: UIInputViewController {
         let before = context.before ?? "", after = context.after ?? ""
         let selected = context.selection ?? ""
         let token = mode == .english ? EnglishToken(before: before, after: after) : nil
+        let replacements = caseChoice?.action(at: context) == .keepSpelling ? [] : textReplacements.matches(at: context)
+        for replacement in replacements {
+            addSuggestion(Completion(title: replacement.replacement, suffix: "", action: .textReplacement(replacement)),
+                          context: context, language: mode)
+        }
+        if let replacement = replacements.first {
+            addSuggestion(Completion(title: replacement.input, suffix: "", action: .keepShortcut(replacement.input)),
+                          context: context, language: mode)
+        }
         if mode == .english {
             guard token != nil, selected.isEmpty else { return }
         } else if before.isEmpty && selected.isEmpty { return }
         let immediate = token.flatMap { Completions.joinedPhrase(for: $0, allCaps: allCaps) }
-        if let immediate, let token {
+        if replacements.isEmpty, let immediate, let token {
             addSuggestion(immediate, context: context, language: mode)
             addSuggestion(Completion(title: token.word, suffix: "", action: .keep), context: context, language: mode)
         }
@@ -1415,23 +1469,33 @@ final class KeyboardViewController: UIInputViewController {
             }.value
             guard !Task.isCancelled, self.suggestionRequest == request, self.suggestionContext == context,
                   self.textDocumentProxy.permitsPersonalSuggestions else { return }
-            let additional = results.filter { $0 != immediate && (immediate == nil || $0.action != .keep) }
+            let additional = results.filter {
+                $0 != immediate && ((immediate == nil && replacements.isEmpty) || !$0.keepsSpelling)
+            }
             guard !additional.isEmpty else { return }
             for candidate in additional { self.addSuggestion(candidate, context: context, language: mode) }
         }
     }
 
     private func addSuggestion(_ candidate: Completion, context: HostContext, language mode: Language) {
+        guard !candidates.arrangedSubviews.flatMap(\.subviews).contains(where: {
+            ($0 as? UIButton)?.accessibilityIdentifier == "completion." + candidate.title
+        }) else { return }
         let button = SuggestionButton(type: .system)
         // Fully transparent pixels can pass through the
         // remote keyboard surface before UIKit hit-tests this button.
         button.backgroundColor = UIColor(white: 0.5, alpha: 0.015)
         button.visualInsets = UIEdgeInsets(top: contentTopInset, left: 0, bottom: keyArea.spacing, right: 0)
         button.accessibilityIdentifier = "completion." + candidate.title
-        button.setTitle(candidate.action == .keep ? "“" + candidate.title + "”" : candidate.title, for: .normal)
-        if candidate.action == .keep { button.accessibilityLabel = "Keep " + candidate.title }
+        button.setTitle(candidate.keepsSpelling ? "“" + candidate.title + "”" : candidate.title, for: .normal)
+        if candidate.keepsSpelling { button.accessibilityLabel = "Keep " + candidate.title }
+        if candidate.isTextReplacement { button.accessibilityHint = "Insert text replacement." }
         button.titleLabel?.font = .systemFont(ofSize: mode == .burmese ? 16 : 17)
         button.titleLabel?.adjustsFontSizeToFitWidth = true
+        if candidate.isTextReplacement {
+            button.titleLabel?.minimumScaleFactor = 0.85
+            button.titleLabel?.lineBreakMode = .byTruncatingTail
+        }
         button.tintColor = KeyColors.ink
         button.addAction(UIAction { [weak self, weak button] _ in
             guard let self, let button, self.wordSuggestions, self.emojiPicker == nil, self.language == mode,
@@ -1448,7 +1512,7 @@ final class KeyboardViewController: UIInputViewController {
             button.menu = UIMenu(children: [forget])
         }
         // A later result must never move the suggestion already under a finger.
-        let slots = candidate.action == .keep ? [2] : [1, 0, 2]
+        let slots = candidate.keepsSpelling ? [2] : [1, 0, 2]
         guard let slot = slots.map({ candidates.arrangedSubviews[$0] }).first(where: { $0.subviews.isEmpty })
         else { return }
         button.frame = slot.bounds
