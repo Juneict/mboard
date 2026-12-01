@@ -1159,7 +1159,17 @@ final class KeyboardViewController: UIInputViewController {
                     && probe.matchesCaret(in: caret, before: probe.before ?? "", after: String((caret.after ?? "").dropFirst()))
                 // A rejected/unreadable forward move must not become a new
                 // backward move, including while dismissing the extension.
-                guard refreshed else { finishAutomaticUndoProbe(); return }
+                guard refreshed else {
+                    // The host can refuse the probe while leaving the caret
+                    // untouched. Honor this Backspace with one ordinary delete;
+                    // never invert a move that the host did not accept.
+                    automaticUndoReturn = nil
+                    cancelAutomaticUndo()
+                    let unchanged = probe == caret
+                    if unchanged { deleteFromHost(afterProbe: true) }
+                    finishAutomaticUndoProbe(applyQueuedInput: unchanged)
+                    return
+                }
             } else {
                 // A different right boundary means the host moved elsewhere.
                 if (probe.after ?? "").count > 1 { finishAutomaticUndoProbe(); return }
@@ -1570,6 +1580,9 @@ final class KeyboardViewController: UIInputViewController {
             } else if candidate.isTextReplacement {
                 settleWord?.cancel()
                 typingHistory = EnglishTypingHistory()
+                // A saved expansion is an explicit spelling choice, including
+                // a lowercase pronoun before the next Space or punctuation.
+                caseChoice = EnglishCaseChoice(action: .keepSpelling, caret: result)
             } else if !candidate.title.contains(" "), language == .burmese || learnsEnglish {
                 let previous = language == .english ? typingHistory.accepted(candidate.title, from: context, to: result) : nil
                 LearnedWordStore.shared.record(candidate.title, language: language, previous: previous)

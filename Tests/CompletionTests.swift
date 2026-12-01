@@ -254,6 +254,16 @@ final class CompletionTests: XCTestCase {
         XCTAssertFalse(pending.applies(at: at("hello", ",")))
     }
 
+    func testAcceptedReplacementWithTrailingWhitespaceDoesNotAddAnotherSpace() {
+        for expansion in ["On my way ", "Regards\n", "Name\t", "Hello\u{00A0}", "မင်္ဂလာပါ\n"] {
+            let context = HostContext(document: UUID(), before: "PRE " + expansion, after: "", selection: nil)
+            var pending = DeferredEnglishSpace()
+            pending.remember(context, accepted: expansion)
+            XCTAssertFalse(pending.applies(at: context), expansion.debugDescription)
+            XCTAssertFalse(pending.consume(before: "x", at: context), expansion.debugDescription)
+        }
+    }
+
     func testStandalonePronounAtWordBoundaries() {
         func qualifies(_ left: String, _ input: String, right: String = "", selection: String? = nil) -> Bool {
             let context = HostContext(document: UUID(), before: left, after: right, selection: selection)

@@ -63,8 +63,11 @@ final class TypingTests: XCTestCase {
         // Native menus may scroll on compact keyboard heights.
         for _ in 0..<4 {
             if item.exists && item.isHittable { return item }
-            let menu = app.collectionViews.firstMatch
-            guard menu.exists else { break }
+            // The host's Cut/Copy menu can coexist with the keyboard menu.
+            // Its collection uses menu items; our settings list contains buttons.
+            guard let menu = app.collectionViews.allElementsBoundByIndex.first(where: {
+                $0.buttons.firstMatch.exists
+            }) else { break }
             // Native menu AX bounds include content clipped by the keyboard.
             // Start well inside the visible area instead of the usual bottom edge.
             menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(
@@ -101,6 +104,48 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons["longPressDelay." + delay].isSelected)
         app.buttons["Back to Keyboard"].tap()
         return previous ?? "short"
+    }
+
+    func testAcceptedTextReplacementPreservesSavedCaseOnSeparators() throws {
+        continueAfterFailure = false
+        let literalShortcut = "mbraw", literalPhrase = "keep i"
+        installTextReplacementFixtures([(literalShortcut, literalPhrase)])
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        let oldAutomatic = setMenuChoice("Auto Text Replacement", enabled: false, in: app)
+        let oldSuggestions = setMenuChoice("Word Suggestions", enabled: true, in: app)
+        // An accepted saved spelling must survive the next separator even when
+        // automatic pronoun capitalization would normally change its final i.
+        self.menuChoice("Auto-Capitalization", in: app).tap()
+        let oldCapitalization = try XCTUnwrap(CapitalizationStyle.allCases.first {
+            app.buttons["capitalization." + $0.rawValue].isSelected
+        })
+        app.buttons["capitalization." + CapitalizationStyle.everyEnglishWord.rawValue].tap()
+        app.buttons["Back to Keyboard"].tap()
+        addTeardownBlock {
+            app.activate()
+            field.tap()
+            self.setMenuChoice("Auto Text Replacement", enabled: oldAutomatic, in: app)
+            self.setMenuChoice("Word Suggestions", enabled: oldSuggestions, in: app)
+            self.menuChoice("Auto-Capitalization", in: app).tap()
+            app.buttons["capitalization." + oldCapitalization.rawValue].tap()
+            app.buttons["Back to Keyboard"].tap()
+        }
+        for separator in ["Space", "key.."] {
+            for key in literalShortcut {
+                app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(key))).firstMatch.tap()
+            }
+            let literal = app.buttons["completion." + literalPhrase]
+            XCTAssertTrue(literal.waitForExistence(timeout: 3))
+            literal.tap()
+            let accepted = try XCTUnwrap(field.value as? String)
+            app.buttons[separator].tap()
+            XCTAssertEqual(field.value as? String, accepted + (separator == "Space" ? " " : "."))
+            if separator != "Space" { app.buttons["Space"].tap() }
+        }
     }
 
     func testSystemTextReplacementSuggestions() throws {
@@ -421,16 +466,16 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(beforePunctuation.value as? String, "PRE " + shortcut + "!")
 
         // A host can reject caret movement. Aborting undo must preserve the
-        // insertion point so the following ordinary Delete removes the Space.
+        // insertion point and honor the same Backspace with an ordinary Delete.
         let constrained = safari.textViews["Caret-constrained automatic replacement"]
         constrained.tap()
         XCTAssertTrue(safari.buttons["completion." + phrase].waitForExistence(timeout: 5))
         safari.buttons["Space"].tap()
         XCTAssertEqual(constrained.value as? String, "PRE " + phrase + " !")
         safari.buttons["Delete"].firstMatch.tap()
-        XCTAssertEqual(constrained.value as? String, "PRE " + phrase + " !")
-        safari.buttons["Delete"].firstMatch.tap()
         XCTAssertEqual(constrained.value as? String, "PRE " + phrase + "!")
+        safari.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(constrained.value as? String, "PRE " + phrase.dropLast() + "!")
 
         let limited = safari.textFields["Limited automatic replacement"]
         limited.tap()

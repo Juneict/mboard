@@ -215,7 +215,8 @@ struct DeferredEnglishSpace {
     // A confirmed replacement may be longer than the host's visible text window.
     private func matchesAcceptedEnd(_ context: HostContext) -> Bool {
         guard context.selection?.isEmpty != false, (context.after ?? "").isEmpty,
-              let left = context.before, !left.isEmpty, !accepted.isEmpty else { return false }
+              let left = context.before, !left.isEmpty, !accepted.isEmpty,
+              left.last?.isWhitespace == false else { return false }
         return left.hasSuffix(accepted) || accepted.hasSuffix(left)
     }
 

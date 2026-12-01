@@ -8,11 +8,11 @@ Install MBoard from the [App Store](https://apps.apple.com/app/id6839504034). It
 
 1. Open **Settings → General → Keyboard → Keyboards → Add New Keyboard** and choose **MBoard**.
 2. Open the MBoard practice app and tap the writing field. If you use a hardware keyboard on iPad, show the onscreen keyboard first.
-3. Hold the system globe and select **MBoard**. Tap **abc** for English or **ကခ** for Burmese. This key is immediately left of Space in 0.1.2 and at the far left in 0.1 and 0.1.1.
+3. Hold the system globe and select **MBoard**. Tap **abc** for English or **ကခ** for Burmese. This key is immediately left of Space in 0.1.2 and later, and at the far left in 0.1 and 0.1.1.
 
 MBoard works with Full Access off. The system keyboard appears in password fields, some phone-number fields, and apps that restrict third-party keyboards.
 
-## Haptic feedback in 0.1.2
+## Haptic feedback in 0.1.2 and later
 
 On a supported iPhone, open **Settings → General → Keyboard → Keyboards → MBoard** and turn on **Allow Full Access** if you want to feel key taps. You can turn Full Access off here at any time. [Full Access and privacy](PRIVACY.md#optional-full-access-for-haptic-feedback)
 
@@ -21,6 +21,12 @@ Tap the MBoard logo and choose **Haptic Feedback**. **Every Keypress** is select
 ## Long-press delay in 0.1.3
 
 Tap the MBoard logo and choose **Long-Press Delay → Short**, **Normal** or **Long**. Short is the default for both languages; choose it again to restore the default. Normal keeps the original initial hold timings. A brief hold shows the default alternate; lift to accept it, or keep holding and slide to choose another option. The setting also adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations. Delete’s repeat rate stays the same.
+
+## Text Replacement in 0.1.3
+
+Manage shortcuts in **Settings → General → Keyboard → Text Replacement**. MBoard offers complete matches in the suggestion bar in either language. Tap an expansion to insert it or the quoted shortcut to keep your spelling. Reopen the keyboard after changing an entry; iOS controls when updated shortcuts become available.
+
+To expand shortcuts on Space, enable **Auto Text Replacement** under **Typing** in the MBoard menu. It starts off and works independently of **Word Suggestions**. Immediate Backspace restores the shortcut when the host exposes enough text to verify the edit; the next Space keeps it literal. If the host cannot support undo, Backspace uses ordinary deletion. Punctuation and Return leave shortcuts as typed. Both replacement features work without Full Access and skip sensitive fields and emoji search. Clearing learned words leaves your iOS shortcuts intact.
 
 ## Manage suggestions
 

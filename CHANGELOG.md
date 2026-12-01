@@ -2,6 +2,12 @@
 
 ## 0.1.3 (build 15)
 
+- Backspace deletes the trailing space immediately when a web field refuses the caret check needed to undo an automatic text replacement.
+
+- Accepting a text replacement that already ends in whitespace no longer adds another space before the next English letter.
+
+- Saved replacement spelling is preserved when the next Space or punctuation would otherwise capitalize a final lowercase `i`.
+
 - Burmese key labels are larger: 24 points on phones and up to 31 points on spacious iPads. English labels keep their existing size. Narrow keys fit the full Burmese glyph, including wide Shift characters, without clipping.
 
 - The practice text area adds more space between lines for tall Burmese letters and stacked marks.
