@@ -717,11 +717,10 @@ final class KeyboardViewController: UIInputViewController {
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let digitsLabel = language == .burmese ? "၁၂၃" : "123"
         let letterRows = symbolPage.map { KeyboardLayout.symbols(language, second: $0 == 2) }
-            ?? KeyboardLayout.letters(language, shift: shift)
+            ?? KeyboardLayout.letters(language, shift: shift, numberRow: numberRow)
         if numberRow && symbolPage == nil {
             let buttons = KeyboardLayout.numberKeys(language, punctuation: numberRowShowsPunctuation).map { digit in
                 let button = letterButton(digit)
-                // Shift also displays Myanmar digits on the character row below.
                 if language == .burmese { button.accessibilityIdentifier = "numberRow." + digit.text }
                 return button
             }

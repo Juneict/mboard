@@ -14,6 +14,12 @@ The four captures show the docked keyboard in the launcher's search field. It ha
 
 The [character key map](character-keys.md) lists all 38 character positions, their base and Shift tap outputs, and the output of holding and releasing each base key in place. It also shows the open long-press menus. On rows 2–4, releasing a held key in place produced the same output as tapping its Shift counterpart. The top row has additional choices, including the kinzi sequence on column 4.
 
+## Number Row and Shift
+
+Checked again on December 1, 2026 in the Android API 35 emulator with Gboard `14.2.09.629370537-preload-arm64-v8a`. The Number row preference describes QWERTY, QWERTZ and AZERTY layouts. Turning it on adds a digit row above English letters, but Burmese retains four character rows. Burmese Shift replaces its top character row with Myanmar digits, so only one digit row appears.
+
+MBoard intentionally keeps its optional dedicated Burmese number row. When enabled, Shift retains the first character row’s base letters and holds and switches only the lower character rows. When disabled, Shift supplies the original Myanmar digit row. Both modes keep a single digit row at most.
+
 ## Typing and deletion
 
 Tests used touch input on Gboard's floating keyboard in its local “Search language” field. The values below came from the Android editor's accessibility text after each action. An empty field displayed its hint. These observations describe text visible to the editor, including intermediate code points. The editor's composing spans were not inspected.

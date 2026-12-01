@@ -362,7 +362,7 @@ enum KeyboardLayout {
         return key
     }
 
-    static func letters(_ language: Language, shift: Bool) -> [[LetterKey]] {
+    static func letters(_ language: Language, shift: Bool, numberRow: Bool = false) -> [[LetterKey]] {
         if language == .english {
             return ["qwertyuiop","asdfghjkl","zxcvbnm"].map { row in
                 row.map { englishKey($0, shift: shift) }
@@ -370,7 +370,9 @@ enum KeyboardLayout {
         }
         return base.enumerated().map { row, letters in
             letters.enumerated().map { col, letter in
-                if shift { return LetterKey(shifted[row][col]) }
+                // The dedicated row already supplies digits. Keep the top
+                // character row and its holds available instead of repeating them.
+                if shift && (row != 0 || !numberRow) { return LetterKey(shifted[row][col]) }
                 let existing = row == 0 ? topHolds[col] : [shifted[row][col]]
                 let additions = additionalBurmeseHolds[letter] ?? []
                 return LetterKey(letter, alternatives: existing + additions)

@@ -615,6 +615,22 @@ final class TypingTests: XCTestCase {
         field.tap()
         selectKeyboard("Burmese", in: app)
         XCTAssertTrue(one.isHittable)
+        func checkShiftedNumberRow() {
+            let originalSpace = app.buttons["Space"].frame
+            app.buttons["Shift"].tap()
+            for digit in "၁၂၃၄၅၆၇၈၉၀" {
+                XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", String(digit))).count, 1)
+            }
+            XCTAssertTrue(app.buttons["key.ဈ"].isHittable)
+            XCTAssertTrue(app.buttons["key.ဝ"].isHittable)
+            XCTAssertTrue(app.buttons["key.ဥ"].isHittable)
+            XCTAssertTrue(app.buttons["key.္"].isHittable)
+            XCTAssertEqual(app.buttons["Space"].frame.minY, originalSpace.minY, accuracy: 1)
+            XCTAssertEqual(app.buttons["Space"].frame.height, originalSpace.height, accuracy: 1)
+            captureComposition(app, "Burmese Shift with one number row")
+            app.buttons["Shift"].tap()
+        }
+        checkShiftedNumberRow()
         let portrait = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         portrait.name = "Burmese Number Row and emoji shortcut"
         portrait.lifetime = .keepAlways
@@ -622,6 +638,7 @@ final class TypingTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(one.isHittable)
         XCTAssertGreaterThan(app.buttons["MBoard Menu"].frame.minY, 45)
+        checkShiftedNumberRow()
         one.tap()
         app.buttons["key.ဝ"].press(forDuration: 0.55)
         XCTAssertEqual(field.value as? String, "၁ကျပ်")
@@ -631,6 +648,7 @@ final class TypingTests: XCTestCase {
         add(attachment)
         openEmoji(in: app)
         app.buttons["emoji.search.query"].tap()
+        checkShiftedNumberRow()
         one.tap()
         XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "၁")
         XCTAssertEqual(field.value as? String, "၁ကျပ်")
