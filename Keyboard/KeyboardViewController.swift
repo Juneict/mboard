@@ -562,7 +562,7 @@ final class KeyboardViewController: UIInputViewController {
     private func configureLetter(_ button: KeyButton, _ letter: LetterKey) {
         button.letter = letter
         let label = LetterKey.label(for: letter.text)
-        if button.currentTitle != label { button.setTitle(label, for: .normal) }
+        if button.keyTitle != label { button.setKeyTitle(label) }
         button.accessibilityLabel = label
         button.accessibilityIdentifier = "key." + letter.text
         button.accessibilityCustomActions = letter.alternatives.map { value in
@@ -623,7 +623,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     @objc private func showPreview(_ key: KeyButton) {
-        guard !keyPopup.isChoosingAlternate, let title = key.currentTitle else { return }
+        guard !keyPopup.isChoosingAlternate, let title = key.keyTitle else { return }
         keyPopup.show([title], for: key, in: board)
     }
 

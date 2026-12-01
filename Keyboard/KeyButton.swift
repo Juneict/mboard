@@ -55,15 +55,29 @@ final class KeyButton: UIButton {
     }
 
     var letter: LetterKey?
+    // Keycaps already provide a visible button shape. A separate label keeps
+    // UIKit's Button Shapes decoration from underlining the character itself.
+    private let keyLabel = UILabel()
+    var keyTitle: String? { keyLabel.text }
     private let modifier: Bool
     private var keyScale: CGFloat = 1
     private var numberLabelMetrics: (height: CGFloat, offset: CGFloat)?
     private var emojiShortcut: UIImageView?
     var fill: UIColor = KeyColors.letter { didSet { updateFill() } }
     override var isHighlighted: Bool { didSet { updateFill() } }
-    private func updateFill() {
+    override var isEnabled: Bool {
+        didSet {
+            if isEnabled { accessibilityTraits.remove(.notEnabled) }
+            else { accessibilityTraits.insert(.notEnabled) }
+        }
+    }
+    @objc private func updateFill() {
         backgroundColor = isHighlighted ? KeyColors.pressed : fill
         layer.shadowOpacity = fill == .clear || isHighlighted ? 0 : 0.18
+        // Transparent commands (such as emoji Done) have no keycap to convey
+        // their shape, so provide an outline when Button Shapes is enabled.
+        layer.borderWidth = fill == .clear && UIAccessibility.buttonShapesEnabled ? 1 : 0
+        layer.borderColor = KeyColors.ink.resolvedColor(with: traitCollection).cgColor
     }
 
     init(title: String, symbol: String? = nil, modifier: Bool = false) {
@@ -75,23 +89,29 @@ final class KeyButton: UIButton {
         layer.shadowOffset = CGSize(width: 0, height: 1)
         layer.shadowRadius = 0.5
         tintColor = KeyColors.ink
-        setTitleColor(KeyColors.ink, for: .normal)
         let fontSize: CGFloat = modifier ? 16 : 23
-        titleLabel?.font = Self.labelFont(for: title, size: fontSize, myanmarScale: 0.91)
-        titleLabel?.adjustsFontSizeToFitWidth = true
-        titleLabel?.minimumScaleFactor = 0.5
-        titleLabel?.lineBreakMode = .byClipping
+        keyLabel.font = Self.labelFont(for: title, size: fontSize, myanmarScale: 0.91)
+        keyLabel.textColor = KeyColors.ink
+        keyLabel.adjustsFontSizeToFitWidth = true
+        keyLabel.minimumScaleFactor = 0.5
+        keyLabel.lineBreakMode = .byClipping
+        keyLabel.textAlignment = .center
+        keyLabel.baselineAdjustment = .alignCenters
+        keyLabel.isAccessibilityElement = false
+        keyLabel.isUserInteractionEnabled = false
         if let symbol {
             setImage(UIImage(systemName: symbol), for: .normal)
             setPreferredSymbolConfiguration(.init(pointSize: 17, weight: .medium), forImageIn: .normal)
         } else {
-            contentVerticalAlignment = .fill
-            contentHorizontalAlignment = .fill
-            titleLabel?.textAlignment = .center
-            titleLabel?.baselineAdjustment = .alignCenters
-            setTitle(title, for: .normal)
+            addSubview(keyLabel)
+            setKeyTitle(title)
         }
+        isAccessibilityElement = true
+        accessibilityTraits = .button
         accessibilityLabel = title
+        NotificationCenter.default.addObserver(self, selector: #selector(updateFill),
+                                              name: UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
+                                              object: nil)
         updateNumberLabelMetrics()
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -99,11 +119,27 @@ final class KeyButton: UIButton {
     }
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.hasDifferentColorAppearance(comparedTo: traitCollection) != false {
+            updateFill()
+        }
+    }
+
+    func setKeyTitle(_ title: String) {
+        keyLabel.text = title
+        keyLabel.font = Self.labelFont(for: title, size: (modifier ? 16 : 23) * keyScale,
+                                      myanmarScale: 0.91)
+        accessibilityLabel = title
+        updateNumberLabelMetrics()
+        setNeedsLayout()
+    }
+
     func updateSizing(scale: CGFloat) {
         guard keyScale != scale else { return }
         keyScale = scale
-        titleLabel?.font = Self.labelFont(for: currentTitle ?? "", size: (modifier ? 16 : 23) * scale,
-                                         myanmarScale: 0.91)
+        keyLabel.font = Self.labelFont(for: keyTitle ?? "", size: (modifier ? 16 : 23) * scale,
+                                      myanmarScale: 0.91)
         updateNumberLabelMetrics()
         setPreferredSymbolConfiguration(.init(pointSize: 17 * scale, weight: .medium), forImageIn: .normal)
         if let face = emojiShortcut {
@@ -120,12 +156,12 @@ final class KeyButton: UIButton {
     }
 
     private func updateNumberLabelMetrics() {
-        guard let title = currentTitle, !title.isEmpty,
-              title.unicodeScalars.allSatisfy({ (0x1040...0x1049).contains($0.value) }),
-              let font = titleLabel?.font else {
+        guard let title = keyTitle, !title.isEmpty,
+              title.unicodeScalars.allSatisfy({ (0x1040...0x1049).contains($0.value) }) else {
             numberLabelMetrics = nil
             return
         }
+        let font = keyLabel.font!
         // Measure the whole digit set so every key shares one natural baseline:
         // ၂ descends and ၆ ascends. Keep the fallback's full drawing height.
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: "၁၂၃၄၅၆၇၈၉၀", attributes: [.font: font]))
@@ -148,12 +184,13 @@ final class KeyButton: UIButton {
     }
 
     override func layoutSubviews() {
-        if numberLabelMetrics != nil { titleLabel?.transform = .identity }
         super.layoutSubviews()
-        if let metrics = numberLabelMetrics, let label = titleLabel {
+        let label = keyLabel
+        label.transform = .identity
+        label.frame = bounds
+        if let metrics = numberLabelMetrics {
             let height = max(bounds.height, metrics.height)
-            // Preserve the short-key fitting that UIKit applied in landscape
-            // before expanding the label's drawing bounds.
+            // Fit short landscape keys before expanding the drawing bounds.
             let scale = traitCollection.verticalSizeClass == .compact
                 ? max(label.minimumScaleFactor, min(1, bounds.height / metrics.height)) : 1
             label.frame = CGRect(x: label.frame.minX, y: (bounds.height - height) / 2 + metrics.offset * scale,
@@ -165,7 +202,7 @@ final class KeyButton: UIButton {
             let top = (bounds.height - side) * 0.22
             face.frame = CGRect(x: bounds.midX - side / 2, y: top, width: side, height: side)
             let textTop = face.frame.maxY
-            titleLabel?.frame = CGRect(x: 0, y: textTop, width: bounds.width, height: bounds.height - textTop)
+            label.frame = CGRect(x: 0, y: textTop, width: bounds.width, height: bounds.height - textTop)
         }
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
     }

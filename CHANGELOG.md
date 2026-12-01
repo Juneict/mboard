@@ -2,6 +2,8 @@
 
 ## 0.1.2 (build 14)
 
+- Key letters and text commands no longer gain underlines when iOS Button Shapes is enabled. Rounded keycaps and VoiceOver support are preserved.
+
 - Hold Burmese `။` and release for English period `.`. Slide left for comma `,`, then `?`, `!`, `:` or `;`. Tapping still enters `။`, and holding `၊` still opens emoji.
 
 - Burmese typing, including words that start with ေ, now stays free of the composition underline in ordinary iOS fields and Safari. Fields that expose too little text to safely reorder a syllable can still underline it temporarily.

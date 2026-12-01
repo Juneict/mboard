@@ -40,6 +40,8 @@ The practice screen keeps the typing field, setup instructions and links in one 
 
 ## Appearance and emoji
 
+Typing-key letters, numbers and text commands remain free of underlines when the iOS Button Shapes accessibility setting is enabled. Their rounded keycaps provide the visible button shape. Transparent keyboard commands, including emoji Done, show an outline with Button Shapes enabled. Key labels, VoiceOver actions and touch targets stay available in both languages, including after Shift and layer changes.
+
 The keyboard uses the native iOS keyboard backdrop. Keys, suggestions, previews, alternate menus, typing tips and emoji inherit the appearance of the keyboard container and active field. iOS controls the outer corners and can leave extra space above the extension. The practice app follows the system appearance independently.
 
 The emoji picker keeps one full scrollable grid. Up to 32 locally saved recents come first, including choices made during the current picker session, followed by 144 curated everyday emoji and the rest of the catalog without duplicates. Keep iOS’s native glyphs and long-press skin-tone choices. The offline catalog uses Unicode Emoji 17.0 and CLDR 48 English and Burmese annotations, plus a small set of informal search aliases. Search matches whole words and prefixes, ranks exact terms before prefixes and common emoji before uncommon ties, and shows skin tones through long press instead of repeating every tone in ordinary results. Filter browsing, search, recents and variants to the emoji version supported by the installed iOS: 14.0 on iOS 16, 15.0 from 16.4, 15.1 from 17.4, 16.0 from 18.4 and 17.0 from 26.4.
