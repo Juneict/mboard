@@ -22,6 +22,10 @@ Tap the MBoard logo and choose **Haptic Feedback**. **Every Keypress** is select
 
 Tap the MBoard logo and choose **Long-Press Delay → Short**, **Normal** or **Long**. Short is the default for both languages; choose it again to restore the default. Normal keeps the original initial hold timings. A brief hold shows the default alternate; lift to accept it, or keep holding and slide to choose another option. The setting also adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations. Delete’s repeat rate stays the same.
 
+## Keyboard height
+
+Tap the MBoard logo and choose **Keyboard Height → Default** or **Taller** under **Layout & Display**. The choice is saved for both languages. Default keeps the existing automatic sizing, including iPad enlargement. Taller adds up to 20% more vertical tapping room while keeping letter sizes the same. Extra growth is limited in short windows, and compact landscape keeps the default height. Number Row and emoji search follow your chosen typing height when space permits.
+
 ## Manage suggestions
 
 Long-press a learned suggestion and choose **Forget This Suggestion**, or open the keyboard menu and choose **Clear Learned Words → Clear for Both Languages**. In version 0.1, tap the settings gear. In 0.1.1 and later, tap the MBoard logo. Turn off **Word Suggestions** to hide candidates and pause new learning. [Privacy policy](PRIVACY.md)

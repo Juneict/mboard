@@ -3,6 +3,17 @@ import UIKit
 final class KeyboardChoiceView: KeyboardPanelView {
     private weak var selectedButton: UIButton?
 
+    convenience init(keyboardHeight: KeyboardHeight, onSelect: @escaping (KeyboardHeight) -> Void) {
+        self.init(title: "Keyboard Height", identifier: "keyboardHeight", portraitHeight: 300,
+                  explanation: "Applies to both languages. Extra height is limited in short windows and compact landscape.",
+                  choices: KeyboardHeight.allCases, selected: keyboardHeight, describe: { style in
+            switch style {
+            case .default: return ("Default", "The current automatic keyboard size.")
+            case .taller: return ("Taller", "More vertical room for typing keys. Letter sizes stay the same.")
+            }
+        }, onSelect: onSelect)
+    }
+
     convenience init(longPressDelay: LongPressDelay, onSelect: @escaping (LongPressDelay) -> Void) {
         self.init(title: "Long-Press Delay", identifier: "longPressDelay", portraitHeight: 406,
                   explanation: "Hold for the default alternate. Keep holding for all choices. Also adjusts the emoji shortcut, Space cursor dragging, Delete repeat and emoji variations.",

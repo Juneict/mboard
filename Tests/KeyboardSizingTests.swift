@@ -3,9 +3,84 @@ import XCTest
 
 final class KeyboardSizingTests: XCTestCase {
     private func sizing(pad: Bool = true, width: CGFloat = 1032, height: CGFloat = 1376,
-                        compact: Bool = false, language: Language = .burmese, numbers: Bool = false) -> KeyboardSizing {
+                        compact: Bool = false, language: Language = .burmese, numbers: Bool = false,
+                        style: KeyboardHeight = .default) -> KeyboardSizing {
         KeyboardSizing(isPad: pad, width: width, availableHeight: height, compact: compact,
-                       language: language, numberRow: numbers)
+                       language: language, numberRow: numbers, heightStyle: style)
+    }
+
+    func testHeightPreferenceDefaultsAndReloadsSavedChoices() throws {
+        let name = "KeyboardHeightTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertEqual(KeyboardHeight(defaults: defaults), .default)
+        for style in KeyboardHeight.allCases {
+            defaults.set(style.rawValue, forKey: KeyboardHeight.preferenceKey)
+            XCTAssertEqual(KeyboardHeight(defaults: defaults), style)
+        }
+        defaults.set("unknown", forKey: KeyboardHeight.preferenceKey)
+        XCTAssertEqual(KeyboardHeight(defaults: defaults), .default)
+    }
+
+    private func keyHeight(_ value: KeyboardSizing, language: Language, numbers: Bool) -> CGFloat {
+        let rows: CGFloat = (language == .english ? 4 : 5) + (numbers ? 1 : 0)
+        let fixed = KeyboardSizing.toolbarHeight + 2 * KeyboardSizing.rowSpacing + 4
+            + (rows - 2) * KeyboardSizing.rowSpacing
+        return (value.typingHeight - fixed) / rows
+    }
+
+    func testTallerGrowsKeysTwentyPercentWithoutScalingLabels() {
+        for pad in [false, true] {
+            let width: CGFloat = pad ? 1032 : 430
+            let height: CGFloat = pad ? 1376 : 932
+            for language in [Language.english, .burmese] {
+                for numbers in [false, true] {
+                    let standard = sizing(pad: pad, width: width, height: height, language: language, numbers: numbers)
+                    let tall = sizing(pad: pad, width: width, height: height, language: language, numbers: numbers, style: .taller)
+                    XCTAssertEqual(keyHeight(tall, language: language, numbers: numbers),
+                                   keyHeight(standard, language: language, numbers: numbers) * 1.20, accuracy: 0.01)
+                    XCTAssertEqual(tall.keyScale, standard.keyScale)
+                }
+                let plain = sizing(pad: pad, width: width, height: height, language: language, style: .taller)
+                let numbers = sizing(pad: pad, width: width, height: height, language: language, numbers: true, style: .taller)
+                XCTAssertEqual(keyHeight(plain, language: language, numbers: false),
+                               keyHeight(numbers, language: language, numbers: true), accuracy: 0.5)
+            }
+        }
+    }
+
+    func testTallerRespectsCompactAndShortWindowLimits() {
+        for pad in [false, true] {
+            for language in [Language.english, .burmese] {
+                for numbers in [false, true] {
+                    let compact = sizing(pad: pad, compact: true, language: language, numbers: numbers)
+                    XCTAssertEqual(sizing(pad: pad, compact: true, language: language, numbers: numbers,
+                                          style: .taller).typingHeight, compact.typingHeight)
+                    for height: CGFloat in [0, 400, 667, 820, 900, 1032, 1376] {
+                        let standard = sizing(pad: pad, height: height, language: language, numbers: numbers)
+                        let tall = sizing(pad: pad, height: height, language: language, numbers: numbers, style: .taller)
+                        XCTAssertGreaterThanOrEqual(tall.typingHeight, standard.typingHeight)
+                        let reserved = KeyboardSizing.topInset + KeyboardSizing.emojiSearchResultsHeight
+                            - KeyboardSizing.toolbarHeight
+                        XCTAssertLessThanOrEqual(tall.typingHeight + reserved,
+                                                max(standard.typingHeight + reserved, height * (pad ? 0.55 : 0.70)) + 0.01)
+                        XCTAssertEqual(tall.keyScale, standard.keyScale)
+                    }
+                }
+            }
+        }
+    }
+
+    func testSmallPhoneLimitsExtraHeightBeforeOpeningEmojiSearch() {
+        let standard = sizing(pad: false, width: 375, height: 667, language: .english, numbers: true)
+        let tall = sizing(pad: false, width: 375, height: 667, language: .english, numbers: true, style: .taller)
+        XCTAssertGreaterThan(tall.typingHeight, standard.typingHeight)
+        XCTAssertLessThan(keyHeight(tall, language: .english, numbers: true),
+                          keyHeight(standard, language: .english, numbers: true) * 1.20)
+        XCTAssertEqual(KeyboardSizing.topInset + tall.typingHeight + KeyboardSizing.emojiSearchResultsHeight
+                       - KeyboardSizing.toolbarHeight, 667 * 0.70, accuracy: 0.01)
+        XCTAssertEqual(sizing(pad: false, height: 0, style: .taller).typingHeight,
+                       sizing(pad: false, height: 0).typingHeight)
     }
 
     func testPhonesAndNarrowOrShortTabletWindowsKeepExistingSizes() {

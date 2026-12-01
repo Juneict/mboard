@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Keyboard settings, typing tips and the keyboard privacy policy now use a centered column on wide iPad windows, matching the practice screen’s 760-point width limit.
+
+- Choose **Default** or **Taller** under **Keyboard Height** in the keyboard menu. The saved choice applies to both languages. Taller adds up to 20% more vertical room to typing keys while preserving letter sizes, with extra height limited in short windows and disabled in compact landscape. Default preserves the existing sizing.
+
 ## 0.1.3 (build 15)
 
 - Burmese key labels are larger: 24 points on phones and up to 31 points on spacious iPads. English labels keep their existing size. Narrow keys fit the full Burmese glyph, including wide Shift characters, without clipping.
