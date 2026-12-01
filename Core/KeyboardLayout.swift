@@ -156,6 +156,30 @@ struct DoubleSpaceShortcut {
     }
 }
 
+enum LongPressDelay: String, CaseIterable {
+    case short, normal, long
+
+    static let preferenceKey = "longPressDelay"
+
+    init(defaults: UserDefaults) {
+        self = defaults.string(forKey: Self.preferenceKey).flatMap(Self.init(rawValue:)) ?? .short
+    }
+
+    /// Each stage of a character hold: default alternate, then the full list.
+    var duration: TimeInterval {
+        switch self {
+        case .short: return 0.20
+        case .normal: return 0.35
+        case .long: return 0.50
+        }
+    }
+
+    /// Keep the original relative delays for Delete and emoji variants.
+    func duration(relativeTo normalDuration: TimeInterval) -> TimeInterval {
+        normalDuration * (duration / Self.normal.duration)
+    }
+}
+
 enum HapticMode: String, CaseIterable {
     case everyKeypress, alternatesOnly, off
 

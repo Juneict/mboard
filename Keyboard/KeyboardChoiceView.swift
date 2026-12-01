@@ -3,6 +3,18 @@ import UIKit
 final class KeyboardChoiceView: KeyboardPanelView {
     private weak var selectedButton: UIButton?
 
+    convenience init(longPressDelay: LongPressDelay, onSelect: @escaping (LongPressDelay) -> Void) {
+        self.init(title: "Long-Press Delay", identifier: "longPressDelay", portraitHeight: 406,
+                  explanation: "Hold for the default alternate. Keep holding for all choices. Also adjusts the emoji shortcut, Space cursor dragging, Delete repeat and emoji variations.",
+                  choices: LongPressDelay.allCases, selected: longPressDelay, describe: { delay in
+            switch delay {
+            case .short: return ("Short", "Responds sooner. Default setting.")
+            case .normal: return ("Normal", "The original hold delay.")
+            case .long: return ("Long", "Allows more time before a hold responds.")
+            }
+        }, onSelect: onSelect)
+    }
+
     convenience init(selected: CapitalizationStyle, onSelect: @escaping (CapitalizationStyle) -> Void) {
         self.init(title: "Auto-Capitalization", identifier: "capitalization", portraitHeight: 406,
                   explanation: "All enabled modes capitalize sentence starts.",

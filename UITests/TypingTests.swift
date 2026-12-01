@@ -72,6 +72,18 @@ final class TypingTests: XCTestCase {
         return previous
     }
 
+    @discardableResult
+    private func selectLongPressDelay(_ delay: String, in app: XCUIApplication) -> String {
+        app.buttons["MBoard Menu"].tap()
+        app.buttons["Long-Press Delay"].tap()
+        let previous = ["short", "normal", "long"].first { app.buttons["longPressDelay." + $0].isSelected }
+        XCTAssertNotNil(previous)
+        app.buttons["longPressDelay." + delay].tap()
+        XCTAssertTrue(app.buttons["longPressDelay." + delay].isSelected)
+        app.buttons["Back to Keyboard"].tap()
+        return previous ?? "short"
+    }
+
     func testSystemTextReplacementSuggestions() throws {
         continueAfterFailure = false
         let shortcut = "mbtrq", phrase = "MBoard replacement 🥰"
@@ -811,6 +823,80 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 5))
     }
 
+    func testLongPressDelayStagesAndPersistence() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let field = app.textViews["practice"]
+        func openChoices() {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons["Long-Press Delay"].tap()
+        }
+        func choose(_ delay: String) {
+            openChoices()
+            let choice = app.buttons["longPressDelay." + delay]
+            choice.tap()
+            XCTAssertTrue(choice.isSelected)
+            app.buttons["Back to Keyboard"].tap()
+        }
+        app.launch()
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        openChoices()
+        let original = try XCTUnwrap(["short", "normal", "long"].first {
+            app.buttons["longPressDelay." + $0].isSelected
+        })
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Long-Press Delay choices"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        app.buttons["Back to Keyboard"].tap()
+        addTeardownBlock {
+            app.activate()
+            field.tap()
+            if app.buttons["Back to Keyboard"].exists { app.buttons["Back to Keyboard"].tap() }
+            choose(original)
+        }
+        for (delay, briefHold) in [("short", 0.28), ("normal", 0.45), ("long", 0.60)] {
+            choose(delay)
+            app.buttons["key.က"].press(forDuration: 0.10)
+            XCTAssertEqual(field.value as? String, "က")
+            app.buttons["Delete"].tap()
+            app.buttons["key.က"].press(forDuration: briefHold)
+            XCTAssertEqual(field.value as? String, "ဥ")
+            app.buttons["Delete"].tap()
+            let start = app.buttons["key.က"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let fullHold = ["short": 0.55, "normal": 0.85, "long": 1.15][delay]!
+            start.press(forDuration: fullHold, thenDragTo: start.withOffset(CGVector(dx: 54, dy: 0)))
+            XCTAssertEqual(field.value as? String, "က္က", "Full alternatives must expand with the \(delay) delay.")
+            for _ in 0..<4 where (field.value as? String)?.isEmpty == false { app.buttons["Delete"].tap() }
+            XCTAssertEqual(field.value as? String, "")
+        }
+        app.buttons["Switch to English"].tap()
+        openChoices()
+        XCTAssertTrue(app.buttons["longPressDelay.long"].isSelected)
+        app.buttons["Back to Keyboard"].tap()
+        app.terminate()
+        app.launch()
+        field.tap()
+        selectKeyboard("English", in: app)
+        openChoices()
+        XCTAssertTrue(app.buttons["longPressDelay.long"].isSelected)
+        app.buttons["Back to Keyboard"].tap()
+        let e = app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.e'")).firstMatch
+        e.press(forDuration: 0.28)
+        XCTAssertEqual((field.value as? String)?.lowercased(), "e")
+        app.buttons["Delete"].tap()
+        choose("short")
+        e.press(forDuration: 0.28)
+        XCTAssertEqual((field.value as? String)?.lowercased(), "é")
+        app.buttons["Show symbols"].tap()
+        let before = field.value as? String
+        choose("normal")
+        XCTAssertTrue(app.buttons["key.1"].isHittable)
+        XCTAssertEqual(field.value as? String, before)
+        app.buttons["Show letters"].tap()
+    }
+
     func testHapticModesPersistAcrossLanguagesAndRelaunch() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -871,6 +957,8 @@ final class TypingTests: XCTestCase {
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("English", in: app)
+        let originalDelay = selectLongPressDelay("short", in: app)
+        defer { selectLongPressDelay(originalDelay, in: app) }
         let one = app.buttons["key.1"]
         func toggleRow() {
             app.buttons["MBoard Menu"].tap()
@@ -1313,6 +1401,8 @@ final class TypingTests: XCTestCase {
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("Burmese", in: app)
+        let originalDelay = selectLongPressDelay("short", in: app)
+        defer { selectLongPressDelay(originalDelay, in: app) }
         let startedWithNumbers = app.buttons["numberRow.၁"].exists
         func toggleNumbers() {
             app.buttons["MBoard Menu"].tap()
@@ -1365,6 +1455,8 @@ final class TypingTests: XCTestCase {
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("Burmese", in: app)
+        let originalDelay = selectLongPressDelay("short", in: app)
+        defer { selectLongPressDelay(originalDelay, in: app) }
 
         let ka = app.buttons["key.က"]
         ka.press(forDuration: 0.6)

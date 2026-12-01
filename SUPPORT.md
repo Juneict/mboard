@@ -18,6 +18,10 @@ On a supported iPhone, open **Settings → General → Keyboard → Keyboards �
 
 Tap the MBoard logo and choose **Haptic Feedback**. **Every Keypress** is selected on first use and after upgrading from an earlier version. **Alternates Only** gives a single tick when the character menu opens. For example, hold **က** until the tick, then lift to type **ဥ**. Pick **Off** for silence in both languages. If taps still feel silent, check **Settings → Accessibility → Touch → Vibration**.
 
+## Long-press delay in 0.1.3
+
+Tap the MBoard logo and choose **Long-Press Delay → Short**, **Normal** or **Long**. Short is the default for both languages; choose it again to restore the default. Normal keeps the original initial hold timings. A brief hold shows the default alternate; lift to accept it, or keep holding and slide to choose another option. The setting also adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations. Delete’s repeat rate stays the same.
+
 ## Manage suggestions
 
 Long-press a learned suggestion and choose **Forget This Suggestion**, or open the keyboard menu and choose **Clear Learned Words → Clear for Both Languages**. In version 0.1, tap the settings gear. In 0.1.1 and later, tap the MBoard logo. Turn off **Word Suggestions** to hide candidates and pause new learning. [Privacy policy](PRIVACY.md)

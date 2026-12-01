@@ -145,8 +145,14 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     private let heading = UILabel()
     private let grid = EmojiGrid()
 
-    init(recent: [EmojiItem], topInset: CGFloat) {
+    private lazy var variantHold = UILongPressGestureRecognizer(target: self, action: #selector(hold(_:)))
+    var longPressDelay: LongPressDelay {
+        didSet { variantHold.minimumPressDuration = longPressDelay.duration(relativeTo: 0.5) }
+    }
+
+    init(recent: [EmojiItem], topInset: CGFloat, longPressDelay: LongPressDelay) {
         self.recent = recent
+        self.longPressDelay = longPressDelay
         super.init(frame: .zero)
         stack.axis = .vertical
         stack.spacing = 2
@@ -186,7 +192,8 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
         grid.register(EmojiCell.self, forCellWithReuseIdentifier: "emoji")
         grid.dataSource = self
         grid.delegate = self
-        grid.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(hold(_:))))
+        variantHold.minimumPressDuration = longPressDelay.duration(relativeTo: 0.5)
+        grid.addGestureRecognizer(variantHold)
         stack.addArrangedSubview(grid)
         refresh()
         Task { [weak self] in

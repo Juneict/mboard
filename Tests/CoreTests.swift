@@ -255,6 +255,27 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(EnglishCapitalization.none.shouldShift(before: "က "))
     }
 
+    func testLongPressDelayDefaultsToShortAndPreservesSavedChoices() {
+        let suite = "MBoardLongPressTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        XCTAssertEqual(LongPressDelay(defaults: defaults), .short)
+        for delay in LongPressDelay.allCases {
+            defaults.set(delay.rawValue, forKey: LongPressDelay.preferenceKey)
+            XCTAssertEqual(LongPressDelay(defaults: defaults), delay)
+        }
+        defaults.set("unknown", forKey: LongPressDelay.preferenceKey)
+        XCTAssertEqual(LongPressDelay(defaults: defaults), .short)
+        XCTAssertEqual(LongPressDelay.short.duration, 0.20)
+        XCTAssertEqual(LongPressDelay.normal.duration, 0.35)
+        XCTAssertEqual(LongPressDelay.long.duration, 0.50)
+        for original in [0.35, 0.4, 0.5] {
+            XCTAssertEqual(LongPressDelay.normal.duration(relativeTo: original), original)
+            XCTAssertLessThan(LongPressDelay.short.duration(relativeTo: original), original)
+            XCTAssertGreaterThan(LongPressDelay.long.duration(relativeTo: original), original)
+        }
+    }
+
     func testHapticsDefaultToEveryKeypressAndPreserveSavedChoices() {
         let suite = "MBoardHapticTests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!

@@ -310,12 +310,16 @@ final class KeyButton: UIButton {
     }
 }
 
-/// One keycap on touch-down, expanded into a grid of equally sized keycaps on hold.
+/// One keycap on touch-down or a brief hold, then a grid on a longer hold.
 final class KeyPopup: UIView {
     private weak var source: KeyButton?
     private var options: [String] = []
     private var labels: [UILabel] = []
     private var holdStart: CGPoint?
+    private var holdPoint: CGPoint?
+    private var expansionTimer: Timer?
+    private var sourceFrame = CGRect.zero
+    private var boardBounds = CGRect.zero
     private var defaultIndex = 0
     private var selected = 0
     private var columns = 1
@@ -341,19 +345,44 @@ final class KeyPopup: UIView {
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
+    func showAlternates(_ letter: LetterKey, for key: KeyButton, in board: UIView,
+                        start: CGPoint, expansionDelay: TimeInterval) {
+        guard letter.alternatives.indices.contains(letter.defaultIndex) else { return }
+        show([letter.alternatives[letter.defaultIndex]], for: key, in: board, start: start)
+        guard isChoosingAlternate(for: key), letter.alternatives.count > 1 else { return }
+        let timer = Timer(timeInterval: expansionDelay, repeats: false) { [weak self, weak key, weak board] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                guard let key, let board else { self.dismiss(); return }
+                guard self.isChoosingAlternate(for: key) else { return }
+                guard self.sourceGeometryIsCurrent else { self.dismiss(); return }
+                let point = self.holdPoint ?? start
+                self.show(letter.alternatives, for: key, in: board, defaultIndex: letter.defaultIndex, start: start)
+                self.track(point)
+            }
+        }
+        expansionTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
     func show(_ values: [String], for key: KeyButton, in board: UIView,
               defaultIndex: Int = 0, start: CGPoint? = nil, symbol: UIImage? = nil) {
+        expansionTimer?.invalidate()
+        expansionTimer = nil
         let keyFrame = key.convert(key.bounds, to: board)
         let availableWidth = board.bounds.width - 4
         guard availableWidth > 0, values.indices.contains(defaultIndex) else { return }
         source = key
+        sourceFrame = keyFrame
+        boardBounds = board.bounds
         options = values
         holdStart = start
+        holdPoint = start
         self.defaultIndex = defaultIndex
         selected = defaultIndex
         cell = CGSize(width: min(availableWidth, min(60, max(51, keyFrame.width + 14))),
                       height: min(48, keyFrame.height + 6))
-        let originalGrid = start == nil ? nil : key.letter?.originalHoldGrid
+        let originalGrid = start == nil || values.count == 1 ? nil : key.letter?.originalHoldGrid
         let preferredColumns = originalGrid?.columns ?? (values.count > 4 ? (values.count + 1) / 2 : values.count)
         columns = min(preferredColumns, max(1, Int(availableWidth / cell.width)))
         rowCount = (values.count + columns - 1) / columns
@@ -401,8 +430,15 @@ final class KeyPopup: UIView {
         (row + rowCount - originalRows) % rowCount
     }
 
+    private var sourceGeometryIsCurrent: Bool {
+        guard let source, let board = superview, source.isDescendant(of: board) else { return false }
+        return board.bounds == boardBounds && source.convert(source.bounds, to: board) == sourceFrame
+    }
+
     func track(_ point: CGPoint) {
         guard let holdStart else { return }
+        guard sourceGeometryIsCurrent else { dismiss(); return }
+        holdPoint = point
         let local = convert(point, from: superview)
         let column = max(0, min(columns - 1, Int(floor(local.x / cell.width))))
         let row = max(0, min(rowCount - 1, Int(floor(local.y / cell.height))))
@@ -429,8 +465,11 @@ final class KeyPopup: UIView {
     }
 
     func dismiss() {
+        expansionTimer?.invalidate()
+        expansionTimer = nil
         source = nil
         holdStart = nil
+        holdPoint = nil
         layer.removeAllAnimations()
         removeFromSuperview()
     }

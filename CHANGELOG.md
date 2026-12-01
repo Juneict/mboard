@@ -2,6 +2,8 @@
 
 ## 0.1.3 (build 15)
 
+- Choose **Short** (default), **Normal** or **Long** under **Long-Press Delay** in the keyboard menu. A brief hold shows the default alternate; keep holding for the full list and slide to choose. The setting also adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations. Normal preserves the original initial hold timings; Delete’s repeat rate stays unchanged.
+
 - Enable **Auto Text Replacement** to expand a complete, unambiguous iOS shortcut on Space in either language, independently of Word Suggestions. It starts off. Immediate Backspace restores a verifiable expansion to its original shortcut, with the next Space keeping it literal. Quoted spellings and accepted suggestions are respected, and double-Space uses the expanded text. Punctuation and Return do not trigger expansion.
 
 - Use existing iOS Text Replacement shortcuts through the suggestion bar in either language. Complete shortcut matches appear before dictionary suggestions; tap to insert the saved expansion or choose the quoted shortcut to keep it. With automatic expansion off, Space preserves your typing. Replacements work offline without Full Access, follow Word Suggestions and sensitive-field restrictions, and do not train learned-word history.

@@ -154,6 +154,7 @@ final class KeyboardViewController: UIInputViewController {
     private var editor = BurmeseHostEditor()
     private var editHost: ProxyEditHost { ProxyEditHost(proxy: textDocumentProxy) }
     private var hapticMode = HapticMode(defaults: .standard)
+    private var longPressDelay = LongPressDelay(defaults: .standard)
     private lazy var keyFeedback: UIImpactFeedbackGenerator = {
         if #available(iOS 17.5, *) { return UIImpactFeedbackGenerator(style: .light, view: board) }
         return UIImpactFeedbackGenerator(style: .light)
@@ -302,6 +303,12 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         capitalizationStyle = CapitalizationStyle(defaults: .standard)
         hapticMode = HapticMode(defaults: .standard)
+        let savedDelay = LongPressDelay(defaults: .standard)
+        if longPressDelay != savedDelay {
+            longPressDelay = savedDelay
+            rebuild()
+            emojiPicker?.longPressDelay = savedDelay
+        }
         let savedSuggestions = UserDefaults.standard.object(forKey: "wordSuggestions") as? Bool ?? true
         if savedSuggestions != wordSuggestions {
             wordSuggestions = savedSuggestions
@@ -352,6 +359,11 @@ final class KeyboardViewController: UIInputViewController {
                 self.updateSuggestions(force: true)
             }
         }
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        cancelGestures()
+        super.viewWillTransition(to: size, with: coordinator)
     }
 
     override func viewWillLayoutSubviews() {
@@ -412,6 +424,9 @@ final class KeyboardViewController: UIInputViewController {
         let haptics = UIAction(title: "Haptic Feedback") { [weak self] _ in
             self?.showHapticsPanel()
         }
+        let holdDelay = UIAction(title: "Long-Press Delay") { [weak self] _ in
+            self?.showLongPressDelayPanel()
+        }
         let suggestions = UIAction(title: "Word Suggestions", state: wordSuggestions ? .on : .off) { [weak self] _ in
             guard let self else { return }
             wordSuggestions.toggle()
@@ -453,13 +468,23 @@ final class KeyboardViewController: UIInputViewController {
         }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
         let settings = UIMenu(title: "Keyboard Settings", options: .displayInline,
-                              children: [capitalization, suggestions, replacements, haptics, numbers, alternatives, learned])
+                              children: [capitalization, suggestions, replacements, haptics, holdDelay, numbers, alternatives, learned])
         let tips = UIAction(title: language == .burmese ? "Burmese Typing" : "English Typing") { [weak self] _ in
             guard let self else { return }
             showKeyboardPanel(KeyboardTipsView(language: language))
         }
         menuButton.menu = UIMenu(children: [settings,
                                           UIMenu(title: "Typing Tips", options: .displayInline, children: [tips])])
+    }
+
+    private func showLongPressDelayPanel() {
+        let panel = KeyboardChoiceView(longPressDelay: longPressDelay) { [weak self] delay in
+            guard let self else { return }
+            longPressDelay = delay
+            UserDefaults.standard.set(delay.rawValue, forKey: LongPressDelay.preferenceKey)
+            rebuild()
+        }
+        showKeyboardPanel(panel)
     }
 
     private func showHapticsPanel() {
@@ -629,7 +654,7 @@ final class KeyboardViewController: UIInputViewController {
         button.addTarget(self, action: #selector(tapLetter(_:)), for: .touchUpInside)
         if !letter.alternatives.isEmpty {
             let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdLetter(_:)))
-            hold.minimumPressDuration = 0.35
+            hold.minimumPressDuration = longPressDelay.duration
             button.addGestureRecognizer(hold)
         }
         return button
@@ -729,7 +754,7 @@ final class KeyboardViewController: UIInputViewController {
         switch gesture.state {
         case .began:
             cancelGestures()
-            keyPopup.show(letter.alternatives, for: key, in: board, defaultIndex: letter.defaultIndex, start: point)
+            keyPopup.showAlternates(letter, for: key, in: board, start: point, expansionDelay: longPressDelay.duration)
             if keyPopup.isChoosingAlternate(for: key) { playKeyFeedback(for: .alternatesOnly) }
         case .changed, .ended:
             guard keyPopup.isChoosingAlternate(for: key) else { return }
@@ -748,7 +773,7 @@ final class KeyboardViewController: UIInputViewController {
     private func deleteKey() -> KeyButton {
         let button = command("Delete", symbol: "delete.left") { [weak self] in self?.backspace() }
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdDelete(_:)))
-        hold.minimumPressDuration = 0.4
+        hold.minimumPressDuration = longPressDelay.duration(relativeTo: 0.4)
         button.addGestureRecognizer(hold)
         return button
     }
@@ -885,7 +910,7 @@ final class KeyboardViewController: UIInputViewController {
         if offersEmoji {
             leadingKey.showEmojiShortcut()
             let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdEmojiShortcut(_:)))
-            hold.minimumPressDuration = 0.35
+            hold.minimumPressDuration = longPressDelay.duration
             leadingKey.addGestureRecognizer(hold)
             leadingKey.accessibilityHint = "Hold, then lift to open emoji."
             leadingKey.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Open Emoji") { [weak self] _ in
@@ -902,7 +927,7 @@ final class KeyboardViewController: UIInputViewController {
         if !isSearchingEmoji {
             space.accessibilityHint = "Hold and drag left or right to move the cursor."
             let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdSpace(_:)))
-            hold.minimumPressDuration = 0.35
+            hold.minimumPressDuration = longPressDelay.duration
             space.addGestureRecognizer(hold)
         }
         bottom.addArrangedSubview(space)
@@ -987,7 +1012,7 @@ final class KeyboardViewController: UIInputViewController {
         cancelGestures()
         guard emojiPicker == nil else { return }
         playKeyFeedback()
-        let picker = EmojiPicker(recent: recentEmoji, topInset: contentTopInset)
+        let picker = EmojiPicker(recent: recentEmoji, topInset: contentTopInset, longPressDelay: longPressDelay)
         picker.onInsert = { [weak self] in self?.insertEmoji($0) }
         picker.onDelete = { [weak self] in
             self?.playKeyFeedback()

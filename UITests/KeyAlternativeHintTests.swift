@@ -5,6 +5,99 @@ import XCTest
 #if targetEnvironment(simulator)
 @MainActor
 final class KeyAlternativeHintTests: XCTestCase {
+    func testPendingAlternatesCancelWhenSourceMovesOrDisappears() async throws {
+        let board = UIView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+        let key = KeyButton(title: "e")
+        let letter = KeyboardLayout.letters(.english, shift: false)[0][2]
+        key.letter = letter
+        let original = CGRect(x: 100, y: 200, width: 35, height: 42)
+        let popup = KeyPopup()
+
+        for change in 0..<3 {
+            board.frame.size.width = 400
+            key.frame = original
+            board.addSubview(key)
+            popup.showAlternates(letter, for: key, in: board,
+                                 start: CGPoint(x: original.midX, y: original.midY), expansionDelay: 0.04)
+            switch change {
+            case 0: board.frame.size.width = 300
+            case 1: key.frame.origin.x += 10
+            default: key.removeFromSuperview()
+            }
+            try await Task.sleep(nanoseconds: 150_000_000)
+            XCTAssertNil(popup.superview)
+            XCTAssertNil(popup.selectedAlternate)
+        }
+
+        // A layout change also cancels a menu that has already expanded.
+        key.frame = original
+        board.addSubview(key)
+        let start = CGPoint(x: original.midX, y: original.midY)
+        popup.showAlternates(letter, for: key, in: board, start: start, expansionDelay: 0.04)
+        try await Task.sleep(nanoseconds: 150_000_000)
+        key.frame.origin.y -= 20
+        popup.track(start)
+        XCTAssertNil(popup.selectedAlternate)
+        XCTAssertNil(popup.superview)
+
+        var transient: KeyButton? = KeyButton(title: "e")
+        transient?.frame = original
+        board.addSubview(transient!)
+        popup.showAlternates(letter, for: transient!, in: board, start: start, expansionDelay: 0.04)
+        transient?.removeFromSuperview()
+        transient = nil
+        try await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertNil(popup.selectedAlternate)
+        XCTAssertNil(popup.superview)
+    }
+
+    func testCharacterHoldShowsDefaultBeforeExpandingAndCancelsPendingExpansion() async throws {
+        let board = UIView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+        let key = KeyButton(title: "e")
+        let letter = KeyboardLayout.letters(.english, shift: false)[0][2]
+        key.letter = letter
+        key.frame = CGRect(x: 100, y: 200, width: 35, height: 42)
+        board.addSubview(key)
+        let start = CGPoint(x: key.frame.midX, y: key.frame.midY)
+        let popup = KeyPopup()
+        func visibleChoices() -> [String] {
+            popup.subviews.compactMap { $0 as? UILabel }.filter { !$0.isHidden }.compactMap(\.text)
+        }
+        for capturedGrid in [KeyboardLayout.letters(.english, shift: false)[1][0], KeyboardLayout.burmesePeriod] {
+            key.letter = capturedGrid
+            popup.showAlternates(capturedGrid, for: key, in: board, start: start, expansionDelay: 0.04)
+            XCTAssertEqual(visibleChoices(), [LetterKey.label(for: capturedGrid.alternatives[capturedGrid.defaultIndex])])
+            XCTAssertLessThanOrEqual(popup.bounds.width, 60, "The brief hold stays one keycap wide.")
+            popup.dismiss()
+        }
+        key.letter = letter
+        popup.showAlternates(letter, for: key, in: board, start: start, expansionDelay: 0.04)
+        XCTAssertEqual(visibleChoices(), ["é"])
+        XCTAssertEqual(popup.selectedAlternate, "é")
+        try await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertEqual(visibleChoices(), letter.alternatives.map(LetterKey.label(for:)))
+        XCTAssertEqual(popup.selectedAlternate, "é")
+        let other = try XCTUnwrap(popup.subviews.compactMap { $0 as? UILabel }.first { $0.text == "ê" })
+        popup.track(popup.convert(CGPoint(x: other.frame.midX, y: other.frame.midY), to: board))
+        XCTAssertEqual(popup.selectedAlternate, "ê")
+        popup.showAlternates(letter, for: key, in: board, start: start, expansionDelay: 0.04)
+        popup.dismiss()
+        popup.show(["e"], for: key, in: board)
+        try await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertEqual(visibleChoices(), ["e"])
+        XCTAssertNil(popup.selectedAlternate)
+        popup.dismiss()
+
+        let digit = KeyboardLayout.numberKeys(.burmese, punctuation: false)[1]
+        key.letter = digit
+        popup.showAlternates(digit, for: key, in: board, start: start, expansionDelay: 0.04)
+        try await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertEqual(visibleChoices(), ["2"])
+        XCTAssertEqual(popup.selectedAlternate, "2")
+        XCTAssertLessThanOrEqual(popup.bounds.width, 60)
+        popup.dismiss()
+    }
+
     /// Render labels separately on a padded, transparent surface. Checking the
     /// pixels catches fallback-glyph clipping that UILabel.frame cannot reveal.
     private func ink(of label: UILabel, in key: KeyButton, minimumAlpha: UInt8 = 0) throws -> CGRect {

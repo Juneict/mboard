@@ -41,8 +41,9 @@ The practice app’s **Keyboard ထည့်ရန်** guide shows setup first,
 - Hold the punctuation key with the smiley and lift to open emoji. Browse or search in either language. Hold an emoji for skin tones. Tap **Done** in search to return to typing.
 - In Burmese, hold `။` and release for English period `.`. Slide left for comma `,`, then `? ! : ;`. Tap still enters `။`.
 - Enable **Show Key Alternatives** in the MBoard menu to see a small hint for each key’s default hold result, such as `ဥ` on `က` or `é` on `e`. It starts off and applies to both languages.
+- Choose **Long-Press Delay → Short** (default), **Normal** or **Long** in the MBoard menu. A brief hold shows the default alternate; keep holding to open all choices. The same preference adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations.
 - Tap the MBoard logo for **Auto-Capitalization**, **Word Suggestions**, **Haptic Feedback**, **Number Row** and language-specific **Typing Tips**. The keyboard follows the system appearance.
-- On supported iPhones, tap **MBoard** in the iOS Keyboards list and enable **Allow Full Access** for haptics. **Every Keypress** is the default. Choose **Alternates Only** for a tick when the character menu opens, or **Off** for silence. Typing, suggestions and emoji work with Full Access off. [Full Access and privacy](PRIVACY.md#optional-full-access-for-haptic-feedback)
+- On supported iPhones, tap **MBoard** in the iOS Keyboards list and enable **Allow Full Access** for haptics. **Every Keypress** is the default. Choose **Alternates Only** for a tick when the default alternate is ready, or **Off** for silence. Typing, suggestions and emoji work with Full Access off. [Full Access and privacy](PRIVACY.md#optional-full-access-for-haptic-feedback)
 
 iOS uses its system keyboard in secure fields and in apps that require it.
 
