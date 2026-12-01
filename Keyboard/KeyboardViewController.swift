@@ -782,7 +782,7 @@ final class KeyboardViewController: UIInputViewController {
         let punctuation: (leading: String, trailing: LetterKey)
         switch symbolPage {
         case 2: punctuation = ("<", LetterKey(">"))
-        case nil where language == .burmese: punctuation = ("၊", LetterKey("။"))
+        case nil where language == .burmese: punctuation = ("၊", KeyboardLayout.burmesePeriod)
         case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
         case 1 where language == .english && !isSearchingEmoji:
             punctuation = fieldLayout.firstSymbolPunctuation(locale: .current)

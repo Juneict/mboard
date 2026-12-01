@@ -700,6 +700,58 @@ final class TypingTests: XCTestCase {
         expect("hello ကေ ab န c။")
     }
 
+    func testBurmesePunctuationHolds() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let startedWithNumbers = app.buttons["numberRow.၁"].exists
+        func toggleNumbers() {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons["Number Row"].tap()
+        }
+        defer {
+            if app.buttons["numberRow.၁"].exists != startedWithNumbers { toggleNumbers() }
+        }
+        var expected = ""
+        for numbers in [false, true] {
+            if app.buttons["numberRow.၁"].exists != numbers { toggleNumbers() }
+            let period = app.buttons["key.။"]
+            period.tap()
+            expected += "။"
+            period.press(forDuration: 0.55)
+            expected += "."
+            XCTAssertEqual(field.value as? String, expected)
+            let start = period.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let cellWidth = min(60, max(51, period.frame.width + 14))
+            for (index, value) in [",", "?", "!", ":", ";"].enumerated() {
+                start.press(forDuration: 0.55, thenDragTo:
+                    start.withOffset(CGVector(dx: -CGFloat(index + 1) * cellWidth, dy: 0)))
+                expected += value
+                XCTAssertEqual(field.value as? String, expected)
+            }
+        }
+        app.buttons["Shift"].tap()
+        app.buttons["key.။"].press(forDuration: 0.55)
+        expected += "."
+        XCTAssertEqual(field.value as? String, expected)
+        app.buttons["Show symbols"].tap()
+        app.buttons["key.."].tap()
+        app.buttons["key.,"].tap()
+        expected += ".,"
+        XCTAssertEqual(field.value as? String, expected)
+        app.buttons["Show letters"].tap()
+        openEmoji(in: app)
+        app.buttons["emoji.search.query"].tap()
+        app.buttons["key.။"].press(forDuration: 0.55)
+        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, ".")
+        app.buttons["emoji.search.done"].tap()
+        XCTAssertEqual(field.value as? String, expected)
+        captureComposition(app, "Burmese punctuation hold results")
+    }
+
     func testBurmeseHoldAndSlideCompounds() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -314,6 +314,13 @@ enum KeyboardLayout {
     ]
 
     static let period = LetterKey(".", alternatives: ["&", "%", "+", "\"", "-", ":", "'", "@", ";", "/", "(", ")", "#", "!", ",", "?"], defaultIndex: 14)
+    static let burmesePeriod: LetterKey = {
+        // Extend left from the trailing key: period stays over the finger,
+        // with comma immediately beside it and the less frequent choices farther away.
+        var key = LetterKey("။", alternatives: [";", ":", "!", "?", ",", "."], defaultIndex: 5)
+        key.originalHoldGrid = (6, 6)
+        return key
+    }()
     // English letter variants from the iOS 27.2 simulator's Keyboard-en.plist.
     // Keep the captured Gboard accents first on A and E.
     private static let englishAccents: [Character: String] = [

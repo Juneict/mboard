@@ -6,7 +6,7 @@ MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhon
 
 **[Download MBoard on the App Store](https://apps.apple.com/app/id6839504034)** · Requires iOS or iPadOS 16 or later.
 
-This source tree builds **0.1.2 (build 13)**. See the [changelog](CHANGELOG.md) for features by version.
+This source tree builds **0.1.2 (build 14)**. See the [changelog](CHANGELOG.md) for features by version.
 
 <p>
   <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="Burmese keyboard in system light mode"></a>
@@ -37,6 +37,7 @@ The practice app’s **Keyboard ထည့်ရန်** guide shows setup first,
 - Tap a suggestion to complete a word, correct a spelling, or restore a missing apostrophe. The top suggestion appears in the center. The keyboard learns locally. **Word Suggestions** controls suggestions and new learning. Hold a learned suggestion to forget it, or use **Clear Learned Words → Clear for Both Languages**.
 - Hold Space and drag to move the caret. Double-tap Space after a word in ordinary text to end the sentence. English adapts punctuation and action keys to the field. Email and URL fields use literal spaces. Numeric fields start on symbols when iOS allows the extension.
 - Hold the punctuation key with the smiley and lift to open emoji. Browse or search in either language. Hold an emoji for skin tones. Tap **Done** in search to return to typing.
+- In Burmese, hold `။` and release for English period `.`. Slide left for comma `,`, then `? ! : ;`. Tap still enters `။`.
 - Tap the MBoard logo for **Auto-Capitalization**, **Word Suggestions**, **Haptic Feedback**, **Number Row** and language-specific **Typing Tips**. The keyboard follows the system appearance.
 - On supported iPhones, tap **MBoard** in the iOS Keyboards list and enable **Allow Full Access** for haptics. **Every Keypress** is the default. Choose **Alternates Only** for a tick when the character menu opens, or **Off** for silence. Typing, suggestions and emoji work with Full Access off. [Full Access and privacy](PRIVACY.md#optional-full-access-for-haptic-feedback)
 

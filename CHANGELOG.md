@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.2 (build 13)
+## 0.1.2 (build 14)
+
+- Hold Burmese `။` and release for English period `.`. Slide left for comma `,`, then `?`, `!`, `:` or `;`. Tapping still enters `။`, and holding `၊` still opens emoji.
 
 - Burmese typing, including words that start with ေ, now stays free of the composition underline in ordinary iOS fields and Safari. Fields that expose too little text to safely reorder a syllable can still underline it temporarily.
 - Burmese vowel edits preserve the previous spelling at a web field’s character limit. Whole-letter conversions such as စ + ျ → ဈ also work when a field shows the keyboard only one character at a time.
