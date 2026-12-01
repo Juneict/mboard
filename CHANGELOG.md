@@ -2,6 +2,10 @@
 
 ## 0.1.3 (build 15)
 
+- Keyboard settings, typing tips and the keyboard privacy policy now use a centered column on wide iPad windows, matching the practice screen’s 760-point width limit.
+
+- Choose **Default** or **Taller** under **Keyboard Height** in the keyboard menu. The saved choice applies to both languages. Taller adds up to 20% more vertical room to typing keys while preserving letter sizes, with extra height limited in short windows and disabled in compact landscape. Default preserves the existing sizing.
+
 - Backspace deletes the trailing space immediately when a web field refuses the caret check needed to undo an automatic text replacement.
 
 - Accepting a text replacement that already ends in whitespace no longer adds another space before the next English letter.

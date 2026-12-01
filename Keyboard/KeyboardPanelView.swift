@@ -46,16 +46,21 @@ class KeyboardPanelView: UIView {
         content.addArrangedSubview(title)
         content.setCustomSpacing(16, after: title)
 
+        // Match the practice screen's readable column on spacious windows.
+        let fullWidth = header.widthAnchor.constraint(equalTo: widthAnchor)
+        fullWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: topAnchor),
-            header.leadingAnchor.constraint(equalTo: leadingAnchor),
-            header.trailingAnchor.constraint(equalTo: trailingAnchor),
+            header.centerXAnchor.constraint(equalTo: centerXAnchor),
+            fullWidth,
+            header.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor),
+            header.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
             header.heightAnchor.constraint(equalToConstant: 40),
             backButton.widthAnchor.constraint(equalToConstant: 60),
             hide.widthAnchor.constraint(equalToConstant: 44),
             scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 2),
-            scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scroll.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: header.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             content.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             content.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),

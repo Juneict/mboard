@@ -12,7 +12,7 @@ struct KeyboardSizing {
     let keyScale: CGFloat
 
     init(isPad: Bool, width: CGFloat, availableHeight: CGFloat, compact: Bool,
-         language: Language, numberRow: Bool) {
+         language: Language, numberRow: Bool, heightStyle: KeyboardHeight = .default) {
         let base: CGFloat = compact ? 199 : 275
         let numberHeight: CGFloat = numberRow ? (compact ? 24 : (language == .english ? 58 : 47)) : 0
         let keyRows = CGFloat((language == .english ? 3 : KeyboardLayout.base.count) + 1)
@@ -23,8 +23,26 @@ struct KeyboardSizing {
         let spareHeight = max(0, availableHeight * 0.55 - Self.topInset - base - numberHeight - searchGrowth)
         let growth = isPad && !compact
             ? min(1, max(0, (width - 600) / 400), spareHeight / fullGrowth) : 0
-        typingHeight = base + numberHeight + fullGrowth * growth
+        let standardHeight = base + numberHeight + fullGrowth * growth
+        // Grow only the keycaps, leaving the toolbar, gaps and label scale alone.
+        // Reserve search space before growing so opening results never shrinks keys.
+        let rows = keyRows + (numberRow ? 1 : 0)
+        let fixedHeight = Self.toolbarHeight + 2 * Self.rowSpacing + 4 + (rows - 2) * Self.rowSpacing
+        let extra = max(0, standardHeight - fixedHeight) * 0.20
+        let heightLimit = availableHeight * (isPad ? 0.55 : 0.70)
+        let room = max(0, heightLimit - Self.topInset - searchGrowth - standardHeight)
+        typingHeight = standardHeight + (heightStyle == .taller && !compact ? min(extra, room) : 0)
         keyScale = 1 + 0.3 * growth
+    }
+}
+
+enum KeyboardHeight: String, CaseIterable {
+    case `default`, taller
+
+    static let preferenceKey = "keyboardHeight"
+
+    init(defaults: UserDefaults) {
+        self = defaults.string(forKey: Self.preferenceKey).flatMap(Self.init(rawValue:)) ?? .default
     }
 }
 

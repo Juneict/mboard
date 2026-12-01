@@ -160,6 +160,7 @@ final class KeyboardViewController: UIInputViewController {
         return UIImpactFeedbackGenerator(style: .light)
     }()
     private var numberRow = UserDefaults.standard.bool(forKey: "numberRow")
+    private var keyboardHeight = KeyboardHeight(defaults: .standard)
     private var showKeyAlternatives = UserDefaults.standard.bool(forKey: "showKeyAlternatives")
     private var englishNumberKeys = [KeyButton]()
     private var englishLetters = [KeyButton]()
@@ -303,6 +304,11 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         capitalizationStyle = CapitalizationStyle(defaults: .standard)
         hapticMode = HapticMode(defaults: .standard)
+        let savedHeight = KeyboardHeight(defaults: .standard)
+        if keyboardHeight != savedHeight {
+            cancelGestures()
+            keyboardHeight = savedHeight
+        }
         let savedDelay = LongPressDelay(defaults: .standard)
         if longPressDelay != savedDelay {
             longPressDelay = savedDelay
@@ -332,6 +338,9 @@ final class KeyboardViewController: UIInputViewController {
         manualShiftContext = nil
         updateHostLayout(document: HostContext.identifier(textDocumentProxy))
         updateEnglishShift()
+        // Apply reloaded height/Number Row preferences even if UIKit reuses the
+        // same view bounds without scheduling another layout pass.
+        updateKeyboardHeight()
         refreshTextReplacements()
         updateSuggestions()
     }
@@ -380,7 +389,8 @@ final class KeyboardViewController: UIInputViewController {
         let sizing = KeyboardSizing(isPad: traitCollection.userInterfaceIdiom == .pad,
                                     width: view.bounds.width, availableHeight: availableHeight,
                                     compact: compact, language: language,
-                                    numberRow: numberRow && keyboardPanel == nil && (emojiPicker == nil || isSearchingEmoji))
+                                    numberRow: numberRow && keyboardPanel == nil && (emojiPicker == nil || isSearchingEmoji),
+                                    heightStyle: keyboardHeight)
         for key in keyArea.keys { key.updateSizing(scale: sizing.keyScale) }
         var contentHeight = keyboardPanel.map { compact ? 199 : $0.preferredPortraitHeight } ?? sizing.typingHeight
         var panelHeight: CGFloat = 0
@@ -418,6 +428,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func configureSettingsMenu() {
+        let heightChoice = UIAction(title: "Keyboard Height") { [weak self] _ in
+            self?.showKeyboardHeightPanel()
+        }
         let capitalization = UIAction(title: "Auto-Capitalization") { [weak self] _ in
             self?.showCapitalizationPanel()
         }
@@ -470,7 +483,7 @@ final class KeyboardViewController: UIInputViewController {
         let typing = UIMenu(title: "Typing", options: .displayInline,
                             children: [capitalization, suggestions, replacements, learned])
         let layout = UIMenu(title: "Layout & Display", options: .displayInline,
-                            children: [numbers, alternatives])
+                            children: [numbers, alternatives, heightChoice])
         let touch = UIMenu(title: "Touch & Feedback", options: .displayInline,
                            children: [haptics, holdDelay])
         let tips = UIAction(title: language == .burmese ? "Burmese Typing" : "English Typing") { [weak self] _ in
@@ -479,6 +492,17 @@ final class KeyboardViewController: UIInputViewController {
         }
         menuButton.menu = UIMenu(children: [typing, layout, touch,
                                           UIMenu(title: "Typing Tips", options: .displayInline, children: [tips])])
+    }
+
+    private func showKeyboardHeightPanel() {
+        let panel = KeyboardChoiceView(keyboardHeight: keyboardHeight) { [weak self] style in
+            guard let self else { return }
+            cancelGestures()
+            keyboardHeight = style
+            UserDefaults.standard.set(style.rawValue, forKey: KeyboardHeight.preferenceKey)
+            updateKeyboardHeight()
+        }
+        showKeyboardPanel(panel)
     }
 
     private func showLongPressDelayPanel() {

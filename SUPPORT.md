@@ -28,6 +28,10 @@ Manage shortcuts in **Settings → General → Keyboard → Text Replacement**. 
 
 To expand shortcuts on Space, enable **Auto Text Replacement** under **Typing** in the MBoard menu. It starts off and works independently of **Word Suggestions**. Immediate Backspace restores the shortcut when the host exposes enough text to verify the edit; the next Space keeps it literal. If the host cannot support undo, Backspace uses ordinary deletion. Punctuation and Return leave shortcuts as typed. Both replacement features work without Full Access and skip sensitive fields and emoji search. Clearing learned words leaves your iOS shortcuts intact.
 
+## Keyboard height in 0.1.3
+
+Tap the MBoard logo and choose **Keyboard Height → Default** or **Taller** under **Layout & Display**. The choice is saved for both languages. Default keeps the existing automatic sizing, including iPad enlargement. Taller adds up to 20% more vertical tapping room while keeping letter sizes the same. Extra growth is limited in short windows, and compact landscape keeps the default height. Number Row and emoji search follow your chosen typing height when space permits.
+
 ## Manage suggestions
 
 Long-press a learned suggestion and choose **Forget This Suggestion**, or open the keyboard menu and choose **Clear Learned Words → Clear for Both Languages**. In version 0.1, tap the settings gear. In 0.1.1 and later, tap the MBoard logo. Turn off **Word Suggestions** to hide candidates and pause new learning. [Privacy policy](PRIVACY.md)

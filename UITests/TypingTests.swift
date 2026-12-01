@@ -1118,6 +1118,143 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons["numberRow.၁"].isHittable)
     }
 
+    func testKeyboardHeightAcrossLayersSearchRotationAndRelaunch() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        let field = app.textViews["practice"]
+        func rotate(_ orientation: UIDeviceOrientation) {
+            XCUIDevice.shared.orientation = orientation
+            let transition = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let frame = app.windows.firstMatch.frame
+                return (frame.width > frame.height) == (orientation == .landscapeLeft)
+            }, object: app)
+            XCTAssertEqual(XCTWaiter.wait(for: [transition], timeout: 5), .completed)
+        }
+        func assertPanelFits() {
+            let window = app.windows.firstMatch.frame
+            let choice = app.buttons["keyboardHeight.default"].frame
+            XCTAssertLessThanOrEqual(choice.width, min(760, window.width - 16) + 1)
+            XCTAssertGreaterThanOrEqual(choice.minX, window.minX + 7)
+            XCTAssertLessThanOrEqual(choice.maxX, window.maxX - 7)
+            if UIDevice.current.userInterfaceIdiom == .pad || window.height > window.width {
+                XCTAssertEqual(choice.midX, window.midX, accuracy: 1)
+            }
+            let back = app.buttons["Back to Keyboard"]
+            let hide = app.buttons["Hide Keyboard"]
+            XCTAssertGreaterThanOrEqual(back.frame.minX, choice.minX - 1)
+            XCTAssertLessThanOrEqual(hide.frame.maxX, choice.maxX + 1)
+            XCTAssertTrue(back.isHittable)
+            XCTAssertTrue(hide.isHittable)
+        }
+        func openChoices() {
+            self.menuChoice("Keyboard Height", in: app).tap()
+            assertPanelFits()
+        }
+        func choose(_ style: String) {
+            openChoices()
+            app.buttons["keyboardHeight." + style].tap()
+            XCTAssertTrue(app.buttons["keyboardHeight." + style].isSelected)
+            app.buttons["Back to Keyboard"].tap()
+        }
+        app.launch()
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        openChoices()
+        let original = try XCTUnwrap(["default", "taller"].first {
+            app.buttons["keyboardHeight." + $0].isSelected
+        })
+        captureComposition(app, "Keyboard Height choices")
+        app.buttons["Back to Keyboard"].tap()
+        let oldNumbers = setMenuChoice("Number Row", enabled: false, in: app)
+        let oldDelay = selectLongPressDelay("short", in: app)
+        addTeardownBlock {
+            rotate(.portrait)
+            app.activate()
+            if app.buttons["emoji.search.done"].exists { app.buttons["emoji.search.done"].tap() }
+            if app.buttons["Back to Keyboard"].exists { app.buttons["Back to Keyboard"].tap() }
+            // Tapping an already focused field can open iOS's editing menu,
+            // which interferes with the keyboard menu used to restore settings.
+            if !app.buttons["MBoard Menu"].exists { field.tap() }
+            choose(original)
+            self.setMenuChoice("Number Row", enabled: oldNumbers, in: app)
+            self.selectLongPressDelay(oldDelay, in: app)
+        }
+
+        var expectedEnglishHeight: CGFloat = 0
+        app.buttons["key.က"].tap()
+        for language in ["Burmese", "English"] {
+            selectKeyboard(language, in: app)
+            choose("default")
+            let standard = app.buttons["Space"].frame.height
+            choose("taller")
+            let tall = app.buttons["Space"].frame.height
+            XCTAssertEqual(tall, standard * 1.20, accuracy: 1)
+            if language == "English" { expectedEnglishHeight = tall }
+            captureComposition(app, language + " taller typing")
+            self.menuChoice("Number Row", in: app).tap()
+            let withNumbers = app.buttons["Space"].frame
+            XCTAssertEqual(withNumbers.height, tall, accuracy: 1)
+            app.buttons["Show symbols"].tap()
+            XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
+            // Changing the height on symbols preserves the active layer and text.
+            choose("default")
+            XCTAssertTrue(app.buttons["Show letters"].exists)
+            choose("taller")
+            XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
+            app.buttons["More symbols"].tap()
+            XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
+            app.buttons["Show letters"].tap()
+            openEmoji(in: app)
+            app.buttons["emoji.search.query"].tap()
+            XCTAssertEqual(app.buttons["Space"].frame.height, withNumbers.height, accuracy: 2)
+            let queryKey = language == "Burmese" ? app.buttons["key.က"]
+                : app.buttons.matching(NSPredicate(format: "identifier =[c] 'key.c'")).firstMatch
+            queryKey.tap()
+            XCTAssertEqual(app.buttons["Space"].frame.height, withNumbers.height, accuracy: 2)
+            captureComposition(app, language + " taller emoji search")
+            app.buttons["emoji.search.done"].tap()
+            XCTAssertEqual(field.value as? String, "က")
+            self.menuChoice("Number Row", in: app).tap()
+        }
+
+        app.terminate()
+        app.launch()
+        field.tap()
+        selectKeyboard("English", in: app)
+        openChoices()
+        XCTAssertTrue(app.buttons["keyboardHeight.taller"].isSelected)
+        app.buttons["Back to Keyboard"].tap()
+        let portraitHeight = app.buttons["Space"].frame.height
+        XCTAssertEqual(portraitHeight, expectedEnglishHeight, accuracy: 1)
+        app.buttons["Hide Keyboard"].tap()
+        field.tap()
+        XCTAssertEqual(app.buttons["Space"].frame.height, portraitHeight, accuracy: 1)
+
+        openChoices()
+        rotate(.landscapeLeft)
+        assertPanelFits()
+        XCTAssertTrue(app.buttons["keyboardHeight.taller"].isSelected)
+        captureComposition(app, "Keyboard Height choices after rotation")
+        rotate(.portrait)
+        assertPanelFits()
+        app.buttons["Back to Keyboard"].tap()
+        XCTAssertEqual(app.buttons["Space"].frame.height, portraitHeight, accuracy: 1)
+
+        rotate(.landscapeLeft)
+        let landscapeHeight = app.buttons["Space"].frame.height
+        XCTAssertTrue(app.buttons["Delete"].firstMatch.isHittable)
+        rotate(.portrait)
+        choose("default")
+        rotate(.landscapeLeft)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertEqual(app.buttons["Space"].frame.height, landscapeHeight, accuracy: 1)
+        }
+        rotate(.portrait)
+        choose("taller")
+        XCTAssertEqual(app.buttons["Space"].frame.height, portraitHeight, accuracy: 1)
+    }
+
     func testTabletTypingSizeSurvivesLayersSearchAndRotation() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
@@ -1167,9 +1304,11 @@ final class TypingTests: XCTestCase {
             toggleNumbers()
         }
         XCUIDevice.shared.orientation = .landscapeLeft
+        // The host window can rotate before the remote keyboard finishes layout.
         let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let frame = app.windows.firstMatch.frame
-            return frame.width > frame.height
+            return frame.width > frame.height && app.buttons["Space"].isHittable
+                && app.buttons["Delete"].firstMatch.isHittable
         }, object: app)
         XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
         XCTAssertTrue(app.buttons["Space"].isHittable)
