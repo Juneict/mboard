@@ -61,8 +61,29 @@ final class KeyButton: UIButton {
     var keyTitle: String? { keyLabel.text }
     private let modifier: Bool
     private var keyScale: CGFloat = 1
-    private var numberLabelMetrics: (height: CGFloat, offset: CGFloat)?
+    private var numberLabelMetrics: (height: CGFloat, offset: CGFloat, inkHeight: CGFloat)?
     private var emojiShortcut: UIImageView?
+    private var alternativeHint: UILabel?
+    private var hintMetrics: GlyphMetrics?
+    private var hintedKeyMetrics: GlyphMetrics?
+
+    private struct GlyphMetrics {
+        let width: CGFloat
+        var height: CGFloat
+        var inkHeight: CGFloat
+        var offset: CGFloat
+
+        init(_ text: String, font: UIFont) {
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+            var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+            let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+            let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+            self.width = ceil(max(width, ink.maxX))
+            height = ceil(max(font.lineHeight, ascent + descent + leading, ink.height))
+            inkHeight = ink.height
+            offset = ink.midY - (font.ascender + font.descender) / 2
+        }
+    }
     var fill: UIColor = KeyColors.letter { didSet { updateFill() } }
     override var isHighlighted: Bool { didSet { updateFill() } }
     override var isEnabled: Bool {
@@ -132,6 +153,7 @@ final class KeyButton: UIButton {
                                       myanmarScale: 0.91)
         accessibilityLabel = title
         updateNumberLabelMetrics()
+        updateHintMetrics()
         setNeedsLayout()
     }
 
@@ -146,7 +168,38 @@ final class KeyButton: UIButton {
             face.image = UIImage(systemName: "face.smiling", withConfiguration:
                 UIImage.SymbolConfiguration(pointSize: 15 * scale, weight: .medium))
         }
+        alternativeHint?.font = .systemFont(ofSize: 10 * scale)
+        updateHintMetrics()
         setNeedsLayout()
+    }
+
+    func setAlternativeHint(_ value: String?) {
+        guard let value else {
+            alternativeHint?.removeFromSuperview()
+            alternativeHint = nil
+            hintMetrics = nil
+            hintedKeyMetrics = nil
+            accessibilityValue = nil
+            setNeedsLayout()
+            return
+        }
+        let hint = alternativeHint ?? UILabel()
+        hint.text = LetterKey.label(for: value)
+        hint.font = .systemFont(ofSize: 10 * keyScale)
+        hint.textColor = .secondaryLabel
+        hint.isUserInteractionEnabled = false
+        hint.isAccessibilityElement = false
+        if alternativeHint == nil { addSubview(hint) }
+        alternativeHint = hint
+        updateHintMetrics()
+        accessibilityValue = "Hold for " + LetterKey.label(for: value)
+        setNeedsLayout()
+    }
+
+    private func updateHintMetrics() {
+        guard let hint = alternativeHint, let text = hint.text else { return }
+        hintMetrics = GlyphMetrics(text, font: hint.font)
+        hintedKeyMetrics = GlyphMetrics(keyTitle ?? "", font: keyLabel.font)
     }
 
     static func labelFont(for text: String, size: CGFloat, myanmarScale: CGFloat = 0.83) -> UIFont {
@@ -169,7 +222,7 @@ final class KeyButton: UIButton {
         CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
         let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
         numberLabelMetrics = (ceil(max(font.lineHeight, ascent + descent + leading)),
-                              ink.midY - (font.ascender + font.descender) / 2)
+                              ink.midY - (font.ascender + font.descender) / 2, ink.height)
     }
 
     func showEmojiShortcut() {
@@ -203,6 +256,34 @@ final class KeyButton: UIButton {
             face.frame = CGRect(x: bounds.midX - side / 2, y: top, width: side, height: side)
             let textTop = face.frame.maxY
             label.frame = CGRect(x: 0, y: textTop, width: bounds.width, height: bounds.height - textTop)
+        }
+        if let hint = alternativeHint, let metrics = hintMetrics, var main = hintedKeyMetrics {
+            // UILabel's intrinsic size can omit Myanmar fallback ascenders.
+            // Fit the actual ink, keeping the main glyph below the hint.
+            let inset = 2 * keyScale
+            let usesSideHint = numberLabelMetrics != nil || bounds.height < 36 * keyScale
+            let scale = min(1, max(0, bounds.width - 2 * inset) / max(1, metrics.width),
+                            min(15 * keyScale, bounds.height * (usesSideHint ? 0.22 : 0.32)) / max(1, metrics.inkHeight))
+            let hintHeight = metrics.inkHeight * scale
+            hint.bounds = CGRect(x: 0, y: 0, width: metrics.width, height: metrics.height)
+            hint.center = CGPoint(x: bounds.maxX - inset - metrics.width * scale / 2,
+                                  y: inset + hintHeight / 2 + metrics.offset * scale)
+            hint.transform = CGAffineTransform(scaleX: scale, y: scale)
+            if let numbers = numberLabelMetrics {
+                main.height = numbers.height
+                main.inkHeight = numbers.inkHeight
+                main.offset = numbers.offset
+            }
+            // Wide, short keys and number rows have room beside the hint.
+            // Preserve their main-label size instead of squeezing two rows in.
+            let top = usesSideHint ? keyScale : inset + hintHeight + keyScale
+            let availableHeight = max(0, bounds.height - top - keyScale)
+            let availableWidth = usesSideHint ? max(0, bounds.width - metrics.width * scale - inset - keyScale) : bounds.width
+            let mainScale = min(1, availableWidth / max(1, main.width), availableHeight / max(1, main.inkHeight))
+            label.transform = .identity
+            label.bounds = CGRect(x: 0, y: 0, width: main.width, height: main.height)
+            label.center = CGPoint(x: availableWidth / 2, y: top + availableHeight / 2 + main.offset * mainScale)
+            label.transform = CGAffineTransform(scaleX: mainScale, y: mainScale)
         }
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
     }

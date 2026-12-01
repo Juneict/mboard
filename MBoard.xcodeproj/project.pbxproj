@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B17000000000000000000001 /* KeyAlternativeHintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17000000000000000000002 /* KeyAlternativeHintTests.swift */; };
 		B16000000000000000000001 /* KeyAppearanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B16000000000000000000002 /* KeyAppearanceTests.swift */; };
 		B16000000000000000000003 /* KeyButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FA6FA22C147B663FBCDFDD9 /* KeyButton.swift */; };
 		B16000000000000000000004 /* KeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E9C405C2A9F0CF1B3961AA /* KeyboardLayout.swift */; };
@@ -80,6 +81,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B17000000000000000000002 /* KeyAlternativeHintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAlternativeHintTests.swift; sourceTree = "<group>"; };
 		B16000000000000000000002 /* KeyAppearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAppearanceTests.swift; sourceTree = "<group>"; };
 		B12000000000000000000001 /* PrivacyPolicyTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/PrivacyPolicyTextView.swift; sourceTree = "<group>"; };
 		B15000000000000000000001 /* KeyboardHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/KeyboardHaptics.swift; sourceTree = "<group>"; };
@@ -182,6 +184,7 @@
 			children = (
 				B4983AF7AD0CBE901BF268D8 /* TypingTests.swift */,
 				B16000000000000000000002 /* KeyAppearanceTests.swift */,
+				B17000000000000000000002 /* KeyAlternativeHintTests.swift */,
 			);
 			name = UITests;
 			path = UITests;
@@ -377,6 +380,7 @@
 			files = (
 				F6B5B666F51B537393B0DB4B /* TypingTests.swift in Sources */,
 				B16000000000000000000001 /* KeyAppearanceTests.swift in Sources */,
+				B17000000000000000000001 /* KeyAlternativeHintTests.swift in Sources */,
 				B16000000000000000000003 /* KeyButton.swift in Sources */,
 				B16000000000000000000004 /* KeyboardLayout.swift in Sources */,
 				B16000000000000000000005 /* BurmeseComposition.swift in Sources */,

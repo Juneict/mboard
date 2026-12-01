@@ -153,6 +153,7 @@ final class KeyboardViewController: UIInputViewController {
         return UIImpactFeedbackGenerator(style: .light)
     }()
     private var numberRow = UserDefaults.standard.bool(forKey: "numberRow")
+    private var showKeyAlternatives = UserDefaults.standard.bool(forKey: "showKeyAlternatives")
     private var englishNumberKeys = [KeyButton]()
     private var englishLetters = [KeyButton]()
     private weak var englishShiftButton: KeyButton?
@@ -301,6 +302,11 @@ final class KeyboardViewController: UIInputViewController {
             numberRow = savedNumberRow
             rebuild()
         }
+        let savedAlternatives = UserDefaults.standard.bool(forKey: "showKeyAlternatives")
+        if showKeyAlternatives != savedAlternatives {
+            showKeyAlternatives = savedAlternatives
+            updateAlternativeHints()
+        }
         configureSettingsMenu()
         manualShiftContext = nil
         updateHostLayout(document: HostContext.identifier(textDocumentProxy))
@@ -379,9 +385,16 @@ final class KeyboardViewController: UIInputViewController {
             LearnedWordStore.shared.clear()
             self?.updateSuggestions(force: true)
         }
+        let alternatives = UIAction(title: "Show Key Alternatives", state: showKeyAlternatives ? .on : .off) { [weak self] _ in
+            guard let self else { return }
+            showKeyAlternatives.toggle()
+            UserDefaults.standard.set(showKeyAlternatives, forKey: "showKeyAlternatives")
+            updateAlternativeHints()
+            configureSettingsMenu()
+        }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
         let settings = UIMenu(title: "Keyboard Settings", options: .displayInline,
-                              children: [capitalization, suggestions, haptics, numbers, learned])
+                              children: [capitalization, suggestions, haptics, numbers, alternatives, learned])
         let tips = UIAction(title: language == .burmese ? "Burmese Typing" : "English Typing") { [weak self] _ in
             guard let self else { return }
             showKeyboardPanel(KeyboardTipsView(language: language))
@@ -568,6 +581,20 @@ final class KeyboardViewController: UIInputViewController {
         button.accessibilityCustomActions = letter.alternatives.map { value in
             UIAccessibilityCustomAction(name: LetterKey.label(for: value)) { [weak self] _ in self?.insert(value); return true }
         }
+        updateAlternativeHint(button)
+    }
+
+    private func updateAlternativeHint(_ button: KeyButton) {
+        guard showKeyAlternatives, let letter = button.letter,
+              letter.alternatives.indices.contains(letter.defaultIndex) else {
+            button.setAlternativeHint(nil)
+            return
+        }
+        button.setAlternativeHint(letter.alternatives[letter.defaultIndex])
+    }
+
+    private func updateAlternativeHints() {
+        for button in keyArea.keys where button.letter != nil { updateAlternativeHint(button) }
     }
 
     @objc private func tapLetter(_ button: KeyButton) {

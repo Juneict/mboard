@@ -700,6 +700,98 @@ final class TypingTests: XCTestCase {
         expect("hello ကေ ab န c။")
     }
 
+    func testOptionalKeyAlternativeHints() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        let ka = app.buttons["key.က"]
+        let startedWithHints = ka.value as? String == "Hold for ဥ"
+        let startedWithNumbers = app.buttons["numberRow.၁"].exists
+        func toggle(_ title: String) {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons[title].tap()
+        }
+        defer {
+            XCUIDevice.shared.orientation = .portrait
+            if app.buttons["emoji.search.done"].exists { app.buttons["emoji.search.done"].tap() }
+            selectKeyboard("Burmese", in: app)
+            if app.buttons["Show letters"].exists { app.buttons["Show letters"].tap() }
+            if app.buttons["Shift"].value as? String == "On" { app.buttons["Shift"].tap() }
+            if (ka.value as? String == "Hold for ဥ") != startedWithHints { toggle("Show Key Alternatives") }
+            if app.buttons["numberRow.၁"].exists != startedWithNumbers { toggle("Number Row") }
+        }
+        if startedWithHints { toggle("Show Key Alternatives") }
+        XCTAssertNil(ka.value)
+        let originalSize = ka.frame.size
+        ka.tap()
+        toggle("Show Key Alternatives")
+        XCTAssertEqual(field.value as? String, "က")
+        XCTAssertEqual(ka.frame.size, originalSize)
+        XCTAssertEqual(ka.value as? String, "Hold for ဥ")
+        XCTAssertEqual(app.buttons["key.ဝ"].value as? String, "Hold for ကျပ်")
+        XCTAssertEqual(app.buttons["key.။"].value as? String, "Hold for .")
+        XCTAssertNil(app.buttons["key.၏"].value)
+        captureComposition(app, "Burmese key alternative hints")
+        ka.press(forDuration: 0.55)
+        app.buttons["key.။"].press(forDuration: 0.55)
+        XCTAssertEqual(field.value as? String, "ကဥ.")
+        app.buttons["Shift"].tap()
+        XCTAssertNil(app.buttons["key.ဥ"].value)
+        XCTAssertEqual(app.buttons["key.။"].value as? String, "Hold for .")
+        app.buttons["Shift"].tap()
+        app.buttons["Show symbols"].tap()
+        XCTAssertNil(app.buttons["key.."].value)
+        app.buttons["Show letters"].tap()
+        XCTAssertEqual(ka.value as? String, "Hold for ဥ")
+
+        selectKeyboard("English", in: app)
+        if app.buttons["Shift"].value as? String == "On" { app.buttons["Shift"].tap() }
+        XCTAssertEqual(app.buttons["key.e"].value as? String, "Hold for é")
+        XCTAssertNil(app.buttons["key.b"].value)
+        captureComposition(app, "English key alternative hints")
+        app.buttons["key.e"].press(forDuration: 0.55)
+        app.buttons["Shift"].tap()
+        XCTAssertEqual(app.buttons["key.E"].value as? String, "Hold for É")
+        app.buttons["key.E"].press(forDuration: 0.55)
+        XCTAssertEqual(field.value as? String, "ကဥ.éÉ")
+        toggle("Show Key Alternatives")
+        XCTAssertNil(app.buttons["key.e"].value)
+        toggle("Show Key Alternatives")
+
+        selectKeyboard("Burmese", in: app)
+        if !app.buttons["numberRow.၁"].exists { toggle("Number Row") }
+        XCTAssertEqual(app.buttons["numberRow.၂"].value as? String, "Hold for 2")
+        app.buttons["numberRow.၂"].press(forDuration: 0.55)
+        XCTAssertEqual(field.value as? String, "ကဥ.éÉ2")
+        openEmoji(in: app)
+        app.buttons["emoji.search.query"].tap()
+        XCTAssertEqual(ka.value as? String, "Hold for ဥ")
+        ka.press(forDuration: 0.55)
+        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "ဥ")
+        app.buttons["emoji.search.done"].tap()
+        XCTAssertEqual(field.value as? String, "ကဥ.éÉ2")
+        app.terminate()
+        app.launch()
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        XCTAssertEqual(ka.value as? String, "Hold for ဥ")
+        XCTAssertEqual(app.buttons["numberRow.၂"].value as? String, "Hold for 2")
+        captureComposition(app, "Burmese hints with number row")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
+        XCTAssertEqual(ka.value as? String, "Hold for ဥ")
+        let landscapeImage = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        landscapeImage.name = "Landscape key alternative hints"
+        landscapeImage.lifetime = .keepAlways
+        add(landscapeImage)
+    }
+
     func testBurmesePunctuationHolds() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -38,6 +38,7 @@ The practice app’s **Keyboard ထည့်ရန်** guide shows setup first,
 - Hold Space and drag to move the caret. Double-tap Space after a word in ordinary text to end the sentence. English adapts punctuation and action keys to the field. Email and URL fields use literal spaces. Numeric fields start on symbols when iOS allows the extension.
 - Hold the punctuation key with the smiley and lift to open emoji. Browse or search in either language. Hold an emoji for skin tones. Tap **Done** in search to return to typing.
 - In Burmese, hold `။` and release for English period `.`. Slide left for comma `,`, then `? ! : ;`. Tap still enters `။`.
+- Enable **Show Key Alternatives** in the MBoard menu to see a small hint for each key’s default hold result, such as `ဥ` on `က` or `é` on `e`. It starts off and applies to both languages.
 - Tap the MBoard logo for **Auto-Capitalization**, **Word Suggestions**, **Haptic Feedback**, **Number Row** and language-specific **Typing Tips**. The keyboard follows the system appearance.
 - On supported iPhones, tap **MBoard** in the iOS Keyboards list and enable **Allow Full Access** for haptics. **Every Keypress** is the default. Choose **Alternates Only** for a tick when the character menu opens, or **Off** for silence. Typing, suggestions and emoji work with Full Access off. [Full Access and privacy](PRIVACY.md#optional-full-access-for-haptic-feedback)
 
