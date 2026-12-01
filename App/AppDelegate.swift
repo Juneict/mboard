@@ -228,10 +228,34 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         switch rows[indexPath.row] {
         case .instruction(let text):
             cell.selectionStyle = .none
+            // TextKit measures every wrapped line, including Burmese fallback
+            // glyphs and emoji. UIListContentView can under-measure this copy.
+            let instruction = UITextView()
+            instruction.isEditable = false
+            instruction.isSelectable = false
+            instruction.isScrollEnabled = false
+            instruction.backgroundColor = .clear
+            instruction.font = .preferredFont(forTextStyle: .body)
+            instruction.adjustsFontForContentSizeCategory = true
+            instruction.textContainerInset = .zero
+            instruction.textContainer.lineFragmentPadding = 0
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineSpacing = 6
-            content.attributedText = NSAttributedString(string: text, attributes: [.paragraphStyle: paragraph])
-            content.textProperties.numberOfLines = 0
+            instruction.attributedText = NSAttributedString(string: text, attributes: [
+                .font: UIFont.preferredFont(forTextStyle: .body),
+                .foregroundColor: UIColor.label,
+                .paragraphStyle: paragraph
+            ])
+            instruction.accessibilityIdentifier = "setupInstruction.\(indexPath.row)"
+            instruction.translatesAutoresizingMaskIntoConstraints = false
+            cell.contentView.addSubview(instruction)
+            NSLayoutConstraint.activate([
+                instruction.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor, constant: 20),
+                instruction.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor, constant: -20),
+                instruction.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 12),
+                instruction.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -12)
+            ])
+            return cell
         case .link(let title, let id, _):
             content.text = title
             cell.accessibilityIdentifier = id

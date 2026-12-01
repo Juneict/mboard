@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.3 (build 15)
+## 0.1.3 (build 16)
+
+- The practice screen's setup guide now measures all wrapped Burmese, English and emoji text, preserving the end of the language-switch instruction and supporting larger text sizes.
 
 - Keyboard settings, typing tips and the keyboard privacy policy now use a centered column on wide iPad windows, matching the practice screen’s 760-point width limit.
 

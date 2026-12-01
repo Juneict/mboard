@@ -835,20 +835,29 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(path.exists)
         XCTAssertFalse(table.staticTexts["Mboard ထည့်ရန်"].exists)
         let heading = table.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Keyboard ထည့်ရန်")).firstMatch
-        let instruction = table.staticTexts["Settings → General → Keyboard → Keyboards ထဲက Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။"]
+        let instruction = table.textViews["setupInstruction.0"]
         XCTAssertTrue(instruction.exists)
         XCTAssertLessThan(heading.frame.midY, instruction.frame.minY)
         XCTAssertFalse(table.staticTexts["Haptic Feedback သုံးချင်ရင်"].exists)
-        let languageTip = table.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'စာရိုက်တဲ့အခါ 🌐'")).firstMatch
-        let haptics = table.cells.containing(.staticText, identifier: "Haptic Feedback သုံးလိုပါက Keyboards စာရင်းထဲက MBoard ကို ထပ်နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။").element
+        let languageTip = table.textViews["setupInstruction.\(UIDevice.current.userInterfaceIdiom == .phone ? 2 : 1)"]
+        let haptics = table.textViews["setupInstruction.1"]
         if UIDevice.current.userInterfaceIdiom == .phone {
             XCTAssertLessThanOrEqual(instruction.frame.maxY, haptics.frame.minY)
             XCTAssertLessThanOrEqual(haptics.frame.maxY, languageTip.frame.minY)
         } else {
-            XCTAssertFalse(haptics.exists)
+            XCTAssertFalse(table.textViews["setupInstruction.2"].exists)
         }
         XCTAssertLessThan(instruction.frame.midY, languageTip.frame.midY)
         XCTAssertLessThan(languageTip.frame.midY, settingsLink.frame.midY)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 6
+        XCTAssertEqual(languageTip.value as? String, "စာရိုက်တဲ့အခါ 🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ English နဲ့ မြန်မာ ပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်က “abc” ဒါမှမဟုတ် “ကခ” ကို နှိပ်ပါ။")
+        let guideText = NSAttributedString(string: languageTip.value as? String ?? "", attributes: [
+            .font: UIFont.preferredFont(forTextStyle: .body), .paragraphStyle: paragraph
+        ])
+        let guideHeight = guideText.boundingRect(with: CGSize(width: languageTip.frame.width, height: .greatestFiniteMagnitude),
+                                               options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height
+        XCTAssertGreaterThanOrEqual(languageTip.frame.height, ceil(guideHeight), "The entire wrapped guide must fit.")
         XCTAssertEqual(table.staticTexts.matching(identifier: "Settings ဖွင့်ရန်").count, 1)
         table.swipeUp()
         let version = table.staticTexts["setupVersion"]
@@ -859,6 +868,34 @@ final class TypingTests: XCTestCase {
         table.cells["privacyPolicy"].tap()
         XCTAssertTrue(app.navigationBars["Privacy Policy"].exists)
         XCTAssertTrue(app.textViews["privacyPolicyText"].isHittable)
+    }
+
+    func testPracticeGuideFitsAtAccessibilityTextSize() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let table = app.tables.firstMatch
+        let guide = table.textViews["setupInstruction.\(UIDevice.current.userInterfaceIdiom == .phone ? 2 : 1)"]
+        for _ in 0..<8 where !guide.isHittable { table.swipeUp() }
+        XCTAssertTrue(guide.exists)
+        XCTAssertTrue((guide.value as? String ?? "").hasSuffix("ကို နှိပ်ပါ။"))
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 6
+        let largeFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith:
+            UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge))
+        let text = NSAttributedString(string: guide.value as? String ?? "", attributes: [
+            .font: largeFont, .paragraphStyle: paragraph
+        ])
+        let requiredHeight = text.boundingRect(with: CGSize(width: guide.frame.width, height: .greatestFiniteMagnitude),
+                                              options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height
+        XCTAssertGreaterThan(guide.frame.height, 150, "Larger text must increase the guide's height.")
+        XCTAssertGreaterThanOrEqual(guide.frame.height, ceil(requiredHeight))
+        let settings = table.cells["openSettings"]
+        for _ in 0..<8 where !settings.isHittable { table.swipeUp() }
+        XCTAssertTrue(settings.isHittable, "The end of the guide must remain reachable by scrolling.")
+        XCTAssertLessThanOrEqual(guide.frame.maxY, settings.frame.minY)
+        captureComposition(app, "Full guide at accessibility text size")
     }
 
     func testSetupShortcutOpensSettings() {

@@ -6,7 +6,7 @@ MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhon
 
 **[Download MBoard on the App Store](https://apps.apple.com/app/id6839504034)** · Requires iOS or iPadOS 16 or later.
 
-This source tree builds **0.1.3 (build 15)**. See the [changelog](CHANGELOG.md) for features by version.
+This source tree builds **0.1.3 (build 16)**. See the [changelog](CHANGELOG.md) for features by version.
 
 <p>
   <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="Burmese keyboard in system light mode"></a>
