@@ -132,6 +132,12 @@ final class KeyboardViewController: UIInputViewController {
     private var language = Language(rawValue: UserDefaults.standard.string(forKey: "language") ?? "") ?? .burmese
     private var capitalizationStyle = CapitalizationStyle(defaults: .standard)
     private var wordSuggestions = UserDefaults.standard.object(forKey: "wordSuggestions") as? Bool ?? true
+    private var autoTextReplacement = UserDefaults.standard.bool(forKey: TextReplacements.automaticPreferenceKey)
+    private var automaticReplacement = AutomaticTextReplacement()
+    private var automaticUndoProbe: HostContext?
+    private var automaticUndoTask: Task<Void, Never>?
+    private var automaticUndoReturn: (() -> Void)?
+    private var afterAutomaticUndo: [(document: UUID?, action: () -> Void)] = []
     private var manualShiftContext: HostContext?
     private var caseChoice: EnglishCaseChoice?
     private var shift = false
@@ -283,7 +289,10 @@ final class KeyboardViewController: UIInputViewController {
         hideButton.setPreferredSymbolConfiguration(.init(pointSize: 14, weight: .regular), forImageIn: .normal)
         hideButton.tintColor = KeyColors.ink
         hideButton.accessibilityLabel = "Hide Keyboard"
-        hideButton.addAction(UIAction { [weak self] _ in self?.dismissKeyboard() }, for: .touchUpInside)
+        hideButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if !deferDuringAutomaticUndo({ [weak self] in self?.dismissKeyboard() }) { dismissKeyboard() }
+        }, for: .touchUpInside)
         primaryLanguage = language.rawValue
         configureSettingsMenu()
         rebuild()
@@ -299,6 +308,9 @@ final class KeyboardViewController: UIInputViewController {
             typingHistory = EnglishTypingHistory()
             deferredSpace = DeferredEnglishSpace()
         }
+        autoTextReplacement = UserDefaults.standard.bool(forKey: TextReplacements.automaticPreferenceKey)
+        automaticReplacement = AutomaticTextReplacement()
+        automaticUndoProbe = nil
         let savedNumberRow = UserDefaults.standard.bool(forKey: "numberRow")
         if numberRow != savedNumberRow {
             numberRow = savedNumberRow
@@ -320,17 +332,17 @@ final class KeyboardViewController: UIInputViewController {
     private func refreshTextReplacements() {
         let request = UUID()
         lexiconRequest = request
-        textReplacements = TextReplacements()
+        if !wordSuggestions && !autoTextReplacement { textReplacements = TextReplacements() }
         updateSuggestions(force: true)
-        guard wordSuggestions else { return }
+        guard wordSuggestions || autoTextReplacement else { return }
         requestSupplementaryLexicon { [weak self] lexicon in
             Task { @MainActor [weak self] in
-                guard let self, self.lexiconRequest == request, self.wordSuggestions else { return }
+                guard let self, self.lexiconRequest == request, self.wordSuggestions || self.autoTextReplacement else { return }
                 let entries = lexicon.entries.map {
                     TextReplacements.Entry(input: $0.userInput, replacement: $0.documentText)
                 }
                 let replacements = await Task.detached(priority: .utility) { TextReplacements(entries) }.value
-                guard self.lexiconRequest == request, self.wordSuggestions else { return }
+                guard self.lexiconRequest == request, self.wordSuggestions || self.autoTextReplacement else { return }
                 self.textReplacements = replacements
                 // Do not replace a target while a finger is tracking it. The
                 // refreshed lexicon will be used on the next input/context change.
@@ -371,8 +383,15 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        automaticUndoTask?.cancel()
+        automaticUndoReturn?()
+        automaticUndoReturn = nil
+        automaticUndoTask = nil
+        afterAutomaticUndo.removeAll()
         lexiconRequest = nil
         textReplacements = TextReplacements()
+        automaticReplacement = AutomaticTextReplacement()
+        automaticUndoProbe = nil
         caseChoice = nil
         finishTypingHistory()
         capsLockDocument = nil
@@ -403,6 +422,15 @@ final class KeyboardViewController: UIInputViewController {
             updateSuggestions()
             configureSettingsMenu()
         }
+        let replacements = UIAction(title: "Auto Text Replacement", state: autoTextReplacement ? .on : .off) { [weak self] _ in
+            guard let self else { return }
+            autoTextReplacement.toggle()
+            automaticReplacement = AutomaticTextReplacement()
+            automaticUndoProbe = nil
+            UserDefaults.standard.set(autoTextReplacement, forKey: TextReplacements.automaticPreferenceKey)
+            refreshTextReplacements()
+            configureSettingsMenu()
+        }
         let numbers = UIAction(title: "Number Row", state: numberRow ? .on : .off) { [weak self] _ in
             guard let self else { return }
             numberRow.toggle()
@@ -425,7 +453,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
         let settings = UIMenu(title: "Keyboard Settings", options: .displayInline,
-                              children: [capitalization, suggestions, haptics, numbers, alternatives, learned])
+                              children: [capitalization, suggestions, replacements, haptics, numbers, alternatives, learned])
         let tips = UIAction(title: language == .burmese ? "Burmese Typing" : "English Typing") { [weak self] _ in
             guard let self else { return }
             showKeyboardPanel(KeyboardTipsView(language: language))
@@ -472,6 +500,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func showKeyboardPanel(_ panel: KeyboardPanelView) {
+        if deferDuringAutomaticUndo({ [weak self] in self?.showKeyboardPanel(panel) }) { return }
+        cancelAutomaticUndo()
         guard keyboardPanel == nil else { return }
         closeEmoji()
         cancelGestures()
@@ -540,6 +570,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func switchLanguage() {
+        if deferDuringAutomaticUndo({ [weak self] in self?.switchLanguage() }) { return }
+        cancelAutomaticUndo()
         finishTypingHistory()
         capsLockDocument = nil
         deferredSpace = DeferredEnglishSpace()
@@ -584,7 +616,7 @@ final class KeyboardViewController: UIInputViewController {
         let button = KeyButton(title: title, symbol: symbol, modifier: true)
         button.addAction(UIAction { [weak self] _ in
             self?.playKeyFeedback()
-            action()
+            if self?.deferDuringAutomaticUndo(action) != true { action() }
         }, for: .touchUpInside)
         return button
     }
@@ -665,6 +697,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     @objc private func tapEnglishShift(_ button: KeyButton, event: UIEvent?) {
+        if deferDuringAutomaticUndo({ [weak self] in self?.tapEnglishShift(button, event: event) }) { return }
         // UIKit counts consecutive taps on this key. A single tap takes effect immediately.
         let taps = event?.touches(for: button)?.first?.tapCount ?? 1
         setEnglishShift(lock: taps == 2 && capsLockDocument == nil)
@@ -944,6 +977,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func openEmoji() {
+        if deferDuringAutomaticUndo({ [weak self] in self?.openEmoji() }) { return }
+        cancelAutomaticUndo()
         caseChoice = nil
         finishTypingHistory()
         deferredSpace = DeferredEnglishSpace()
@@ -1041,7 +1076,109 @@ final class KeyboardViewController: UIInputViewController {
         editor.finish(in: editHost)
     }
 
+    private func cancelAutomaticUndo() {
+        automaticUndoProbe = nil
+        automaticReplacement.cancelUndo()
+    }
+
+    private func deferDuringAutomaticUndo(_ action: @escaping () -> Void) -> Bool {
+        guard automaticUndoTask != nil else { return false }
+        afterAutomaticUndo.append((automaticUndoProbe?.document, action))
+        return true
+    }
+
+    private func requestAutomaticUndoConfirmation() {
+        // WebKit may keep echoing an unclipped insertion through the proxy.
+        // Refresh it with a short caret round trip before trusting bulk undo.
+        let caret = editHost.context
+        let forward: Bool
+        if let next = caret.after?.first {
+            guard next.utf16.count == 1 else {
+                cancelAutomaticUndo()
+                deleteFromHost(afterProbe: true)
+                return
+            }
+            forward = true
+        } else { forward = false }
+        editHost.moveCaret(byUTF16: forward ? 1 : -1)
+        automaticUndoProbe = editHost.context
+        automaticUndoReturn = { [weak self] in
+            guard let self, let document = caret.document,
+                  editHost.context.document == document, editHost.context.selection?.isEmpty != false else { return }
+            if forward {
+                let current = editHost.context
+                guard current != caret, current.before?.last == caret.after?.first,
+                      current.matchesCaret(in: caret, before: current.before ?? "", after: String((caret.after ?? "").dropFirst()))
+                else { return }
+            }
+            // Invert the same request: UIKit counts UTF-16 units and WebKit
+            // can count whole characters. No Unicode correction is needed for
+            // a round trip, including when the host hides its right context.
+            editHost.moveCaret(byUTF16: forward ? -1 : 1)
+        }
+        automaticUndoTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            guard !Task.isCancelled, let self else { return }
+            let probe = editHost.context
+            guard probe.document == caret.document, probe.selection?.isEmpty != false else {
+                finishAutomaticUndoProbe()
+                return
+            }
+            let refreshed: Bool
+            if forward {
+                refreshed = probe != caret && probe.before?.last == caret.after?.first
+                    && probe.matchesCaret(in: caret, before: probe.before ?? "", after: String((caret.after ?? "").dropFirst()))
+                // A rejected/unreadable forward move must not become a new
+                // backward move, including while dismissing the extension.
+                guard refreshed else { finishAutomaticUndoProbe(); return }
+            } else {
+                // A different right boundary means the host moved elsewhere.
+                if (probe.after ?? "").count > 1 { finishAutomaticUndoProbe(); return }
+                refreshed = probe.after?.isEmpty == false
+            }
+            automaticUndoReturn?()
+            automaticUndoReturn = nil
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            guard !Task.isCancelled else { return }
+            let restored = editHost.context
+            guard restored.matchesCaret(in: caret, before: restored.before ?? "", after: caret.after ?? "") else {
+                finishAutomaticUndoProbe()
+                return
+            }
+            automaticReplacement.observe(restored)
+            if refreshed { automaticReplacement.confirmUndo(at: restored) }
+            else { automaticReplacement.cancelUndo() }
+            automaticUndoProbe = nil
+            deleteFromHost(afterProbe: true)
+            finishAutomaticUndoProbe(applyQueuedInput: true)
+        }
+    }
+
+    private func finishAutomaticUndoProbe(applyQueuedInput: Bool = false) {
+        automaticUndoTask = nil
+        automaticUndoProbe = nil
+        automaticUndoReturn = nil
+        automaticReplacement.cancelUndo()
+        textDidChange(nil)
+        let actions = afterAutomaticUndo
+        afterAutomaticUndo.removeAll()
+        guard applyQueuedInput else { return }
+        for pending in actions {
+            let context = editHost.context
+            guard viewIfLoaded?.window != nil, let document = pending.document,
+                  context.document == document, context.selection?.isEmpty != false else { break }
+            pending.action()
+        }
+    }
+
+    private func isAutomaticUndoProbe(_ context: HostContext) -> Bool {
+        guard let probe = automaticUndoProbe else { return false }
+        return context.matchesCaret(in: probe, before: probe.before ?? "", after: probe.after ?? "")
+    }
+
     private func insert(_ value: String) {
+        if deferDuringAutomaticUndo({ [weak self] in self?.insert(value) }) { return }
+        cancelAutomaticUndo()
         playKeyFeedback()
         endEmojiSearchIfHostChanged()
         doubleSpace = DoubleSpaceShortcut()
@@ -1071,6 +1208,8 @@ final class KeyboardViewController: UIInputViewController {
         switch gesture.state {
         case .began:
             guard !isSearchingEmoji, let document = HostContext.identifier(textDocumentProxy) else { return }
+            automaticReplacement = AutomaticTextReplacement()
+            automaticUndoProbe = nil
             finishTypingHistory()
             cancelGestures()
             deferredSpace = DeferredEnglishSpace()
@@ -1126,6 +1265,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func tapSpace() {
+        if deferDuringAutomaticUndo({ [weak self] in self?.tapSpace() }) { return }
         endEmojiSearchIfHostChanged()
         deferredSpace = DeferredEnglishSpace()
         if isSearchingEmoji {
@@ -1133,6 +1273,21 @@ final class KeyboardViewController: UIInputViewController {
         } else {
             finishComposition()
             let proxy = textDocumentProxy
+            let context = HostContext(proxy)
+            if autoTextReplacement, allowsAutomaticWordSpacing,
+               automaticReplacement.permitsExpansion(at: context),
+               caseChoice?.action(at: context) != .keepSpelling,
+               let expansion = automaticReplacement.expand(textReplacements.matches(at: context), at: context, in: editHost) {
+                settleWord?.cancel()
+                typingHistory = EnglishTypingHistory()
+                caseChoice = nil
+                doubleSpace = DoubleSpaceShortcut()
+                _ = doubleSpace.separator(for: language, at: expansion.beforeSpace)
+                returnToLettersAfterSeparator()
+                didType()
+                return
+            }
+            cancelAutomaticUndo()
             let edit = capitalizePronoun(before: " ", at: HostContext(proxy))
             if (language == .burmese || fieldLayout.usesSentenceShortcuts),
                let separator = doubleSpace.separator(for: language, at: edit.context) {
@@ -1159,6 +1314,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     @objc private func tapReturn() {
+        if deferDuringAutomaticUndo({ [weak self] in self?.tapReturn() }) { return }
         endEmojiSearchIfHostChanged()
         guard canReturn else { return }
         let dismissAfterSearch = !isSearchingEmoji && textDocumentProxy.returnKeyType == .search
@@ -1208,6 +1364,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func insertHostText(_ value: String, applyingWordSpacing: Bool = false) {
+        cancelAutomaticUndo()
         doubleSpace = DoubleSpaceShortcut()
         finishComposition()
         let context = HostContext(textDocumentProxy)
@@ -1271,6 +1428,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func didType() {
+        automaticReplacement.observe(suggestionContext)
         updateReturnAvailability()
         manualShiftContext = nil
         if language == .english { updateEnglishShift() }
@@ -1282,6 +1440,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func backspace() {
+        if deferDuringAutomaticUndo({ [weak self] in self?.backspace() }) { return }
         endEmojiSearchIfHostChanged()
         doubleSpace = DoubleSpaceShortcut()
         if isSearchingEmoji {
@@ -1291,9 +1450,23 @@ final class KeyboardViewController: UIInputViewController {
         deleteFromHost()
     }
 
-    private func deleteFromHost() {
+    private func deleteFromHost(afterProbe: Bool = false) {
+        if !autoTextReplacement || !allowsAutomaticWordSpacing { cancelAutomaticUndo() }
+        if !afterProbe, automaticReplacement.canUndo(at: editHost.context) {
+            requestAutomaticUndoConfirmation()
+            return
+        }
         deferredSpace = DeferredEnglishSpace()
         manualShiftContext = nil
+        if case .handled(let restored) = automaticReplacement.undoExpansion(in: editHost) {
+            settleWord?.cancel()
+            typingHistory = EnglishTypingHistory()
+            caseChoice = restored ? EnglishCaseChoice(action: .keepSpelling, caret: editHost.context) : nil
+            updateReturnAvailability()
+            updateEnglishShift()
+            updateSuggestions(force: true)
+            return
+        }
         let before = editHost.context
         let lastChoice = caseChoice
         caseChoice = nil
@@ -1317,7 +1490,12 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func accept(_ candidate: Completion, context: HostContext, from button: UIButton) {
+        if deferDuringAutomaticUndo({ [weak self, weak button] in
+            guard let self, let button else { return }
+            accept(candidate, context: context, from: button)
+        }) { return }
         guard suggestionContext == context else { return }
+        cancelAutomaticUndo()
         // Updating the editor can immediately remove the tapped button.
         let slot = button.convert(button.bounds, to: board)
         deferredSpace = DeferredEnglishSpace()
@@ -1350,6 +1528,7 @@ final class KeyboardViewController: UIInputViewController {
         let result = HostContext(textDocumentProxy)
         let accepted = candidate.confirmed(from: context, to: result)
         if accepted {
+            automaticReplacement.keep(at: result)
             caseChoice = nil
             if candidate.keepsSpelling {
                 caseChoice = EnglishCaseChoice(action: .keepSpelling, caret: result)
@@ -1527,6 +1706,8 @@ final class KeyboardViewController: UIInputViewController {
         // to the document, even when its before/after context has not changed.
         if isSearchingEmoji, !isInsertingEmoji { closeEmoji() }
         let context = HostContext(textDocumentProxy)
+        if automaticUndoTask != nil || isAutomaticUndoProbe(context) { return }
+        automaticReplacement.observe(context)
         if caseChoice?.caret != context { caseChoice = nil }
         typingHistory.observe(context)
         deferredSpace.observe(context)
@@ -1542,6 +1723,8 @@ final class KeyboardViewController: UIInputViewController {
         // existing caret (including an empty field), without changing its context.
         if isSearchingEmoji, !isInsertingEmoji { closeEmoji() }
         let context = HostContext(textDocumentProxy)
+        if automaticUndoTask != nil || isAutomaticUndoProbe(context) { return }
+        automaticReplacement.observe(context)
         if caseChoice?.caret != context { caseChoice = nil }
         typingHistory.observe(context)
         deferredSpace.observe(context)

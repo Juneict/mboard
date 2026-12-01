@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
-
-- Use existing iOS Text Replacement shortcuts through the suggestion bar in either language. Complete shortcut matches appear before dictionary suggestions; tap to insert the saved expansion or choose the quoted shortcut to keep it. Space preserves your typing. Replacements work offline without Full Access, follow Word Suggestions and sensitive-field restrictions, and do not train learned-word history.
-
 ## 0.1.3 (build 15)
+
+- Enable **Auto Text Replacement** to expand a complete, unambiguous iOS shortcut on Space in either language, independently of Word Suggestions. It starts off. Immediate Backspace restores a verifiable expansion to its original shortcut, with the next Space keeping it literal. Quoted spellings and accepted suggestions are respected, and double-Space uses the expanded text. Punctuation and Return do not trigger expansion.
+
+- Use existing iOS Text Replacement shortcuts through the suggestion bar in either language. Complete shortcut matches appear before dictionary suggestions; tap to insert the saved expansion or choose the quoted shortcut to keep it. With automatic expansion off, Space preserves your typing. Replacements work offline without Full Access, follow Word Suggestions and sensitive-field restrictions, and do not train learned-word history.
 
 - Type `= % < > [ ] { } \ |` directly on the first symbols page in both languages. Both the English language-switch and symbol-to-letters keys read **abc**. **÷×** opens the remaining symbols, including `≤ ≥ ≠ ± … —`, with `= % [ ]` still available alongside them. **?123** and **?၁၂၃** open numbers and symbols from letters and return to the first symbols page from the second.
 

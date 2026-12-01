@@ -3,6 +3,7 @@ import Foundation
 /// An in-memory projection of the system's mixed supplementary lexicon. UIKit
 /// does not identify which entries came from Text Replacement in Settings.
 struct TextReplacements {
+    static let automaticPreferenceKey = "autoTextReplacement"
     struct Entry: Hashable {
         let input: String
         let replacement: String
@@ -50,6 +51,85 @@ struct TextReplacements {
             }.prefix(2))
         }
         return []
+    }
+}
+
+/// One automatic edit and one explicit choice at a verified caret. Neither is
+/// persisted or fed into personal learning.
+struct AutomaticTextReplacement {
+    private struct Undo {
+        let match: TextReplacementMatch
+        let caret: HostContext
+        var confirmed = false
+
+        func applies(at context: HostContext) -> Bool {
+            guard let left = caret.before, context.before?.hasSuffix(match.replacement + " ") == true else { return false }
+            return context.matchesCaret(in: caret, before: left, after: caret.after ?? "")
+        }
+    }
+    struct Expansion {
+        let beforeSpace: HostContext
+    }
+    enum UndoResult { case unavailable, handled(restored: Bool) }
+    private var undo: Undo?
+    private var kept: HostContext?
+
+    mutating func observe(_ context: HostContext) {
+        if undo?.applies(at: context) != true { undo = nil }
+        if kept != context { kept = nil }
+    }
+
+    mutating func cancelUndo() { undo = nil }
+
+    func canUndo(at context: HostContext) -> Bool { undo?.applies(at: context) == true }
+
+    /// Confirm only after a refreshed host read, not the proxy's optimistic
+    /// snapshot immediately following insertText.
+    mutating func confirmUndo(at context: HostContext) {
+        guard undo?.applies(at: context) == true else { undo = nil; return }
+        undo?.confirmed = true
+    }
+
+    mutating func keep(at context: HostContext) {
+        undo = nil
+        kept = context
+    }
+
+    func permitsExpansion(at context: HostContext) -> Bool { kept != context }
+
+    @MainActor
+    mutating func expand(_ matches: [TextReplacementMatch], at original: HostContext,
+                         in host: BurmeseEditHost) -> Expansion? {
+        observe(original)
+        undo = nil
+        // An ambiguous system pair needs an explicit suggestion tap.
+        guard kept != original, matches.count == 1, let match = matches.first,
+              match.replace(at: original, in: host) else { return nil }
+        let beforeSpace = host.context
+        host.insert(" ")
+        let result = host.context
+        if result.matchesCaret(in: beforeSpace, before: (beforeSpace.before ?? "") + " ", after: beforeSpace.after ?? "") {
+            undo = Undo(match: match, caret: result)
+        }
+        return Expansion(beforeSpace: beforeSpace)
+    }
+
+    @MainActor
+    mutating func undoExpansion(in host: BurmeseEditHost) -> UndoResult {
+        let before = host.context
+        guard let undo, undo.confirmed, undo.applies(at: before) else { self.undo = nil; return .unavailable }
+        self.undo = nil
+        // Verify the first deletion separately. A host that exposes a clipped
+        // expansion must not turn one Backspace into speculative bulk deletion.
+        host.deleteBackward()
+        let after = host.context
+        guard let left = before.before,
+              after.matchesCaret(in: before, before: String(left.dropLast()), after: before.after ?? ""),
+              after.before?.hasSuffix(undo.match.replacement) == true else { return .handled(restored: false) }
+        let reverse = TextReplacementMatch(input: undo.match.replacement, replacement: undo.match.input)
+        let restored = reverse.replace(at: after, in: host)
+        if restored { kept = host.context }
+        return .handled(restored: restored)
     }
 }
 

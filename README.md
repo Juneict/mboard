@@ -46,7 +46,7 @@ The practice app’s **Keyboard ထည့်ရန်** guide shows setup first,
 
 iOS uses its system keyboard in secure fields and in apps that require it.
 
-Development builds also offer complete iOS **Text Replacement** shortcuts as suggestions in either language. Tap the expansion to insert it; Space keeps the shortcut. This follows **Word Suggestions** and works without Full Access. Manage shortcuts in iOS Settings; changes are requested when the keyboard reopens, subject to the lexicon iOS supplies. Host fields can truncate expansions to their own length limits.
+Version 0.1.3 also offers complete iOS **Text Replacement** shortcuts as suggestions in either language. Tap the expansion to insert it. Enable the separate **Auto Text Replacement** setting to expand complete, unambiguous shortcuts on Space; it starts off. Immediate Backspace can restore the shortcut, and the next Space keeps that occurrence literal. **Word Suggestions** controls the suggestion bar separately. Both features work without Full Access. Manage shortcuts in iOS Settings; changes are requested when the keyboard reopens, subject to the lexicon iOS supplies. Host fields can truncate expansions to their own length limits.
 
 ## Build from source
 

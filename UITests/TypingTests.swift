@@ -2,12 +2,9 @@ import Network
 import XCTest
 
 final class TypingTests: XCTestCase {
-    func testSystemTextReplacementSuggestions() throws {
-        continueAfterFailure = false
+    private func installTextReplacementFixtures(_ fixtures: [(String, String)]) {
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.terminate()
-        let shortcut = "mbtrq"
-        let phrase = "MBoard replacement 🥰"
         func openReplacements() {
             settings.activate()
             if settings.buttons["Save"].exists { settings.navigationBars.firstMatch.buttons.firstMatch.tap() }
@@ -27,9 +24,7 @@ final class TypingTests: XCTestCase {
             XCTAssertTrue(settings.navigationBars["Text Replacement"].waitForExistence(timeout: 8), settings.debugDescription)
         }
         openReplacements()
-        let burmeseShortcut = "ကခဂ"
-        let burmesePhrase = "MBoard မြန်မာ 🥰"
-        for (input, output) in [(shortcut, phrase), (burmeseShortcut, burmesePhrase)] {
+        for (input, output) in fixtures {
             // Clean up only this fixture's entries after an interrupted run.
             let previousRow = settings.cells.containing(.staticText, identifier: output).firstMatch
             while previousRow.exists {
@@ -61,12 +56,40 @@ final class TypingTests: XCTestCase {
                 }
             }
         }
+    }
+
+    @discardableResult
+    private func setMenuChoice(_ title: String, enabled: Bool, in app: XCUIApplication) -> Bool {
+        app.buttons["MBoard Menu"].tap()
+        let choice = app.buttons[title]
+        let previous = choice.isSelected
+        // Choosing a row dismisses the menu without moving the host's caret.
+        choice.tap()
+        if previous == enabled {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons[title].tap()
+        }
+        return previous
+    }
+
+    func testSystemTextReplacementSuggestions() throws {
+        continueAfterFailure = false
+        let shortcut = "mbtrq", phrase = "MBoard replacement 🥰"
+        let burmeseShortcut = "ကခဂ", burmesePhrase = "MBoard မြန်မာ 🥰"
+        installTextReplacementFixtures([(shortcut, phrase), (burmeseShortcut, burmesePhrase)])
 
         let app = XCUIApplication()
         app.launch()
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("English", in: app)
+        let oldAutomatic = setMenuChoice("Auto Text Replacement", enabled: false, in: app)
+        addTeardownBlock {
+            app.activate()
+            field.tap()
+            self.selectKeyboard("English", in: app)
+            self.setMenuChoice("Auto Text Replacement", enabled: oldAutomatic, in: app)
+        }
         func typeShortcut() {
             for key in shortcut {
                 app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(key))).firstMatch.tap()
@@ -129,6 +152,19 @@ final class TypingTests: XCTestCase {
         app.buttons["Word Suggestions"].tap()
         XCTAssertTrue(expansion.waitForExistence(timeout: 5))
 
+        app.buttons["Space"].tap()
+        setMenuChoice("Auto Text Replacement", enabled: true, in: app)
+        app.buttons["Switch to Burmese"].tap()
+        for key in ["က", "ခ", "ဂ"] { app.buttons["key." + key].tap() }
+        let beforeBurmeseExpansion = try XCTUnwrap(field.value as? String)
+        app.buttons["Space"].tap()
+        XCTAssertTrue((field.value as? String)?.hasSuffix(burmesePhrase + " ") == true)
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, beforeBurmeseExpansion)
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, beforeBurmeseExpansion + " ")
+        setMenuChoice("Auto Text Replacement", enabled: false, in: app)
+
         let html = """
         <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
         <style>input,textarea{font:22px system-ui;width:90%;padding:10px;margin:15px 0}</style>
@@ -175,6 +211,208 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(limited.value as? String, "MBoar")
         XCTAssertEqual(webField.value as? String, burmesePhrase)
         captureComposition(safari, "Length-limited host clips replacement")
+    }
+
+    func testAutomaticTextReplacementInteractions() throws {
+        continueAfterFailure = false
+        let shortcut = "mbaut", phrase = "MBoard automatic phrase"
+        installTextReplacementFixtures([(shortcut, phrase), ("mbdsp", "MBoard double space"), ("hello", "MBoard greeting")])
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        let oldAutomatic = setMenuChoice("Auto Text Replacement", enabled: true, in: app)
+        let oldSuggestions = setMenuChoice("Word Suggestions", enabled: true, in: app)
+        addTeardownBlock {
+            app.activate()
+            field.tap()
+            self.selectKeyboard("English", in: app)
+            self.setMenuChoice("Auto Text Replacement", enabled: oldAutomatic, in: app)
+            self.setMenuChoice("Word Suggestions", enabled: oldSuggestions, in: app)
+        }
+        func type(_ word: String, in host: XCUIApplication) {
+            for key in word {
+                host.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(key))).firstMatch.tap()
+            }
+        }
+        type(shortcut, in: app)
+        XCTAssertTrue(app.buttons["completion." + phrase].waitForExistence(timeout: 5))
+        let original = try XCTUnwrap(field.value as? String)
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, phrase + " ")
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, original)
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, original + " ")
+
+        // Direct punctuation and Return preserve the typed shortcut.
+        type(shortcut, in: app)
+        app.buttons["key." + "."].tap()
+        XCTAssertTrue((field.value as? String)?.lowercased().hasSuffix(shortcut + ".") == true)
+        app.buttons["Space"].tap()
+        type(shortcut, in: app)
+        app.buttons["Return"].firstMatch.tap()
+        XCTAssertTrue((field.value as? String)?.lowercased().hasSuffix(shortcut + "\n") == true)
+
+        type("mbdsp", in: app)
+        app.buttons["Space"].tap(withNumberOfTaps: 2, numberOfTouches: 1)
+        XCTAssertTrue((field.value as? String)?.hasSuffix("MBoard double space. ") == true)
+        type("mbdsp", in: app)
+        app.buttons["Switch to Burmese"].tap()
+        app.buttons["Space"].tap(withNumberOfTaps: 2, numberOfTouches: 1)
+        XCTAssertTrue((field.value as? String)?.hasSuffix("MBoard double space။ ") == true)
+        app.buttons["Switch to English"].tap()
+
+        // Auto expansion is independent of visible suggestions and learning.
+        setMenuChoice("Word Suggestions", enabled: false, in: app)
+        type(shortcut, in: app)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'completion.'")).firstMatch.exists)
+        let beforeWithoutSuggestions = try XCTUnwrap(field.value as? String)
+        app.buttons["Space"].tap()
+        XCTAssertTrue((field.value as? String)?.hasSuffix(phrase + " ") == true)
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, beforeWithoutSuggestions)
+        app.buttons["Space"].tap()
+        type(shortcut, in: app)
+        app.buttons["Space"].tap()
+        let afterExpansion = try XCTUnwrap(field.value as? String)
+        type("x", in: app)
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, afterExpansion)
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, String(afterExpansion.dropLast()))
+        app.buttons["Space"].tap()
+        setMenuChoice("Word Suggestions", enabled: true, in: app)
+
+        // Both a quoted keep choice and an accepted dictionary word veto auto expansion.
+        type(shortcut, in: app)
+        let keep = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "completion." + shortcut)).firstMatch
+        XCTAssertTrue(keep.waitForExistence(timeout: 3))
+        keep.tap()
+        let kept = try XCTUnwrap(field.value as? String)
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, kept + " ")
+        type("hel", in: app)
+        let hello = app.buttons.matching(NSPredicate(format: "identifier =[c] 'completion.hello'")).firstMatch
+        XCTAssertTrue(hello.waitForExistence(timeout: 4))
+        hello.tap()
+        let chosenWord = try XCTUnwrap(field.value as? String)
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, chosenWord + " ")
+
+        type(shortcut, in: app)
+        app.buttons["Space"].tap()
+        let beforeLanguageSwitch = try XCTUnwrap(field.value as? String)
+        app.buttons["Switch to Burmese"].tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, String(beforeLanguageSwitch.dropLast()))
+        app.buttons["Switch to English"].tap()
+        let beforeSearch = try XCTUnwrap(field.value as? String)
+        openEmoji(in: app)
+        app.buttons["emoji.search.query"].tap()
+        type(shortcut, in: app)
+        app.buttons["Space"].tap()
+        XCTAssertEqual((app.buttons["emoji.search.query"].value as? String)?.lowercased(), shortcut + " ")
+        XCTAssertEqual(field.value as? String, beforeSearch)
+        app.buttons["emoji.search.done"].tap()
+
+        // The saved auto preference reloads in another instance and stays disabled
+        // for restricted field types, including manually chosen numeric letters.
+        for keyboardType in [UIKeyboardType.emailAddress, .numbersAndPunctuation] {
+            app.terminate()
+            app.launchEnvironment["MBOARD_TEST_KEYBOARD_TYPE"] = String(keyboardType.rawValue)
+            app.launch()
+            field.tap()
+            selectKeyboard("English", in: app)
+            if app.buttons["Show letters"].exists { app.buttons["Show letters"].tap() }
+            type(shortcut, in: app)
+            app.buttons["Space"].tap()
+            XCTAssertEqual((field.value as? String)?.lowercased(), shortcut + " ")
+        }
+        app.launchEnvironment.removeValue(forKey: "MBOARD_TEST_KEYBOARD_TYPE")
+        app.terminate()
+        app.launch()
+        field.tap()
+        selectKeyboard("English", in: app)
+        type(shortcut, in: app)
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, phrase + " ")
+
+        let html = """
+        <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>input,textarea{font:22px system-ui;width:90%;padding:10px;margin:15px 0}</style>
+        <textarea aria-label="Automatic replacement" onclick="this.setSelectionRange(this.value.length,this.value.length)">PRE \(shortcut)</textarea>
+        <textarea aria-label="Automatic replacement before punctuation" onclick="this.setSelectionRange(this.value.length-1,this.value.length-1)">PRE \(shortcut)!</textarea>
+        <textarea id="fixed" aria-label="Caret-constrained automatic replacement" onclick="this.setSelectionRange(this.value.length-1,this.value.length-1)">PRE \(shortcut)!</textarea>
+        <input aria-label="Limited automatic replacement" maxlength="9" value="PRE \(shortcut)" onclick="this.setSelectionRange(this.value.length,this.value.length)">
+        <script>
+        document.addEventListener('selectionchange', () => {
+            const field = document.getElementById('fixed');
+            if (document.activeElement === field && field.value.endsWith(' !') && field.selectionStart === field.value.length) {
+                field.setSelectionRange(field.value.length - 1, field.value.length - 1);
+            }
+        });
+        </script>
+        """
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let listener = try NWListener(using: parameters)
+        let queue = DispatchQueue(label: "Automatic replacement form")
+        let ready = expectation(description: "Automatic replacement form is available")
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { _, _, _, error in
+                guard error == nil else { connection.cancel(); return }
+                let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n" + html
+                connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        listener.start(queue: queue)
+        addTeardownBlock { listener.cancel() }
+        wait(for: [ready], timeout: 5)
+        let port = try XCTUnwrap(listener.port)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:\(port.rawValue)/")))
+        let web = safari.textViews["Automatic replacement"]
+        XCTAssertTrue(web.waitForExistence(timeout: 10))
+        web.tap()
+        selectKeyboard("English", in: safari)
+        XCTAssertTrue(safari.buttons["completion." + phrase].waitForExistence(timeout: 5))
+        safari.buttons["Space"].tap()
+        XCTAssertEqual(web.value as? String, "PRE " + phrase + " ")
+        safari.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(web.value as? String, "PRE " + shortcut)
+
+        let beforePunctuation = safari.textViews["Automatic replacement before punctuation"]
+        beforePunctuation.tap()
+        XCTAssertTrue(safari.buttons["completion." + phrase].waitForExistence(timeout: 5))
+        safari.buttons["Space"].tap()
+        XCTAssertEqual(beforePunctuation.value as? String, "PRE " + phrase + " !")
+        safari.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(beforePunctuation.value as? String, "PRE " + shortcut + "!")
+
+        // A host can reject caret movement. Aborting undo must preserve the
+        // insertion point so the following ordinary Delete removes the Space.
+        let constrained = safari.textViews["Caret-constrained automatic replacement"]
+        constrained.tap()
+        XCTAssertTrue(safari.buttons["completion." + phrase].waitForExistence(timeout: 5))
+        safari.buttons["Space"].tap()
+        XCTAssertEqual(constrained.value as? String, "PRE " + phrase + " !")
+        safari.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(constrained.value as? String, "PRE " + phrase + " !")
+        safari.buttons["Delete"].firstMatch.tap()
+        XCTAssertEqual(constrained.value as? String, "PRE " + phrase + "!")
+
+        let limited = safari.textFields["Limited automatic replacement"]
+        limited.tap()
+        XCTAssertTrue(safari.buttons["completion." + phrase].waitForExistence(timeout: 5))
+        safari.buttons["Space"].tap()
+        XCTAssertEqual(limited.value as? String, "PRE MBoar")
+        safari.buttons["Delete"].firstMatch.tap()
+        let limitedResult = try XCTUnwrap(limited.value as? String)
+        XCTAssertTrue(["PRE " + shortcut, "PRE MBoa"].contains(limitedResult), "Backspace must restore the shortcut or delete one character without damaging the prefix: " + limitedResult)
     }
 
     private func captureComposition(_ app: XCUIApplication, _ name: String) {

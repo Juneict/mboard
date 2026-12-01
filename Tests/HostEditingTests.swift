@@ -90,6 +90,147 @@ private final class EditingHost: BurmeseEditHost {
 }
 
 final class HostEditingTests: XCTestCase {
+    @MainActor func testAutomaticUndoRequiresFreshHostConfirmation() {
+        let host = EditingHost("PRE omw")
+        var automatic = AutomaticTextReplacement()
+        let match = TextReplacementMatch(input: "omw", replacement: "On my way")
+        XCTAssertNotNil(automatic.expand([match], at: host.context, in: host))
+        let deletions = host.deletions
+        guard case .unavailable = automatic.undoExpansion(in: host) else { return XCTFail() }
+        XCTAssertEqual(host.deletions, deletions)
+        XCTAssertEqual(host.text, "PRE On my way ")
+    }
+
+    @MainActor func testAutomaticUndoRejectsAClippedConfirmationEvenIfTheProxyLaterReplaysItsProjection() {
+        let host = EditingHost("PRE omw")
+        var automatic = AutomaticTextReplacement()
+        let match = TextReplacementMatch(input: "omw", replacement: "On my way")
+        XCTAssertNotNil(automatic.expand([match], at: host.context, in: host))
+        let projected = host.context
+        host.left = "PRE On my"
+        automatic.confirmUndo(at: host.context)
+        host.cachedContext = projected
+        let deletions = host.deletions
+        guard case .unavailable = automatic.undoExpansion(in: host) else { return XCTFail() }
+        XCTAssertEqual(host.deletions, deletions)
+        XCTAssertEqual(host.text, "PRE On my")
+    }
+
+    @MainActor func testFailedAutomaticUndoReconfirmationRevokesEarlierConfirmation() {
+        let host = EditingHost("PRE omw")
+        var automatic = AutomaticTextReplacement()
+        let match = TextReplacementMatch(input: "omw", replacement: "On my way")
+        XCTAssertNotNil(automatic.expand([match], at: host.context, in: host))
+        automatic.confirmUndo(at: host.context)
+        let projected = host.context
+        host.left = "PRE On my"
+        automatic.confirmUndo(at: host.context)
+        host.cachedContext = projected
+        let deletions = host.deletions
+        guard case .unavailable = automatic.undoExpansion(in: host) else { return XCTFail() }
+        XCTAssertEqual(host.deletions, deletions)
+        XCTAssertEqual(host.text, "PRE On my")
+    }
+
+    @MainActor func testAutomaticTextReplacementAndUndoPreserveScriptsCaseAndNeighbors() {
+        for scalarDeletion in [false, true] {
+            for (source, target) in [("Omw", "On my way"), ("addr1", "123 Example Street"),
+                                      ("ကို", "မင်္ဂလာပါ 🥰"), ("family", "👨‍👩‍👧‍👦"),
+                                      ("မဂ", "Hello မြန်မာ"), ("sig", "Regards\nName")] {
+                let host = EditingHost("ရှေ့ " + source, right: ", နောက်")
+                host.deletesScalar = scalarDeletion
+                var automatic = AutomaticTextReplacement()
+                let match = TextReplacementMatch(input: source, replacement: target)
+                XCTAssertNotNil(automatic.expand([match], at: host.context, in: host))
+                XCTAssertEqual(host.text, "ရှေ့ " + target + " , နောက်")
+                automatic.confirmUndo(at: host.context)
+                guard case .handled(let restored) = automatic.undoExpansion(in: host) else { return XCTFail("Undo was unavailable") }
+                XCTAssertTrue(restored)
+                XCTAssertEqual(host.left, "ရှေ့ " + source)
+                XCTAssertEqual(host.right, ", နောက်")
+                XCTAssertNil(automatic.expand([match], at: host.context, in: host), "Undo must keep this occurrence literal")
+                XCTAssertEqual(host.text, "ရှေ့ " + source + ", နောက်")
+            }
+        }
+    }
+
+    @MainActor func testAutomaticReplacementCooperatesWithDoubleSpace() {
+        for language in [Language.english, .burmese] {
+            let host = EditingHost("omw")
+            host.nilAtEmptyEdges = true
+            var automatic = AutomaticTextReplacement()
+            let match = TextReplacementMatch(input: "omw", replacement: "See you")
+            guard let expansion = automatic.expand([match], at: host.context, in: host) else { return XCTFail() }
+            var doubleSpace = DoubleSpaceShortcut()
+            let now = Date()
+            XCTAssertNil(doubleSpace.separator(for: language, at: expansion.beforeSpace, now: now))
+            let separator = doubleSpace.separator(for: language, at: host.context, now: now.addingTimeInterval(0.2))
+            XCTAssertEqual(separator, language == .english ? ". " : "။ ")
+            host.deleteBackward()
+            host.insert(separator!)
+            automatic.observe(host.context)
+            guard case .unavailable = automatic.undoExpansion(in: host) else { return XCTFail("Double-Space ends the undo transaction") }
+            XCTAssertEqual(host.text, "See you" + separator!)
+        }
+    }
+
+    @MainActor func testAutomaticReplacementRequiresOneChoiceAndHonorsExplicitKeeping() {
+        let host = EditingHost("sig")
+        let first = TextReplacementMatch(input: "sig", replacement: "first")
+        let second = TextReplacementMatch(input: "sig", replacement: "second")
+        var automatic = AutomaticTextReplacement()
+        XCTAssertNil(automatic.expand([first, second], at: host.context, in: host))
+        XCTAssertEqual(host.deletions, 0)
+        automatic.keep(at: host.context)
+        XCTAssertNil(automatic.expand([first], at: host.context, in: host))
+        host.insert(" sig")
+        automatic.observe(host.context)
+        XCTAssertNotNil(automatic.expand([first], at: host.context, in: host))
+        XCTAssertEqual(host.text, "sig first ")
+    }
+
+    @MainActor func testAutomaticUndoInvalidatesForTypingSelectionsDocumentsAndCursorChanges() {
+        for change in ["type", "selection", "field", "cursor", "command"] {
+            let host = EditingHost("omw", right: "!")
+            var automatic = AutomaticTextReplacement()
+            let match = TextReplacementMatch(input: "omw", replacement: "On my way")
+            XCTAssertNotNil(automatic.expand([match], at: host.context, in: host))
+            automatic.confirmUndo(at: host.context)
+            switch change {
+            case "type": host.insert("x")
+            case "selection": host.selected = "selected"
+            case "field": host.document = UUID()
+            case "cursor": host.moveCaret(byUTF16: -2)
+            default: automatic.cancelUndo()
+            }
+            let unchanged = host.text, deletions = host.deletions
+            automatic.observe(host.context)
+            guard case .unavailable = automatic.undoExpansion(in: host) else { return XCTFail(change) }
+            XCTAssertEqual(host.text, unchanged)
+            XCTAssertEqual(host.deletions, deletions)
+        }
+    }
+
+    @MainActor func testAutomaticReplacementHandlesObservableHostLimitsAndUnavailableUndo() {
+        let match = TextReplacementMatch(input: "omw", replacement: "On my way")
+        let rejected = EditingHost("omw")
+        rejected.rejectedInput = match.replacement
+        var automatic = AutomaticTextReplacement()
+        XCTAssertNil(automatic.expand([match], at: rejected.context, in: rejected))
+        XCTAssertEqual(rejected.text, "omw")
+        let clipped = EditingHost("omw")
+        clipped.maximumLength = 4
+        XCTAssertNil(automatic.expand([match], at: clipped.context, in: clipped))
+        XCTAssertEqual(clipped.text, "omw")
+
+        let smallWindow = EditingHost("omw")
+        XCTAssertNotNil(automatic.expand([match], at: smallWindow.context, in: smallWindow))
+        automatic.confirmUndo(at: smallWindow.context)
+        smallWindow.limit = 3
+        guard case .unavailable = automatic.undoExpansion(in: smallWindow) else { return XCTFail() }
+        XCTAssertEqual(smallWindow.text, "On my way ")
+    }
+
     @MainActor func testTextReplacementAtUIKitDocumentEdges() {
         for right in ["", "!", " next"] {
             for input in ["Omw", "ကို"] {
