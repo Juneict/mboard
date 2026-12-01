@@ -62,6 +62,10 @@ final class KeyButton: UIButton {
     private let modifier: Bool
     private var keyScale: CGFloat = 1
     private var numberLabelMetrics: (height: CGFloat, offset: CGFloat, inkHeight: CGFloat)?
+    private var characterLabelMetrics: GlyphMetrics?
+    private static let burmeseCharacterReference = (KeyboardLayout.base.flatMap { $0 }
+        + KeyboardLayout.shifted.flatMap { $0 } + KeyboardLayout.topHolds.flatMap { $0 }).joined(separator: " ")
+    private static var characterMetricsBySize: [CGFloat: GlyphMetrics] = [:]
     private var emojiShortcut: UIImageView?
     private var alternativeHint: UILabel?
     private var hintMetrics: GlyphMetrics?
@@ -133,7 +137,7 @@ final class KeyButton: UIButton {
         NotificationCenter.default.addObserver(self, selector: #selector(updateFill),
                                               name: UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
                                               object: nil)
-        updateNumberLabelMetrics()
+        updatePrimaryLabelMetrics()
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         setContentHuggingPriority(.defaultLow, for: .horizontal)
         updateFill()
@@ -152,7 +156,7 @@ final class KeyButton: UIButton {
         keyLabel.font = Self.labelFont(for: title, size: (modifier ? 16 : 23) * keyScale,
                                       myanmarScale: 0.91)
         accessibilityLabel = title
-        updateNumberLabelMetrics()
+        updatePrimaryLabelMetrics()
         updateHintMetrics()
         setNeedsLayout()
     }
@@ -162,7 +166,7 @@ final class KeyButton: UIButton {
         keyScale = scale
         keyLabel.font = Self.labelFont(for: keyTitle ?? "", size: (modifier ? 16 : 23) * scale,
                                       myanmarScale: 0.91)
-        updateNumberLabelMetrics()
+        updatePrimaryLabelMetrics()
         setPreferredSymbolConfiguration(.init(pointSize: 17 * scale, weight: .medium), forImageIn: .normal)
         if let face = emojiShortcut {
             face.image = UIImage(systemName: "face.smiling", withConfiguration:
@@ -208,7 +212,16 @@ final class KeyButton: UIButton {
         return .systemFont(ofSize: isMyanmar ? (size * myanmarScale).rounded() : size)
     }
 
-    private func updateNumberLabelMetrics() {
+    private func updatePrimaryLabelMetrics() {
+        characterLabelMetrics = nil
+        if !modifier, let title = keyTitle,
+           title.unicodeScalars.contains(where: { (0x1000...0x109F).contains($0.value) }) {
+            let font = keyLabel.font!
+            let metrics = Self.characterMetricsBySize[font.pointSize]
+                ?? GlyphMetrics(Self.burmeseCharacterReference, font: font)
+            Self.characterMetricsBySize[font.pointSize] = metrics
+            characterLabelMetrics = metrics
+        }
         guard let title = keyTitle, !title.isEmpty,
               title.unicodeScalars.allSatisfy({ (0x1040...0x1049).contains($0.value) }) else {
             numberLabelMetrics = nil
@@ -248,6 +261,14 @@ final class KeyButton: UIButton {
                 ? max(label.minimumScaleFactor, min(1, bounds.height / metrics.height)) : 1
             label.frame = CGRect(x: label.frame.minX, y: (bounds.height - height) / 2 + metrics.offset * scale,
                                  width: label.frame.width, height: height)
+            label.transform = CGAffineTransform(scaleX: scale, y: scale)
+        } else if alternativeHint == nil, let metrics = characterLabelMetrics, bounds.height < 36 * keyScale {
+            // Fit compact keys against the whole character set, preserving a
+            // shared natural baseline rather than centering each glyph's ink.
+            let scale = min(1, max(1, bounds.height - 2 * keyScale) / max(1, metrics.inkHeight))
+            label.bounds = CGRect(x: 0, y: 0, width: bounds.width / scale,
+                                  height: max(bounds.height, metrics.height))
+            label.center = CGPoint(x: bounds.midX, y: bounds.midY + metrics.offset * scale)
             label.transform = CGAffineTransform(scaleX: scale, y: scale)
         }
         if let face = emojiShortcut {

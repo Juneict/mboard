@@ -206,23 +206,22 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(KeyboardLayout.numberKeys(.english, punctuation: true).map(\.text).joined(), "!@#$%^&*()")
     }
 
-    func testBurmeseShiftDoesNotRepeatTheDedicatedNumberRow() {
+    func testBurmeseNumberRowShiftOffersCharactersAndSymbols() {
         let base = KeyboardLayout.letters(.burmese, shift: false, numberRow: true)
         let shifted = KeyboardLayout.letters(.burmese, shift: true, numberRow: true)
         XCTAssertEqual(shifted.map(\.count), [10, 10, 10, 8])
-        XCTAssertEqual(shifted[0].map(\.text), KeyboardLayout.base[0])
+        XCTAssertEqual(shifted[0].map(\.text), ["ဍ္ဎ", "ကျပ်", "ဋ္ဌ", "င်္", "ေါ", "ဩ", "ၒ", "ၔ", "ၐ", "၏"])
         for (key, original) in zip(shifted[0], base[0]) {
-            XCTAssertEqual(key.alternatives, original.alternatives)
-            XCTAssertEqual(key.defaultIndex, original.defaultIndex)
+            XCTAssertEqual(key.text, original.alternatives.first ?? original.text)
+            XCTAssertTrue(key.alternatives.isEmpty)
         }
         XCTAssertEqual(Array(shifted.dropFirst()).map { $0.map(\.text) },
                        Array(KeyboardLayout.shifted.dropFirst()))
-        let digits = KeyboardLayout.numberKeys(.burmese, punctuation: false)
-        let keys = digits + shifted.flatMap { $0 }
-        for digit in digits {
-            XCTAssertEqual(keys.filter { $0.text == digit.text }.count, 1)
-        }
-        XCTAssertEqual(KeyboardLayout.letters(.burmese, shift: true)[0].map(\.text), KeyboardLayout.shifted[0])
+        let numbers = KeyboardLayout.numberKeys(.burmese, punctuation: true)
+        XCTAssertEqual(numbers.map(\.text).joined(), "!@#$%^&*()")
+        XCTAssertTrue(numbers.allSatisfy { $0.alternatives.isEmpty })
+        XCTAssertFalse((numbers + shifted.flatMap { $0 }).contains { $0.text.contains(where: \.isNumber) })
+        XCTAssertEqual(KeyboardLayout.letters(.burmese, shift: true).map { $0.map(\.text) }, KeyboardLayout.shifted)
         for shift in [false, true] {
             XCTAssertEqual(KeyboardLayout.letters(.english, shift: shift, numberRow: true).map { $0.map(\.text) },
                            KeyboardLayout.letters(.english, shift: shift).map { $0.map(\.text) })

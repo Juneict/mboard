@@ -331,12 +331,13 @@ enum KeyboardLayout {
     ]
 
     static func numberKeys(_ language: Language, punctuation: Bool) -> [LetterKey] {
+        if punctuation { return "!@#$%^&*()".map { LetterKey(String($0)) } }
         if language == .burmese {
             return zip(shifted[0], "1234567890").map { myanmar, ascii in
                 LetterKey(myanmar, alternatives: [String(ascii)])
             }
         }
-        return (punctuation ? "!@#$%^&*()" : "1234567890").map { LetterKey(String($0)) }
+        return "1234567890".map { LetterKey(String($0)) }
     }
 
     private static func englishKey(_ char: Character, shift: Bool) -> LetterKey {
@@ -370,9 +371,12 @@ enum KeyboardLayout {
         }
         return base.enumerated().map { row, letters in
             letters.enumerated().map { col, letter in
-                // The dedicated row already supplies digits. Keep the top
-                // character row and its holds available instead of repeating them.
-                if shift && (row != 0 || !numberRow) { return LetterKey(shifted[row][col]) }
+                if shift {
+                    // Dedicated digits free the top character row for its
+                    // default hold results. A key without an alternate stays put.
+                    if row == 0 && numberRow { return LetterKey(topHolds[col].first ?? letter) }
+                    return LetterKey(shifted[row][col])
+                }
                 let existing = row == 0 ? topHolds[col] : [shifted[row][col]]
                 let additions = additionalBurmeseHolds[letter] ?? []
                 return LetterKey(letter, alternatives: existing + additions)
@@ -381,8 +385,9 @@ enum KeyboardLayout {
     }
 
     static func symbols(_ language: Language, second: Bool) -> [[LetterKey]] {
-        let rows = second ? ["~`|•√π÷×§∆", "£¢€¥^°={}\\", "%©®™✓[]"]
+        var rows = second ? ["~`±•√π÷×§∆", "£¢€¥^°=≠…—", "%©®™✓[]"]
                           : [language == .burmese ? "၁၂၃၄၅၆၇၈၉၀" : "1234567890", "@#$_&-+()/", "*\"':;!?"]
+        if !second { rows.insert("=%<>[]{}\\|", at: 2) }
         return rows.map { $0.map { LetterKey(String($0)) } }
     }
 }

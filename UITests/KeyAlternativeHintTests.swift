@@ -7,7 +7,7 @@ import XCTest
 final class KeyAlternativeHintTests: XCTestCase {
     /// Render labels separately on a padded, transparent surface. Checking the
     /// pixels catches fallback-glyph clipping that UILabel.frame cannot reveal.
-    private func ink(of label: UILabel, in key: KeyButton) throws -> CGRect {
+    private func ink(of label: UILabel, in key: KeyButton, minimumAlpha: UInt8 = 0) throws -> CGRect {
         let labels = key.subviews.compactMap { $0 as? UILabel }
         let hidden = labels.map(\.isHidden)
         labels.forEach { $0.isHidden = $0 !== label }
@@ -25,7 +25,9 @@ final class KeyAlternativeHintTests: XCTestCase {
         let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         var minX = width, minY = height, maxX = -1, maxY = -1
         for y in 0..<height {
-            for x in 0..<width where bytes[(y * width + x) * 4 + 3] > 32 {
+            // Muted, scaled hints have faint antialiased dotted-circle pixels,
+            // especially at iPad's 2× backing scale. They still belong to the glyph.
+            for x in 0..<width where bytes[(y * width + x) * 4 + 3] > minimumAlpha {
                 minX = min(minX, x); maxX = max(maxX, x)
                 minY = min(minY, y); maxY = max(maxY, y)
             }
@@ -59,15 +61,48 @@ final class KeyAlternativeHintTests: XCTestCase {
                 let hint = try ink(of: XCTUnwrap(labels.last), in: key)
                 XCTAssertTrue(key.bounds.insetBy(dx: -0.5, dy: -0.5).contains(main), description)
                 XCTAssertTrue(key.bounds.contains(hint), description)
-                XCTAssertFalse(main.intersects(hint), description)
+                if main.intersects(hint) {
+                    // Faint antialiasing fringes may meet without the visible
+                    // characters overlapping. Use solid ink for that distinction.
+                    let visibleMain = try ink(of: XCTUnwrap(labels.first), in: key, minimumAlpha: 32)
+                    let visibleHint = try ink(of: XCTUnwrap(labels.last), in: key, minimumAlpha: 32)
+                    XCTAssertFalse(visibleMain.intersects(visibleHint), description)
+                }
                 for (label, rendered) in zip(labels, [main, hint]) {
                     let line = CTLineCreateWithAttributedString(NSAttributedString(string: label.text ?? "",
                                                                                   attributes: [.font: label.font!]))
                     let fullInk = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-                    XCTAssertEqual(rendered.width, fullInk.width * label.transform.a, accuracy: 1.1, description)
-                    XCTAssertEqual(rendered.height, fullInk.height * label.transform.d, accuracy: 1.1, description)
+                    // Keep the clipping lower bound strict. Native backing-scale
+                    // rasterization plus this 3× export can add a faint outer halo.
+                    XCTAssertGreaterThanOrEqual(rendered.width, fullInk.width * label.transform.a - 1.1, description)
+                    XCTAssertLessThanOrEqual(rendered.width, fullInk.width * label.transform.a + 2, description)
+                    XCTAssertGreaterThanOrEqual(rendered.height, fullInk.height * label.transform.d - 1.1, description)
+                    XCTAssertLessThanOrEqual(rendered.height, fullInk.height * label.transform.d + 2, description)
                 }
             }
+        }
+    }
+
+    func testShiftedBurmesePrimaryGlyphsFitCompactKeys() throws {
+        let letters = KeyboardLayout.letters(.burmese, shift: false).flatMap { $0 }
+            + KeyboardLayout.letters(.burmese, shift: true, numberRow: true).flatMap { $0 }
+        let samples = letters.map { (LetterKey.label(for: $0.text), false) }
+            + [("?၁၂၃", true), ("ကခ", true), ("abc", true), ("?123", true), ("÷×", true)]
+        for (title, modifier) in samples {
+            let key = KeyButton(title: title, modifier: modifier)
+            key.frame = CGRect(x: 0, y: 0, width: 70, height: 24)
+            key.fill = .clear
+            key.layer.borderWidth = 0
+            key.layer.shadowOpacity = 0
+            key.layoutIfNeeded()
+            let label = try XCTUnwrap(key.subviews.compactMap { $0 as? UILabel }.first)
+            let rendered = try ink(of: label, in: key)
+            XCTAssertTrue(key.bounds.insetBy(dx: -0.5, dy: -0.5).contains(rendered), title)
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: label.text ?? "",
+                                                                          attributes: [.font: label.font!]))
+            let fullInk = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+            XCTAssertGreaterThanOrEqual(rendered.height, fullInk.height * label.transform.d - 1.1, title)
+            XCTAssertLessThanOrEqual(rendered.height, fullInk.height * label.transform.d + 2, title)
         }
     }
 

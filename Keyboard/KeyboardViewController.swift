@@ -602,7 +602,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private var numberRowShowsPunctuation: Bool {
-        shift && manualShiftContext != nil && capsLockDocument == nil
+        if language == .burmese { return shift }
+        return shift && manualShiftContext != nil && capsLockDocument == nil
     }
 
     private func refreshEnglishCase() {
@@ -715,7 +716,7 @@ final class KeyboardViewController: UIInputViewController {
         previousSwitchRequirement = needsInputModeSwitchKey
         currentReturnKey = textDocumentProxy.returnKeyType
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        let digitsLabel = language == .burmese ? "၁၂၃" : "123"
+        let digitsLabel = language == .burmese ? "?၁၂၃" : "?123"
         let letterRows = symbolPage.map { KeyboardLayout.symbols(language, second: $0 == 2) }
             ?? KeyboardLayout.letters(language, shift: shift, numberRow: numberRow)
         if numberRow && symbolPage == nil {
@@ -737,11 +738,12 @@ final class KeyboardViewController: UIInputViewController {
             if i == letterRows.count - 1 {
                 let toggle: KeyButton
                 if let page = symbolPage {
-                    toggle = command(page == 1 ? "=\\<" : digitsLabel) { [weak self] in
+                    toggle = command(page == 1 ? "÷×" : digitsLabel) { [weak self] in
                         self?.doubleSpace = DoubleSpaceShortcut()
                         self?.symbolPage = page == 1 ? 2 : 1
                         self?.rebuild()
                     }
+                    toggle.accessibilityLabel = page == 1 ? "More symbols" : "First symbols"
                 } else if language == .english {
                     toggle = KeyButton(title: "Shift", symbol: shiftSymbol, modifier: true)
                     toggle.addTarget(self, action: #selector(tapEnglishShift(_:event:)), for: .touchUpInside)
@@ -782,7 +784,7 @@ final class KeyboardViewController: UIInputViewController {
             } else { rows.addArrangedSubview(row) }
         }
         let symbols = command(symbolPage == nil ? digitsLabel :
-                                (language == .burmese ? "ကခ" : "ABC")) { [weak self] in
+                                (language == .burmese ? "ကခ" : "abc")) { [weak self] in
             guard let self else { return }
             if self.isSearchingEmoji { self.emojiPicker?.commitQueryComposition() }
             else { self.finishComposition() }
@@ -807,7 +809,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         let punctuation: (leading: String, trailing: LetterKey)
         switch symbolPage {
-        case 2: punctuation = ("<", LetterKey(">"))
+        case 2: punctuation = ("≤", LetterKey("≥"))
         case nil where language == .burmese: punctuation = ("၊", KeyboardLayout.burmesePeriod)
         case nil: punctuation = (isSearchingEmoji ? EnglishFieldLayout.text : fieldLayout).letterPunctuation
         case 1 where language == .english && !isSearchingEmoji:
@@ -976,7 +978,7 @@ final class KeyboardViewController: UIInputViewController {
         if wasSearching {
             capsLockDocument = nil
             manualShiftContext = nil
-            // Emoji is opened from letters, including after an explicit ABC in a numeric field.
+            // Emoji is opened from letters, including after an explicit abc in a numeric field.
             symbolPage = nil
             shift = language == .english && englishShift(for: HostContext(textDocumentProxy))
             rebuild()

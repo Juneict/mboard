@@ -6,7 +6,7 @@ MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhon
 
 **[Download MBoard on the App Store](https://apps.apple.com/app/id6839504034)** · Requires iOS or iPadOS 16 or later.
 
-This source tree builds **0.1.2 (build 14)**. See the [changelog](CHANGELOG.md) for features by version.
+This source tree builds **0.1.3 (build 15)**. See the [changelog](CHANGELOG.md) for features by version.
 
 <p>
   <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="Burmese keyboard in system light mode"></a>
@@ -31,9 +31,11 @@ This source tree builds **0.1.2 (build 14)**. See the [changelog](CHANGELOG.md) 
 
 The practice app’s **Keyboard ထည့်ရန်** guide shows setup first, optional haptics on supported devices second, and the language-switch tip last. **Settings ဖွင့်ရန်** opens the app’s Settings page. Tap outside the practice field or drag the list to hide the keyboard. The installed version appears below Support.
 
-## Typing with MBoard 0.1.2
+## Typing with MBoard 0.1.3
 
 - Tap the blue **abc** or **ကခ** key immediately left of Space to switch languages. Hold a Burmese key for an alternate or slide to choose a compound. Hold an English letter for its accents. Enable **Number Row** in the MBoard menu for digits in either language. Holding a Myanmar digit enters its ASCII equivalent.
+- With **Number Row** on, Burmese **Shift** shows symbols above the top letters’ hold alternatives. English automatic capitals and Caps Lock keep digits; manual one-shot Shift shows symbols.
+- Tap **?123** or **?၁၂၃** for numbers and common symbols, including `= % < > [ ] { } \ |`. **÷×** opens more symbols such as `≤ ≥ ≠ ± … —`. Tap the digit-labeled key to return, or **abc** / **ကခ** for letters.
 - Tap a suggestion to complete a word, correct a spelling, or restore a missing apostrophe. The top suggestion appears in the center. The keyboard learns locally. **Word Suggestions** controls suggestions and new learning. Hold a learned suggestion to forget it, or use **Clear Learned Words → Clear for Both Languages**.
 - Hold Space and drag to move the caret. Double-tap Space after a word in ordinary text to end the sentence. English adapts punctuation and action keys to the field. Email and URL fields use literal spaces. Numeric fields start on symbols when iOS allows the extension.
 - Hold the punctuation key with the smiley and lift to open emoji. Browse or search in either language. Hold an emoji for skin tones. Tap **Done** in search to return to typing.

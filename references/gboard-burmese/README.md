@@ -18,7 +18,7 @@ The [character key map](character-keys.md) lists all 38 character positions, the
 
 Checked again on December 1, 2026 in the Android API 35 emulator with Gboard `14.2.09.629370537-preload-arm64-v8a`. The Number row preference describes QWERTY, QWERTZ and AZERTY layouts. Turning it on adds a digit row above English letters, but Burmese retains four character rows. Burmese Shift replaces its top character row with Myanmar digits, so only one digit row appears.
 
-MBoard intentionally keeps its optional dedicated Burmese number row. When enabled, Shift retains the first character row’s base letters and holds and switches only the lower character rows. When disabled, Shift supplies the original Myanmar digit row. Both modes keep a single digit row at most.
+MBoard intentionally keeps its optional dedicated Burmese number row. When enabled, Shift changes the dedicated digit row to symbols and the first character row to its default hold alternatives; lower rows keep their existing Shift characters. When disabled, Shift supplies the original Myanmar digit row. This Number Row behavior is an MBoard addition rather than an observed Gboard layout.
 
 ## Typing and deletion
 

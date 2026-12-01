@@ -466,8 +466,56 @@ final class TypingTests: XCTestCase {
         let startedEnabled = one.exists
         if startedEnabled { toggleRow() }
         defer {
+            XCUIDevice.shared.orientation = .portrait
             if (one.exists || app.buttons["numberRow.၁"].exists) != startedEnabled { toggleRow() }
         }
+
+        func checkCommonSymbols(burmese: Bool) {
+            let before = field.value as? String
+            for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+                XCUIDevice.shared.orientation = orientation
+                for symbol in "=%<>[]{}\\|" {
+                    let key = app.buttons["key." + String(symbol)]
+                    XCTAssertTrue(key.isHittable)
+                    XCTAssertGreaterThan(key.frame.minY, app.buttons["key.@"].frame.maxY)
+                    XCTAssertLessThan(key.frame.maxY, app.buttons["key.*"].frame.minY)
+                }
+                XCTAssertEqual(app.buttons["key.1"].exists, !burmese)
+                XCTAssertTrue(app.buttons["More symbols"].isHittable)
+                app.buttons["key.%"].tap()
+                XCTAssertEqual(field.value as? String, (before ?? "") + "%")
+                app.buttons["Delete"].tap()
+                XCTAssertEqual(field.value as? String, before)
+                let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                image.name = (burmese ? "Burmese" : "English") + " common symbols row"
+                image.lifetime = .keepAlways
+                add(image)
+            }
+            XCUIDevice.shared.orientation = .portrait
+            app.buttons["More symbols"].tap()
+            XCTAssertTrue(app.buttons["key.~"].isHittable)
+            for kept in "=%[]" { XCTAssertTrue(app.buttons["key." + String(kept)].isHittable) }
+            for removed in "<>{}\\|" { XCTAssertFalse(app.buttons["key." + String(removed)].exists) }
+            for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+                XCUIDevice.shared.orientation = orientation
+                for symbol in "≤≥≠±…—" { XCTAssertTrue(app.buttons["key." + String(symbol)].isHittable) }
+                let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                image.name = (burmese ? "Burmese" : "English") + " more symbols"
+                image.lifetime = .keepAlways
+                add(image)
+            }
+            for symbol in "≤≥≠±…—" { app.buttons["key." + String(symbol)].tap() }
+            XCTAssertEqual(field.value as? String, (before ?? "") + "≤≥≠±…—")
+            for _ in "≤≥≠±…—" { app.buttons["Delete"].tap() }
+            XCTAssertEqual(field.value as? String, before)
+            XCUIDevice.shared.orientation = .portrait
+            app.buttons["First symbols"].tap()
+            XCTAssertTrue(app.buttons["key.%"].isHittable)
+        }
+
+        app.buttons["Show symbols"].tap()
+        checkCommonSymbols(burmese: false)
+        app.buttons["Show letters"].tap()
 
         func english(_ letter: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + letter)).firstMatch
@@ -484,6 +532,9 @@ final class TypingTests: XCTestCase {
         one.tap()
         english("e").press(forDuration: 0.55)
         XCTAssertEqual((field.value as? String)?.lowercased(), "éñçá1é")
+        app.buttons["Show symbols"].tap()
+        checkCommonSymbols(burmese: false)
+        app.buttons["Show letters"].tap()
         app.buttons["Shift"].tap()
         app.buttons["key.!"].tap()
         XCTAssertTrue(one.isHittable)
@@ -503,6 +554,7 @@ final class TypingTests: XCTestCase {
         let spaceWithRowOff = app.buttons["Space"].frame
         app.buttons["Show symbols"].tap()
         XCTAssertEqual(app.buttons["Space"].frame.minY, spaceWithRowOff.minY, accuracy: 1)
+        checkCommonSymbols(burmese: true)
         app.buttons["Show letters"].tap()
         toggleRow()
         for key in ["၁", "၂", "၀", "၀"] { app.buttons["numberRow." + key].tap() }
@@ -514,6 +566,7 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(app.buttons["Space"].frame.minY, original.minY, accuracy: 1)
         XCTAssertFalse(app.buttons["numberRow.၁"].exists)
         XCTAssertTrue(app.buttons["key.၁"].isHittable)
+        checkCommonSymbols(burmese: true)
         app.buttons["Show letters"].tap()
         XCTAssertTrue(app.buttons["numberRow.၁"].isHittable)
     }
@@ -618,19 +671,34 @@ final class TypingTests: XCTestCase {
         func checkShiftedNumberRow() {
             let originalSpace = app.buttons["Space"].frame
             app.buttons["Shift"].tap()
-            for digit in "၁၂၃၄၅၆၇၈၉၀" {
-                XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", String(digit))).count, 1)
+            for symbol in "!@#$%^&*()" {
+                XCTAssertTrue(app.buttons["numberRow." + String(symbol)].isHittable)
             }
-            XCTAssertTrue(app.buttons["key.ဈ"].isHittable)
-            XCTAssertTrue(app.buttons["key.ဝ"].isHittable)
+            XCTAssertFalse(one.exists)
+            XCTAssertFalse(app.buttons["key.ဈ"].exists)
+            XCTAssertFalse(app.buttons["key.ဝ"].exists)
+            for alternate in ["ဍ္ဎ", "ကျပ်", "ဋ္ဌ", "င်္", "ေါ", "ဩ", "ၒ", "ၔ", "ၐ", "၏"] {
+                XCTAssertTrue(app.buttons["key." + alternate].isHittable)
+            }
             XCTAssertTrue(app.buttons["key.ဥ"].isHittable)
             XCTAssertTrue(app.buttons["key.္"].isHittable)
             XCTAssertEqual(app.buttons["Space"].frame.minY, originalSpace.minY, accuracy: 1)
             XCTAssertEqual(app.buttons["Space"].frame.height, originalSpace.height, accuracy: 1)
-            captureComposition(app, "Burmese Shift with one number row")
+            let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            image.name = "Burmese Shift alternatives and symbols"
+            image.lifetime = .keepAlways
+            add(image)
             app.buttons["Shift"].tap()
         }
         checkShiftedNumberRow()
+        app.buttons["Shift"].tap()
+        app.buttons["key.ကျပ်"].tap()
+        XCTAssertEqual(field.value as? String, "ကျပ်")
+        XCTAssertTrue(one.isHittable)
+        app.buttons["Shift"].tap()
+        app.buttons["numberRow.!"].tap()
+        XCTAssertEqual(field.value as? String, "ကျပ်!")
+        XCTAssertTrue(one.isHittable)
         let portrait = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         portrait.name = "Burmese Number Row and emoji shortcut"
         portrait.lifetime = .keepAlways
@@ -641,7 +709,7 @@ final class TypingTests: XCTestCase {
         checkShiftedNumberRow()
         one.tap()
         app.buttons["key.ဝ"].press(forDuration: 0.55)
-        XCTAssertEqual(field.value as? String, "၁ကျပ်")
+        XCTAssertEqual(field.value as? String, "ကျပ်!၁ကျပ်")
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = "Burmese Number Row in landscape"
         attachment.lifetime = .keepAlways
@@ -649,9 +717,13 @@ final class TypingTests: XCTestCase {
         openEmoji(in: app)
         app.buttons["emoji.search.query"].tap()
         checkShiftedNumberRow()
+        app.buttons["Shift"].tap()
+        app.buttons["numberRow.@"].tap()
+        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "@")
+        XCTAssertTrue(one.isHittable)
         one.tap()
-        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "၁")
-        XCTAssertEqual(field.value as? String, "၁ကျပ်")
+        XCTAssertEqual(app.buttons["emoji.search.query"].value as? String, "@၁")
+        XCTAssertEqual(field.value as? String, "ကျပ်!၁ကျပ်")
         app.buttons["emoji.search.done"].tap()
     }
 
@@ -938,6 +1010,63 @@ final class TypingTests: XCTestCase {
         type(" nice " + stem)
         centered(second).tap()
         XCTAssertTrue((field.value as? String)?.hasSuffix("nice " + second) == true)
+    }
+
+    func testEnglishNumberRowDistinguishesAutomaticAndManualShift() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        app.textViews["practice"].tap()
+        selectKeyboard("English", in: app)
+        let startedWithNumbers = app.buttons["key.1"].exists
+        func toggleNumbers() {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons["Number Row"].tap()
+        }
+        func openCapitalization() {
+            app.buttons["MBoard Menu"].tap()
+            app.buttons["Auto-Capitalization"].tap()
+        }
+        openCapitalization()
+        let originalStyle = ["off", "sentenceStarts", "firstEnglishWord", "everyEnglishWord"].first {
+            app.buttons["capitalization." + $0].isSelected
+        } ?? "everyEnglishWord"
+        app.buttons["capitalization.sentenceStarts"].tap()
+        app.buttons["Back to Keyboard"].tap()
+        if !startedWithNumbers { toggleNumbers() }
+        defer {
+            if app.buttons["Switch to Burmese"].exists { app.buttons["Switch to Burmese"].tap() }
+            selectKeyboard("English", in: app)
+            openCapitalization()
+            app.buttons["capitalization." + originalStyle].tap()
+            app.buttons["Back to Keyboard"].tap()
+            if app.buttons["key.1"].exists != startedWithNumbers { toggleNumbers() }
+        }
+        XCTAssertEqual(app.buttons["Shift"].value as? String, "On")
+        XCTAssertTrue(app.buttons["key.Q"].isHittable)
+        XCTAssertTrue(app.buttons["key.1"].isHittable)
+        app.buttons["Shift"].tap()
+        XCTAssertTrue(app.buttons["key.q"].isHittable)
+        app.buttons["key.a"].tap()
+        app.buttons["Shift"].tap()
+        XCTAssertTrue(app.buttons["key.!"].isHittable)
+        app.buttons["key.!"].tap()
+        app.buttons["Space"].tap()
+        app.buttons["Switch to Burmese"].tap()
+        app.buttons["Switch to English"].tap()
+        XCTAssertEqual(app.buttons["Shift"].value as? String, "On")
+        XCTAssertTrue(app.buttons["key.Q"].isHittable)
+        XCTAssertTrue(app.buttons["key.1"].isHittable)
+        app.buttons["key.B"].tap()
+        app.buttons["Shift"].tap()
+        XCTAssertTrue(app.buttons["key.!"].isHittable)
+        app.buttons["Switch to Burmese"].tap()
+        app.buttons["Switch to English"].tap()
+        XCTAssertTrue(app.buttons["key.q"].isHittable)
+        XCTAssertTrue(app.buttons["key.1"].isHittable)
+        app.buttons["Shift"].doubleTap()
+        XCTAssertEqual(app.buttons["Shift"].value as? String, "Caps Lock")
+        XCTAssertTrue(app.buttons["key.1"].isHittable)
     }
 
     func testEnglishDoubleShiftLocksUntilTheNextShiftTap() {

@@ -43,7 +43,7 @@ final class KeyAppearanceTests: XCTestCase {
     func testButtonShapesPreserveKeycapRendering() throws {
         try withButtonShapes { setEnabled in
             for style in [UIUserInterfaceStyle.light, .dark] {
-                for title in ["a", "A", "က", "◌ိ", "၁", "၂", "၆", "ကခ", "123", "English"] {
+                for title in ["a", "A", "က", "◌ိ", "၁", "၂", "၆", "ကခ", "abc", "123", "?123", "?၁၂၃", "English", "÷×", "≤", "≥", "≠", "±", "…", "—"] {
                     let key = KeyButton(title: title)
                     key.frame = CGRect(x: 0, y: 0, width: 64, height: 60)
                     key.overrideUserInterfaceStyle = style

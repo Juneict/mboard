@@ -1,8 +1,14 @@
 # Changelog
 
-## 0.1.2 (build 14)
+## 0.1.3 (build 15)
 
-- Burmese Shift no longer repeats the digit row when **Number Row** is enabled. The top character row keeps its usual letters and holds, with the existing Shift characters on the lower rows.
+- Type `= % < > [ ] { } \ |` directly on the first symbols page in both languages. Both the English language-switch and symbol-to-letters keys read **abc**. **÷×** opens the remaining symbols, including `≤ ≥ ≠ ± … —`, with `= % [ ]` still available alongside them. **?123** and **?၁၂၃** open numbers and symbols from letters and return to the first symbols page from the second.
+
+- With **Number Row** enabled, Burmese Shift shows symbols on the digit row and default hold alternatives on the top character row. Typing returns to base letters and Myanmar digits. With Number Row off, the familiar Shift layout is preserved.
+
+- Tall Burmese Shift characters and compounds now fit within short landscape keys while preserving a shared natural baseline. Portrait sizing is preserved.
+
+## 0.1.2 (build 14)
 
 - Enable **Show Key Alternatives** to display each key’s default hold result in a small corner hint. The optional setting starts off, works in both languages and preserves existing tap and hold behavior.
 
