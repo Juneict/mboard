@@ -1,3 +1,4 @@
+import CoreText
 import UIKit
 
 enum KeyColors {
@@ -56,6 +57,7 @@ final class KeyButton: UIButton {
     var letter: LetterKey?
     private let modifier: Bool
     private var keyScale: CGFloat = 1
+    private var numberLabelMetrics: (height: CGFloat, offset: CGFloat)?
     private var emojiShortcut: UIImageView?
     var fill: UIColor = KeyColors.letter { didSet { updateFill() } }
     override var isHighlighted: Bool { didSet { updateFill() } }
@@ -90,6 +92,7 @@ final class KeyButton: UIButton {
             setTitle(title, for: .normal)
         }
         accessibilityLabel = title
+        updateNumberLabelMetrics()
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         setContentHuggingPriority(.defaultLow, for: .horizontal)
         updateFill()
@@ -101,6 +104,7 @@ final class KeyButton: UIButton {
         keyScale = scale
         titleLabel?.font = Self.labelFont(for: currentTitle ?? "", size: (modifier ? 16 : 23) * scale,
                                          myanmarScale: 0.91)
+        updateNumberLabelMetrics()
         setPreferredSymbolConfiguration(.init(pointSize: 17 * scale, weight: .medium), forImageIn: .normal)
         if let face = emojiShortcut {
             face.image = UIImage(systemName: "face.smiling", withConfiguration:
@@ -115,6 +119,23 @@ final class KeyButton: UIButton {
         return .systemFont(ofSize: isMyanmar ? (size * myanmarScale).rounded() : size)
     }
 
+    private func updateNumberLabelMetrics() {
+        guard let title = currentTitle, !title.isEmpty,
+              title.unicodeScalars.allSatisfy({ (0x1040...0x1049).contains($0.value) }),
+              let font = titleLabel?.font else {
+            numberLabelMetrics = nil
+            return
+        }
+        // Measure the whole digit set so every key shares one natural baseline:
+        // ၂ descends and ၆ ascends. Keep the fallback's full drawing height.
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "၁၂၃၄၅၆၇၈၉၀", attributes: [.font: font]))
+        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
+        let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        numberLabelMetrics = (ceil(max(font.lineHeight, ascent + descent + leading)),
+                              ink.midY - (font.ascender + font.descender) / 2)
+    }
+
     func showEmojiShortcut() {
         let symbol = UIImage(systemName: "face.smiling", withConfiguration:
             UIImage.SymbolConfiguration(pointSize: 15, weight: .medium))
@@ -127,7 +148,18 @@ final class KeyButton: UIButton {
     }
 
     override func layoutSubviews() {
+        if numberLabelMetrics != nil { titleLabel?.transform = .identity }
         super.layoutSubviews()
+        if let metrics = numberLabelMetrics, let label = titleLabel {
+            let height = max(bounds.height, metrics.height)
+            // Preserve the short-key fitting that UIKit applied in landscape
+            // before expanding the label's drawing bounds.
+            let scale = traitCollection.verticalSizeClass == .compact
+                ? max(label.minimumScaleFactor, min(1, bounds.height / metrics.height)) : 1
+            label.frame = CGRect(x: label.frame.minX, y: (bounds.height - height) / 2 + metrics.offset * scale,
+                                 width: label.frame.width, height: height)
+            label.transform = CGAffineTransform(scaleX: scale, y: scale)
+        }
         if let face = emojiShortcut {
             let side = min(15 * keyScale, bounds.width * 0.5, bounds.height * 0.32)
             let top = (bounds.height - side) * 0.22
