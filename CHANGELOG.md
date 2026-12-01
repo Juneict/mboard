@@ -2,6 +2,10 @@
 
 ## 0.1.3 (build 15)
 
+- Burmese key labels are larger: 24 points on phones and up to 31 points on spacious iPads. English labels keep their existing size. Narrow keys fit the full Burmese glyph, including wide Shift characters, without clipping.
+
+- The practice text area adds more space between lines for tall Burmese letters and stacked marks.
+
 - Choose **Short** (default), **Normal** or **Long** under **Long-Press Delay** in the keyboard menu. A brief hold shows the default alternate; keep holding for the full list and slide to choose. The setting also adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations. Normal preserves the original initial hold timings; Delete’s repeat rate stays unchanged.
 
 - Enable **Auto Text Replacement** to expand a complete, unambiguous iOS shortcut on Space in either language, independently of Word Suggestions. It starts off. Immediate Backspace restores a verifiable expansion to its original shortcut, with the next Space keeping it literal. Quoted spellings and accepted suggestions are respected, and double-Space uses the expanded text. Punctuation and Return do not trigger expansion.
@@ -12,7 +16,7 @@
 
 - With **Number Row** enabled, Burmese Shift shows symbols on the digit row and default hold alternatives on the top character row. Typing returns to base letters and Myanmar digits. With Number Row off, the familiar Shift layout is preserved.
 
-- Tall Burmese Shift characters and compounds now fit within short landscape keys while preserving a shared natural baseline. Portrait sizing is preserved.
+- Tall Burmese Shift characters and compounds now fit within short landscape keys while preserving a shared natural baseline.
 
 ## 0.1.2 (build 14)
 

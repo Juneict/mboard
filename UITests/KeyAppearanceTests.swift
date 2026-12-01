@@ -98,7 +98,13 @@ final class KeyAppearanceTests: XCTestCase {
         XCTAssertTrue(key.accessibilityTraits.contains(.button))
         XCTAssertTrue(key.accessibilityTraits.contains(.notEnabled))
         let label = key.subviews.compactMap { $0 as? UILabel }.first
-        XCTAssertEqual(label?.font.pointSize, 27)
+        XCTAssertEqual(label?.font.pointSize, 31)
+        key.setKeyTitle("A")
+        XCTAssertEqual(label?.font.pointSize ?? 0, 23 * 1.3, accuracy: 0.01)
+        key.updateSizing(scale: 1)
+        XCTAssertEqual(label?.font.pointSize, 23)
+        key.setKeyTitle("က")
+        XCTAssertEqual(label?.font.pointSize, 24)
         key.isEnabled = true
         XCTAssertFalse(key.accessibilityTraits.contains(.notEnabled))
         XCTAssertTrue(key.accessibilityTraits.contains(.button))

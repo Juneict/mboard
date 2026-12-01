@@ -48,6 +48,7 @@ final class TypingKeyArea: UIStackView {
 final class KeyButton: UIButton {
     static let columnSpacing: CGFloat = 4
     static let rowSpacing = KeyboardSizing.rowSpacing
+    private static let myanmarCharacterScale: CGFloat = 24.0 / 23.0
 
     // Half a screen point covers rounding between neighboring key frames.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
@@ -63,6 +64,7 @@ final class KeyButton: UIButton {
     private var keyScale: CGFloat = 1
     private var numberLabelMetrics: (height: CGFloat, offset: CGFloat, inkHeight: CGFloat)?
     private var characterLabelMetrics: GlyphMetrics?
+    private var characterGlyphMetrics: GlyphMetrics?
     private static let burmeseCharacterReference = (KeyboardLayout.base.flatMap { $0 }
         + KeyboardLayout.shifted.flatMap { $0 } + KeyboardLayout.topHolds.flatMap { $0 }).joined(separator: " ")
     private static var characterMetricsBySize: [CGFloat: GlyphMetrics] = [:]
@@ -73,6 +75,8 @@ final class KeyButton: UIButton {
 
     private struct GlyphMetrics {
         let width: CGFloat
+        let inkWidth: CGFloat
+        let horizontalOffset: CGFloat
         var height: CGFloat
         var inkHeight: CGFloat
         var offset: CGFloat
@@ -83,6 +87,8 @@ final class KeyButton: UIButton {
             let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
             let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
             self.width = ceil(max(width, ink.maxX))
+            inkWidth = ink.width
+            horizontalOffset = ink.midX - width / 2
             height = ceil(max(font.lineHeight, ascent + descent + leading, ink.height))
             inkHeight = ink.height
             offset = ink.midY - (font.ascender + font.descender) / 2
@@ -115,7 +121,8 @@ final class KeyButton: UIButton {
         layer.shadowRadius = 0.5
         tintColor = KeyColors.ink
         let fontSize: CGFloat = modifier ? 16 : 23
-        keyLabel.font = Self.labelFont(for: title, size: fontSize, myanmarScale: 0.91)
+        keyLabel.font = Self.labelFont(for: title, size: fontSize,
+                                      myanmarScale: modifier ? 0.91 : Self.myanmarCharacterScale)
         keyLabel.textColor = KeyColors.ink
         keyLabel.adjustsFontSizeToFitWidth = true
         keyLabel.minimumScaleFactor = 0.5
@@ -154,7 +161,7 @@ final class KeyButton: UIButton {
     func setKeyTitle(_ title: String) {
         keyLabel.text = title
         keyLabel.font = Self.labelFont(for: title, size: (modifier ? 16 : 23) * keyScale,
-                                      myanmarScale: 0.91)
+                                      myanmarScale: modifier ? 0.91 : Self.myanmarCharacterScale)
         accessibilityLabel = title
         updatePrimaryLabelMetrics()
         updateHintMetrics()
@@ -165,7 +172,7 @@ final class KeyButton: UIButton {
         guard keyScale != scale else { return }
         keyScale = scale
         keyLabel.font = Self.labelFont(for: keyTitle ?? "", size: (modifier ? 16 : 23) * scale,
-                                      myanmarScale: 0.91)
+                                      myanmarScale: modifier ? 0.91 : Self.myanmarCharacterScale)
         updatePrimaryLabelMetrics()
         setPreferredSymbolConfiguration(.init(pointSize: 17 * scale, weight: .medium), forImageIn: .normal)
         if let face = emojiShortcut {
@@ -214,6 +221,7 @@ final class KeyButton: UIButton {
 
     private func updatePrimaryLabelMetrics() {
         characterLabelMetrics = nil
+        characterGlyphMetrics = nil
         if !modifier, let title = keyTitle,
            title.unicodeScalars.contains(where: { (0x1000...0x109F).contains($0.value) }) {
             let font = keyLabel.font!
@@ -221,6 +229,7 @@ final class KeyButton: UIButton {
                 ?? GlyphMetrics(Self.burmeseCharacterReference, font: font)
             Self.characterMetricsBySize[font.pointSize] = metrics
             characterLabelMetrics = metrics
+            characterGlyphMetrics = GlyphMetrics(title, font: font)
         }
         guard let title = keyTitle, !title.isEmpty,
               title.unicodeScalars.allSatisfy({ (0x1040...0x1049).contains($0.value) }) else {
@@ -262,13 +271,15 @@ final class KeyButton: UIButton {
             label.frame = CGRect(x: label.frame.minX, y: (bounds.height - height) / 2 + metrics.offset * scale,
                                  width: label.frame.width, height: height)
             label.transform = CGAffineTransform(scaleX: scale, y: scale)
-        } else if alternativeHint == nil, let metrics = characterLabelMetrics, bounds.height < 36 * keyScale {
-            // Fit compact keys against the whole character set, preserving a
+        } else if alternativeHint == nil, let metrics = characterLabelMetrics, let glyph = characterGlyphMetrics {
+            // Fit keys against the whole character set, preserving a
             // shared natural baseline rather than centering each glyph's ink.
-            let scale = min(1, max(1, bounds.height - 2 * keyScale) / max(1, metrics.inkHeight))
-            label.bounds = CGRect(x: 0, y: 0, width: bounds.width / scale,
+            let scale = min(1, max(1, bounds.height - 2 * keyScale) / max(1, metrics.inkHeight),
+                            max(1, bounds.width - 2 * keyScale) / max(1, glyph.inkWidth))
+            label.bounds = CGRect(x: 0, y: 0, width: glyph.width,
                                   height: max(bounds.height, metrics.height))
-            label.center = CGPoint(x: bounds.midX, y: bounds.midY + metrics.offset * scale)
+            label.center = CGPoint(x: bounds.midX - glyph.horizontalOffset * scale,
+                                   y: bounds.midY + metrics.offset * scale)
             label.transform = CGAffineTransform(scaleX: scale, y: scale)
         }
         if let face = emojiShortcut {

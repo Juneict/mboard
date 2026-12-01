@@ -132,6 +132,8 @@ final class KeyAlternativeHintTests: XCTestCase {
 
     func testAllDefaultHintsKeepTheirFullGlyphsInsideKeys() throws {
         let keys = KeyboardLayout.letters(.burmese, shift: false).flatMap { $0 }
+            + KeyboardLayout.letters(.burmese, shift: true).flatMap { $0 }
+            + KeyboardLayout.letters(.burmese, shift: true, numberRow: true).flatMap { $0 }
             + KeyboardLayout.letters(.english, shift: false).flatMap { $0 }
             + KeyboardLayout.letters(.english, shift: true).flatMap { $0 }
             + KeyboardLayout.numberKeys(.burmese, punctuation: false)
@@ -196,6 +198,35 @@ final class KeyAlternativeHintTests: XCTestCase {
             let fullInk = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
             XCTAssertGreaterThanOrEqual(rendered.height, fullInk.height * label.transform.d - 1.1, title)
             XCTAssertLessThanOrEqual(rendered.height, fullInk.height * label.transform.d + 2, title)
+        }
+    }
+
+    func testBurmesePrimaryGlyphsFitPortraitAndTabletKeys() throws {
+        let letters = KeyboardLayout.letters(.burmese, shift: false).flatMap { $0 }
+            + KeyboardLayout.letters(.burmese, shift: true).flatMap { $0 }
+            + KeyboardLayout.letters(.burmese, shift: true, numberRow: true).flatMap { $0 }
+            + KeyboardLayout.numberKeys(.burmese, punctuation: false)
+        for (width, height, scale) in [(CGFloat(28), CGFloat(41), CGFloat(1)), (39, 43, 1), (95, 60, 1.3)] {
+            for letter in letters {
+                let title = LetterKey.label(for: letter.text)
+                let description = "\(title), \(width) × \(height), scale \(scale)"
+                let key = KeyButton(title: title)
+                key.frame = CGRect(x: 0, y: 0, width: width, height: height)
+                key.updateSizing(scale: scale)
+                key.fill = .clear
+                key.layer.borderWidth = 0
+                key.layer.shadowOpacity = 0
+                key.layoutIfNeeded()
+                let label = try XCTUnwrap(key.subviews.compactMap { $0 as? UILabel }.first)
+                let rendered = try ink(of: label, in: key)
+                XCTAssertTrue(key.bounds.insetBy(dx: -0.5, dy: -0.5).contains(rendered), description)
+                let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: [.font: label.font!]))
+                let fullInk = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+                XCTAssertGreaterThanOrEqual(rendered.width, fullInk.width * label.transform.a - 1.1, description)
+                XCTAssertLessThanOrEqual(rendered.width, fullInk.width * label.transform.a + 2, description)
+                XCTAssertGreaterThanOrEqual(rendered.height, fullInk.height * label.transform.d - 1.1, description)
+                XCTAssertLessThanOrEqual(rendered.height, fullInk.height * label.transform.d + 2, description)
+            }
         }
     }
 

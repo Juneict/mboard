@@ -98,9 +98,17 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             editor.enablesReturnKeyAutomatically = true
         }
         #endif
-        editor.font = .preferredFont(forTextStyle: .title3)
+        let practiceFont = UIFont.preferredFont(forTextStyle: .title3)
+        editor.font = practiceFont
         editor.adjustsFontForContentSizeCategory = true
         editor.textColor = .label
+        let practiceParagraph = NSMutableParagraphStyle()
+        practiceParagraph.lineSpacing = 8
+        editor.typingAttributes = [
+            .font: practiceFont,
+            .foregroundColor: UIColor.label,
+            .paragraphStyle: practiceParagraph
+        ]
         editor.backgroundColor = .clear
         editor.autocorrectionType = .no
         editor.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
