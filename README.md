@@ -6,7 +6,7 @@ MBoard is an offline English and Burmese (မြန်မာ) keyboard for iPhon
 
 **[Download MBoard on the App Store](https://apps.apple.com/app/id6839504034)** · Requires iOS or iPadOS 16 or later.
 
-This source tree builds **0.1.3 (build 16)**. See the [changelog](CHANGELOG.md) for features by version.
+This source tree builds **0.1.4 (build 17)**. See the [changelog](CHANGELOG.md) for features by version.
 
 <p>
   <a href="docs/images/iphone/01-burmese-light.png"><img src="docs/images/iphone/01-burmese-light.png" width="30%" alt="Burmese keyboard in system light mode"></a>
@@ -31,7 +31,7 @@ This source tree builds **0.1.3 (build 16)**. See the [changelog](CHANGELOG.md) 
 
 The practice app’s **Keyboard ထည့်ရန်** guide shows setup first, optional haptics on supported devices second, and the language-switch tip last. **Settings ဖွင့်ရန်** opens the app’s Settings page. Tap outside the practice field or drag the list to hide the keyboard. The installed version appears below Support.
 
-## Typing with MBoard 0.1.3
+## Typing with MBoard
 
 - Tap the blue **abc** or **ကခ** key immediately left of Space to switch languages. Hold a Burmese key for an alternate or slide to choose a compound. Hold an English letter for its accents. To use two quick taps for the default alternate, choose **Double-tap နဲ့ အစားထိုးအက္ခရာရွေး → အသုံးပြုမည်** in Keyboard Preferences. For example, double-tap **က** for **ဥ**. Pause between taps to repeat the letter, or hold to see more choices. Choose **၁၂၃ ဂဏန်းတန်း → ပင်မကီးဘုတ်တွင်ပြပါ** (Show Number Row) in the MBoard app’s **Keyboard Preferences** for digits in either language. Holding a Myanmar digit enters its ASCII equivalent.
 - Choose **ပုံမှန်အတိုင်းထားမည်** (Default) or **ပိုမြှင့်ထားမည်** (Taller) under **ကီးဘုတ်အမြင့်** (Keyboard Height) in the same preferences. Taller adds up to 20% more vertical tapping room without changing letter sizes. Both layout choices apply the next time the keyboard opens. Short windows limit the extra height, and compact landscape keeps the default size. App settings, tips and privacy text use a centered, readable column on wide iPads.
@@ -48,7 +48,7 @@ The practice app’s **Keyboard ထည့်ရန်** guide shows setup first,
 
 iOS uses its system keyboard in secure fields and in apps that require it.
 
-Version 0.1.3 also offers complete iOS **Text Replacement** shortcuts as suggestions in either language. Tap the expansion to insert it. Enable the separate **Auto Text Replacement** setting to expand complete, unambiguous shortcuts on Space; it starts off. Immediate Backspace can restore the shortcut, and the next Space keeps that occurrence literal. **Word Suggestions** controls the suggestion bar separately. Both features work without Full Access. Manage shortcuts in iOS Settings; changes are requested when the keyboard reopens, subject to the lexicon iOS supplies. Host fields can truncate expansions to their own length limits.
+MBoard also offers complete iOS **Text Replacement** shortcuts as suggestions in either language. Tap the expansion to insert it. Enable the separate **Auto Text Replacement** setting to expand complete, unambiguous shortcuts on Space; it starts off. Immediate Backspace can restore the shortcut, and the next Space keeps that occurrence literal. **Word Suggestions** controls the suggestion bar separately. Both features work without Full Access. Manage shortcuts in iOS Settings; changes are requested when the keyboard reopens, subject to the lexicon iOS supplies. Host fields can truncate expansions to their own length limits.
 
 ## Build from source
 

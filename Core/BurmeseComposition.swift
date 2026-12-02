@@ -397,6 +397,13 @@ struct BurmeseHostEditor {
         return String(before.unicodeScalars.suffix(count))
     }
 
+    func restoreIfInsertRejected(_ original: String, replacement: String, at caret: HostContext,
+                                 in host: BurmeseEditHost) -> Bool {
+        guard host.context == caret, confirmsRejectedInsert(replacement, at: caret, in: host) else { return false }
+        host.insert(original)
+        return true
+    }
+
     /// An unchanged proxy read after insertion can mean either rejection or
     /// lag. Move across one neighbor to distinguish those cases before
     /// restoring anything. A bounded, ambiguous observation proves neither.
@@ -441,15 +448,27 @@ struct BurmeseHostEditor {
         }
         guard host.context.matchesCaret(in: insertion, before: prefix + slots, after: right),
               endsWith(host.context.before, slots) else { self = Self(); return }
-        intermediate.append(host.context)
+        let endOfSlots = host.context
+        intermediate.append(endOfSlots)
         host.moveCaret(byUTF16: -count)
-        guard host.context.matchesCaret(in: insertion, before: prefix, after: slots + right),
-              host.context.after?.hasPrefix(slots) == true else { self = Self(); return }
-        intermediate.append(host.context)
-        host.insert(addition)
-        intermediate.append(host.context)
-        let beforeSlots = host.context.before
-        host.moveCaret(byUTF16: count)
+        let position = host.context
+        let moved = position != endOfSlots
+        let beforeSlots: String?
+        if moved {
+            guard position.matchesCaret(in: insertion, before: prefix, after: slots + right),
+                  position.after?.hasPrefix(slots) == true else { self = Self(); return }
+            intermediate.append(position)
+            host.insert(addition)
+            intermediate.append(host.context)
+            beforeSlots = host.context.before
+            host.moveCaret(byUTF16: count)
+        } else {
+            // The host left the caret after our stand-ins. Remove them from
+            // that verified position and write the ordered marks together.
+            guard !position.matchesCaret(in: insertion, before: prefix, after: slots + right)
+            else { self = Self(); return }
+            beforeSlots = prefix
+        }
         // A clipped addition can change the left prefix. The verified slots
         // and fixed right boundary still identify exactly what to remove.
         for remaining in stride(from: count, through: 1, by: -1) {
@@ -472,7 +491,14 @@ struct BurmeseHostEditor {
         guard atTail.document == insertion.document, atTail.selection?.isEmpty != false,
               sameRightBoundary(insertion.after, atTail.after) else { self = Self(); return }
         intermediate.append(atTail)
-        host.insert(tail)
+        let replacement = moved ? tail : addition + tail
+        host.insert(replacement)
+        if !moved,
+           restoreIfInsertRejected(tail, replacement: replacement, at: atTail, in: host) ||
+           restorePartialInsert(replacement, deleted: [tail], left: prefix, at: atTail, in: host) {
+            self = Self()
+            return
+        }
         expectPlain(prefix + addition + tail, at: insertion, in: host, passing: intermediate)
     }
 
@@ -528,11 +554,12 @@ struct BurmeseHostEditor {
         // If the proxy can prove an insertion point immediately before the
         // final mark, this order needs no deletion, even in fields that stop
         // reporting left context after Backspace. A one-step round trip is
-        // reversible for both scalar and grapheme cursor movement. In UIKit
-        // the move before ေ can fail verification after င်. When the boundary
-        // is readable, replace that vowel directly from the end.
+        // reversible for both scalar and grapheme cursor movement. UIKit can
+        // fail to expose a caret before ေ or ံ inside a syllable. At a
+        // readable boundary, rewrite those marks from the end.
         if remaining == 1, new.count > old.count, old.last == new.last,
-           let last = old.last, (last != "ေ" || keepMarked), let cluster = before.last, cluster.unicodeScalars.count > 1 {
+           let last = old.last, (keepMarked || (last != "ေ" && last != "ံ")),
+           let cluster = before.last, cluster.unicodeScalars.count > 1 {
             let suffix = String(last)
             let target = String(before.unicodeScalars.dropLast())
             host.moveCaret(byUTF16: -suffix.utf16.count)
@@ -615,9 +642,8 @@ struct BurmeseHostEditor {
         }
         if !replacement.isEmpty {
             host.insert(replacement)
-            if let insertionPoint, host.context == insertionPoint,
-               confirmsRejectedInsert(replacement, at: insertionPoint, in: host) {
-                host.insert(deleted.reversed().joined())
+            if let insertionPoint, restoreIfInsertRejected(deleted.reversed().joined(), replacement: replacement,
+                                                          at: insertionPoint, in: host) {
                 self = Self()
                 return
             }

@@ -662,7 +662,8 @@ final class KeyboardViewController: UIInputViewController {
             // optional space inserted at an English–Myanmar word boundary.
             let prefix = before.before ?? ""
             let right = before.after ?? ""
-            guard before != after, after.before?.last.map(String.init) == letter.text,
+            guard before != after, let visible = after.before, visible.last.map(String.init) == letter.text,
+                  prefix.isEmpty || visible.count > 1,
                   after.matchesCaret(in: before, before: prefix + letter.text, after: right) ||
                   after.matchesCaret(in: before, before: prefix + " " + letter.text, after: right) else { return }
             target = .literal
@@ -700,9 +701,14 @@ final class KeyboardViewController: UIInputViewController {
                   left.last.map(String.init) == first.letter.text else { return false }
             editHost.deleteBackward()
             let after = editHost.context
-            guard after.matchesCaret(in: caret, before: String(left.dropLast()), after: caret.after ?? "") else { return true }
+            guard after != caret,
+                  after.matchesCaret(in: caret, before: String(left.dropLast()), after: caret.after ?? "") else { return true }
             if learnsEnglish { typingHistory.deleted(from: caret, to: after) }
             insert(alternate)
+            if editor.restoreIfInsertRejected(first.letter.text, replacement: alternate, at: after, in: editHost) {
+                typingHistory = EnglishTypingHistory()
+                didType()
+            }
         }
         return true
     }

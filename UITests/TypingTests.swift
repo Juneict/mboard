@@ -619,7 +619,7 @@ final class TypingTests: XCTestCase {
         safari.open(try XCTUnwrap(URL(string: "http://127.0.0.1:\(port.rawValue)/")))
         func type(_ keys: [String]) {
             for key in keys {
-                if key == "ီ" { safari.buttons["Shift"].tap() }
+                if ["ီ", "ဓ", "ံ"].contains(key) { safari.buttons["Shift"].tap() }
                 safari.buttons["key." + key].tap()
                 XCTAssertTrue(safari.staticTexts["Plain text"].waitForExistence(timeout: 2), key)
             }
@@ -646,6 +646,12 @@ final class TypingTests: XCTestCase {
         safari.buttons["Space"].tap()
         type(["က", "ိ", "ု"])
         XCTAssertEqual(field.value as? String, "A က\nကို ကို Z")
+        for (index, marks) in [["ံ", "ု"], ["ု", "ံ"]].enumerated() {
+            safari.buttons["Space"].tap()
+            type(["ဓ", "ာ", "တ", "်", "ပ"] + marks)
+            let words = String(repeating: " ဓာတ်ပုံ", count: index + 1)
+            XCTAssertEqual(field.value as? String, "A က\nကို ကို" + words + " Z")
+        }
 
         let long = safari.textViews["Long text"]
         long.tap()
@@ -2374,11 +2380,30 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 3))
         XCTAssertEqual(cell.identifier, identifier)
 
+        // Choosing a skin tone also returns to the same browsing positions.
+        let hand = grid.cells["emoji.item.👍"]
+        for _ in 0..<4 where !hand.isHittable {
+            let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -80)))
+        }
+        XCTAssertTrue(hand.isHittable)
+        let handPosition = hand.frame
+        hand.press(forDuration: 1)
+        let tone = grid.cells["emoji.item.👍🏽"]
+        XCTAssertTrue(tone.waitForExistence(timeout: 3))
+        tone.tap()
+        XCTAssertTrue(hand.waitForExistence(timeout: 3))
+        XCTAssertEqual(hand.frame, handPosition)
+        XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 3) + "👍🏽")
+
         app.buttons["Back to Keyboard"].tap()
         openEmoji(in: app)
         let first = grid.cells.element(boundBy: 0)
         XCTAssertTrue(first.waitForExistence(timeout: 3))
-        XCTAssertEqual(first.identifier, identifier)
+        XCTAssertEqual(first.identifier, "emoji.item.👍🏽")
+        if identifier != first.identifier {
+            XCTAssertEqual(grid.cells.element(boundBy: 1).identifier, identifier)
+        }
     }
 
     func testEmojiCommonSearchAndPersistentRecents() {
@@ -2513,6 +2538,29 @@ final class TypingTests: XCTestCase {
         app.buttons["Space"].tap()
         for key in ["ေ", "အ", "ာ", "င", "်", "ေ", "မ", "ြ"] { app.buttons["key." + key].tap() }
         XCTAssertEqual(field.value as? String, "အဆင်ပြေ တင်ကြေ အောင်မြေ")
+    }
+
+    func testBurmeseLowerVowelAndAnusvaraInEitherOrder() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        var expected = ""
+        for (keys, word) in [(["က"], "ကုံ"), (["မ"], "မုံ"), (["ဓ", "ာ", "တ", "်", "ပ"], "ဓာတ်ပုံ")] {
+            for marks in [["ံ", "ု"], ["ု", "ံ"]] {
+                for key in keys + marks {
+                    if key == "ဓ" || key == "ံ" { app.buttons["Shift"].tap() }
+                    app.buttons["key." + key].tap()
+                }
+                expected += word
+                XCTAssertEqual(field.value as? String, expected)
+                app.buttons["Space"].tap()
+                expected += " "
+                XCTAssertEqual(field.value as? String, expected)
+            }
+        }
     }
 
     func testBurmeseKyawWithDotBelow() {

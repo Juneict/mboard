@@ -14,6 +14,7 @@ private final class EditingHost: BurmeseEditHost {
     var delaysInsertContext = false
     var cachedContext: HostContext?
     var movesByGrapheme = false
+    var ignoresCaretMoves = false
     var stripsJoiner = false
     var deletesScalar = false
     var hidesLeft = false
@@ -64,6 +65,7 @@ private final class EditingHost: BurmeseEditHost {
     func moveCaret(byUTF16 offset: Int) {
         if delaysInsertContext { cachedContext = nil }
         caretMoves += 1
+        if ignoresCaretMoves { return }
         if offset < 0, left.unicodeScalars.last == "ေ" { movesLeftFromPrebase += 1 }
         if movesByGrapheme {
             let text = left + right
@@ -90,6 +92,23 @@ private final class EditingHost: BurmeseEditHost {
 }
 
 final class HostEditingTests: XCTestCase {
+    @MainActor func testLiteralAlternateRestoresFirstTapOnlyOnConfirmedRejection() {
+        for (prefix, suffix) in [("", ""), ("pr", ""), ("pr", "!")] {
+            for rejects in [false, true] {
+                let host = EditingHost(prefix + "e", right: suffix)
+                host.deleteBackward()
+                let caret = host.context
+                if rejects { host.rejectedInput = "é" }
+                else { host.delaysInsertContext = true }
+                host.insert("é")
+                let restored = BurmeseHostEditor().restoreIfInsertRejected("e", replacement: "é", at: caret, in: host)
+                XCTAssertEqual(restored, rejects)
+                XCTAssertEqual(host.left, prefix + (rejects ? "e" : "é"))
+                XCTAssertEqual(host.right, suffix)
+            }
+        }
+    }
+
     @MainActor func testFirstTapIsVisibleBeforeAlternateReplacesItsComposition() {
         for excludesMark in [true, false] {
             for deletesScalar in [true, false] {
@@ -749,6 +768,54 @@ final class HostEditingTests: XCTestCase {
                 }
                 editor.finish(in: host)
                 XCTAssertEqual(host.left, expected)
+            }
+        }
+    }
+
+    @MainActor func testLowerVowelAndAnusvaraInEitherOrderAfterEveryBurmeseConsonant() {
+        for consonant in "ကခဂဃငစဆဇဈဉညဋဌဍဎဏတထဒဓနပဖဗဘမယရလဝသဟဠအ" {
+            for marks in [["ု", "ံ"], ["ံ", "ု"]] {
+                let host = EditingHost()
+                host.movesByGrapheme = true
+                var editor = BurmeseHostEditor()
+                for key in [String(consonant)] + marks { editor.type(key, in: host) }
+                editor.finish(in: host)
+                XCTAssertEqual(Array(host.text.unicodeScalars), Array((String(consonant) + "ုံ").unicodeScalars))
+            }
+        }
+    }
+
+    @MainActor func testPhotoMarkOrderPreservesSurroundingTextAndRespectsLengthLimit() {
+        for scalarDelete in [false, true] {
+            for marks in [["ံ", "ု"], ["ု", "ံ"]] {
+                for limited in [false, true] {
+                    let host = EditingHost("A ", right: " Z")
+                    host.movesByGrapheme = true
+                    host.deletesScalar = scalarDelete
+                    if limited { host.maximumLength = "A ဓာတ်ပံ Z".utf16.count }
+                    var editor = BurmeseHostEditor()
+                    for key in ["ဓ", "ာ", "တ", "်", "ပ"] + marks { editor.type(key, in: host) }
+                    editor.finish(in: host)
+                    let expected = limited ? "ဓာတ်ပ" + marks[0] : "ဓာတ်ပုံ"
+                    XCTAssertEqual(Array(host.left.unicodeScalars), Array(("A " + expected).unicodeScalars))
+                    XCTAssertEqual(host.right, " Z")
+                }
+            }
+        }
+    }
+
+    @MainActor func testReorderingAnusvaraWhenHostIgnoresCaretMoves() {
+        for scalarDelete in [false, true] {
+            for limited in [false, true] {
+                let host = EditingHost("ဓာတ်", right: "!")
+                host.deletesScalar = scalarDelete
+                host.ignoresCaretMoves = true
+                if limited { host.maximumLength = "ဓာတ်ပံ!".utf16.count }
+                var editor = BurmeseHostEditor()
+                for key in ["ပ", "ံ", "ု"] { editor.type(key, in: host) }
+                editor.finish(in: host)
+                XCTAssertEqual(host.left, limited ? "ဓာတ်ပံ" : "ဓာတ်ပုံ")
+                XCTAssertEqual(host.right, "!")
             }
         }
     }

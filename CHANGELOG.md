@@ -1,14 +1,22 @@
 # Changelog
 
-## 0.1.3 (build 16)
+## 0.1.4 (build 17, unreleased)
 
-- Set Haptic Feedback and Long-Press Delay in the app’s Keyboard Preferences. The keyboard menu now contains just Word Suggestions, Auto Text Replacement and Clear Learned Words.
+- Type ံ and ု in either order after a Burmese consonant. Both orders now give ကုံ after က and ပုံ after ပ, including in ဓာတ်ပုံ.
+- Tap the same spot in the emoji grid to insert the same emoji repeatedly. Your choices still update Recents, and the new order appears when you reopen the picker or return from search.
+- Turn on **Double Tap for Alternates** in the app’s Keyboard Preferences to choose a key’s default alternate with two quick taps. Double-tap က for ဥ or e for é, including in emoji search. The first tap appears immediately. The setting starts off, and holding a key still opens its alternates.
+- Use the gear in the MBoard app to change Auto-Capitalization, Key Alternatives, Number Row, Keyboard Height, Haptic Feedback or Long-Press Delay. Open the keyboard once after upgrading to see your earlier choices in the app. These settings work with Full Access off. Haptic output still needs Full Access on a supported iPhone.
+- Switching back to MBoard with the globe restores the chosen height and number row as soon as the keyboard appears.
+- The keyboard’s logo menu now contains Word Suggestions, Auto Text Replacement and Clear Learned Words. Character hold menus highlight the selected alternate in blue in both light and dark mode.
+- The practice app puts setup instructions first. **Typing Tips** explains stacking, cursor movement and double-Space punctuation in Burmese, with examples. **Support** shows the email address offline and links to GitHub Issues.
+
+## 0.1.3 (build 16)
 
 - The practice screen's setup guide now measures all wrapped Burmese, English and emoji text, preserving the end of the language-switch instruction and supporting larger text sizes.
 
-- Keyboard Preferences and Typing Tips now use a centered column on wide iPad windows, matching the practice screen’s 760-point width limit.
+- Keyboard settings, typing tips and the keyboard privacy policy now use a centered column on wide iPad windows, matching the practice screen’s 760-point width limit.
 
-- Open **Keyboard Preferences** in the MBoard app to show or hide **Number Row** and choose **Default** or **Taller** under **Keyboard Height**. Both settings apply to both languages the next time the keyboard opens. Taller adds up to 20% more vertical room to typing keys while preserving letter sizes, with extra height limited in short windows and disabled in compact landscape. Default preserves the existing sizing.
+- Choose **Default** or **Taller** under **Keyboard Height** in the keyboard menu. The saved choice applies to both languages. Taller adds up to 20% more vertical room to typing keys while preserving letter sizes, with extra height limited in short windows and disabled in compact landscape. Default preserves the existing sizing.
 
 - Backspace deletes the trailing space immediately when a web field refuses the caret check needed to undo an automatic text replacement.
 
@@ -20,7 +28,7 @@
 
 - The practice text area adds more space between lines for tall Burmese letters and stacked marks.
 
-- Choose **Short** (default), **Normal** or **Long** under **Long-Press Delay** in the app’s Keyboard Preferences. A brief hold shows the default alternate; keep holding for the full list and slide to choose. The setting also adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations. Normal preserves the original initial hold timings; Delete’s repeat rate stays unchanged.
+- Choose **Short** (default), **Normal** or **Long** under **Long-Press Delay** in the keyboard menu. A brief hold shows the default alternate; keep holding for the full list and slide to choose. The setting also adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations. Normal preserves the original initial hold timings; Delete’s repeat rate stays unchanged.
 
 - Enable **Auto Text Replacement** to expand a complete, unambiguous iOS shortcut on Space in either language, independently of Word Suggestions. It starts off. Immediate Backspace restores a verifiable expansion to its original shortcut, with the next Space keeping it literal. Quoted spellings and accepted suggestions are respected, and double-Space uses the expanded text. Punctuation and Return do not trigger expansion.
 
