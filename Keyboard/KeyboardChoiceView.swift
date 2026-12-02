@@ -5,7 +5,7 @@ final class KeyboardChoiceView: KeyboardPanelView {
 
     convenience init(keyboardHeight: KeyboardHeight, onSelect: @escaping (KeyboardHeight) -> Void) {
         self.init(title: "Keyboard Height", identifier: "keyboardHeight", portraitHeight: 300,
-                  explanation: "Applies to both languages. Extra height is limited in short windows and compact landscape.",
+                  explanation: "Changing the height closes MBoard. Tap the text field to resume. Extra height is limited in short windows and compact landscape.",
                   choices: KeyboardHeight.allCases, selected: keyboardHeight, describe: { style in
             switch style {
             case .default: return ("Default", "The current automatic keyboard size.")

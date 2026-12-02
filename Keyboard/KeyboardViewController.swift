@@ -189,7 +189,7 @@ final class KeyboardViewController: UIInputViewController {
         language == .english && !isSearchingEmoji && fieldLayout.startsOnSymbols ? 1 : nil
     }
 
-    private func updateHostLayout(document: UUID?) {
+    private func updateHostLayout(document: UUID?, rebuildKeys: Bool = false) {
         updateReturnAvailability()
         let layout = EnglishFieldLayout(textDocumentProxy.keyboardType)
         let fieldChanged = document != nil && document != fieldDocument
@@ -203,7 +203,7 @@ final class KeyboardViewController: UIInputViewController {
             manualShiftContext = nil
             shift = symbolPage == nil && englishShift(for: HostContext(textDocumentProxy))
             rebuild()
-        } else if currentReturnKey != textDocumentProxy.returnKeyType {
+        } else if rebuildKeys || currentReturnKey != textDocumentProxy.returnKeyType {
             rebuild()
         }
     }
@@ -236,10 +236,6 @@ final class KeyboardViewController: UIInputViewController {
             keyArea.bottomAnchor.constraint(equalTo: board.safeAreaLayoutGuide.bottomAnchor, constant: -4),
             toolbarHeight
         ])
-        let size = view.heightAnchor.constraint(equalToConstant: 275 + contentTopInset)
-        size.priority = UILayoutPriority(999)
-        size.isActive = true
-        height = size
         rows.axis = .vertical
         rows.distribution = .fillEqually
         rows.spacing = KeyButton.rowSpacing
@@ -311,11 +307,14 @@ final class KeyboardViewController: UIInputViewController {
             keyboardHeight = savedHeight
         }
         let savedDelay = LongPressDelay(defaults: .standard)
+        let savedNumberRow = UserDefaults.standard.bool(forKey: "numberRow")
+        let rebuildKeys = longPressDelay != savedDelay || numberRow != savedNumberRow
+            || previousSwitchRequirement != needsInputModeSwitchKey
         if longPressDelay != savedDelay {
             longPressDelay = savedDelay
-            rebuild()
             emojiPicker?.longPressDelay = savedDelay
         }
+        numberRow = savedNumberRow
         let savedSuggestions = UserDefaults.standard.object(forKey: "wordSuggestions") as? Bool ?? true
         if savedSuggestions != wordSuggestions {
             wordSuggestions = savedSuggestions
@@ -325,19 +324,13 @@ final class KeyboardViewController: UIInputViewController {
         autoTextReplacement = UserDefaults.standard.bool(forKey: TextReplacements.automaticPreferenceKey)
         automaticReplacement = AutomaticTextReplacement()
         automaticUndoProbe = nil
-        let savedNumberRow = UserDefaults.standard.bool(forKey: "numberRow")
-        if numberRow != savedNumberRow {
-            numberRow = savedNumberRow
-            rebuild()
-        }
         let savedAlternatives = preferences.showsKeyAlternatives(defaults: .standard)
-        if showKeyAlternatives != savedAlternatives {
-            showKeyAlternatives = savedAlternatives
-            updateAlternativeHints()
-        }
+        let alternativesChanged = showKeyAlternatives != savedAlternatives
+        showKeyAlternatives = savedAlternatives
         configureSettingsMenu()
         manualShiftContext = nil
-        updateHostLayout(document: HostContext.identifier(textDocumentProxy))
+        updateHostLayout(document: HostContext.identifier(textDocumentProxy), rebuildKeys: rebuildKeys)
+        if alternativesChanged { updateAlternativeHints() }
         updateEnglishShift()
         // Apply reloaded height/Number Row preferences even if UIKit reuses the
         // same view bounds without scheduling another layout pass.
@@ -378,15 +371,21 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        if previousSwitchRequirement != needsInputModeSwitchKey { rebuild() }
-        updateKeyboardHeight()
+        if previousSwitchRequirement != needsInputModeSwitchKey {
+            rebuild()
+        } else {
+            updateKeyboardHeight()
+        }
     }
 
     private func updateKeyboardHeight() {
+        // Before attachment the zero-sized view has no scene. Sizing it here
+        // requests Default even when Taller or a spacious iPad layout is saved.
+        guard let window = view.window, view.bounds.width > 0 else { return }
         let compact = traitCollection.verticalSizeClass == .compact
         // The scene describes the available display/window, unlike view.bounds
         // whose height is the keyboard height we are currently requesting.
-        let availableHeight = view.window?.windowScene?.coordinateSpace.bounds.height ?? 0
+        let availableHeight = window.windowScene?.coordinateSpace.bounds.height ?? 0
         let sizing = KeyboardSizing(isPad: traitCollection.userInterfaceIdiom == .pad,
                                     width: view.bounds.width, availableHeight: availableHeight,
                                     compact: compact, language: language,
@@ -400,8 +399,17 @@ final class KeyboardViewController: UIInputViewController {
             panelHeight = emojiPicker.showsResults ? (compact ? 92 : KeyboardSizing.emojiSearchResultsHeight) : 42
             panelHeight += keyArea.spacing
         }
-        height?.constant = contentTopInset + contentHeight + panelHeight
-        keyAreaTop?.constant = contentTopInset + panelHeight
+        let requestedHeight = contentTopInset + contentHeight + panelHeight
+        if let height {
+            if height.constant != requestedHeight { height.constant = requestedHeight }
+        } else {
+            let constraint = view.heightAnchor.constraint(equalToConstant: requestedHeight)
+            constraint.priority = UILayoutPriority(999)
+            height = constraint
+            constraint.isActive = true
+        }
+        let top = contentTopInset + panelHeight
+        if let keyAreaTop, keyAreaTop.constant != top { keyAreaTop.constant = top }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -459,12 +467,10 @@ final class KeyboardViewController: UIInputViewController {
         }
         let numbers = UIAction(title: "Number Row", state: numberRow ? .on : .off) { [weak self] _ in
             guard let self else { return }
-            numberRow.toggle()
-            UserDefaults.standard.set(numberRow, forKey: "numberRow")
-            configureSettingsMenu()
-            rebuild()
-            updateKeyboardHeight()
+            UserDefaults.standard.set(!numberRow, forKey: "numberRow")
+            dismissKeyboard()
         }
+        numbers.subtitle = "Closes the keyboard when changed"
         let clear = UIAction(title: "Clear for Both Languages", attributes: .destructive) { [weak self] _ in
             self?.typingHistory = EnglishTypingHistory()
             LearnedWordStore.shared.clear()
@@ -482,11 +488,8 @@ final class KeyboardViewController: UIInputViewController {
 
     private func showKeyboardHeightPanel() {
         let panel = KeyboardChoiceView(keyboardHeight: keyboardHeight) { [weak self] style in
-            guard let self else { return }
-            cancelGestures()
-            keyboardHeight = style
             UserDefaults.standard.set(style.rawValue, forKey: KeyboardHeight.preferenceKey)
-            updateKeyboardHeight()
+            self?.dismissKeyboard()
         }
         showKeyboardPanel(panel)
     }
@@ -953,6 +956,8 @@ final class KeyboardViewController: UIInputViewController {
             }
             button.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: fraction).isActive = true
         }
+        // Request the height of these rows as part of rebuilding them.
+        updateKeyboardHeight()
     }
 
     private var canReturn: Bool {
@@ -1051,8 +1056,9 @@ final class KeyboardViewController: UIInputViewController {
             symbolPage = nil
             shift = language == .english && englishShift(for: HostContext(textDocumentProxy))
             rebuild()
+        } else {
+            updateKeyboardHeight()
         }
-        updateKeyboardHeight()
     }
 
     private func closeEmoji() {
@@ -1074,8 +1080,9 @@ final class KeyboardViewController: UIInputViewController {
             symbolPage = nil
             shift = language == .english && englishShift(for: HostContext(textDocumentProxy))
             rebuild()
+        } else {
+            updateKeyboardHeight()
         }
-        updateKeyboardHeight()
         updateSuggestions()
     }
 

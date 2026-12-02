@@ -59,7 +59,8 @@ final class TypingTests: XCTestCase {
     }
 
     private func visibleMenuItem(_ title: String, in app: XCUIApplication) -> XCUIElement {
-        let item = app.buttons[title]
+        // UIKit includes the subtitle in the accessibility label of a menu action.
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         // Native menus may scroll on compact keyboard heights.
         for _ in 0..<4 {
             if item.exists && item.isHittable { return item }
@@ -81,6 +82,43 @@ final class TypingTests: XCTestCase {
     private func menuChoice(_ title: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons["MBoard Menu"].tap()
         return visibleMenuItem(title, in: app)
+    }
+
+    private func reopenAfterLayoutChange(in app: XCUIApplication) {
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        app.textViews["practice"].tap()
+        XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 5))
+    }
+
+    private func toggleNumberRow(in app: XCUIApplication) {
+        menuChoice("Number Row", in: app).tap()
+        reopenAfterLayoutChange(in: app)
+    }
+
+    @discardableResult
+    private func setNumberRow(enabled: Bool, in app: XCUIApplication) -> Bool {
+        let choice = menuChoice("Number Row", in: app)
+        let previous = choice.isSelected
+        if previous != enabled {
+            choice.tap()
+            reopenAfterLayoutChange(in: app)
+        } else {
+            visibleMenuItem("Keyboard Height", in: app).tap()
+            app.buttons["Back to Keyboard"].tap()
+        }
+        return previous
+    }
+
+    private func selectHeightInOpenPanel(_ style: String, in app: XCUIApplication) {
+        let choice = app.buttons["keyboardHeight." + style]
+        let alreadySelected = choice.isSelected
+        choice.tap()
+        if alreadySelected {
+            XCTAssertTrue(choice.isSelected)
+            app.buttons["Back to Keyboard"].tap()
+        } else {
+            reopenAfterLayoutChange(in: app)
+        }
     }
 
     @discardableResult
@@ -1059,7 +1097,7 @@ final class TypingTests: XCTestCase {
         defer { selectLongPressDelay(originalDelay, in: app) }
         let one = app.buttons["key.1"]
         func toggleRow() {
-            self.menuChoice("Number Row", in: app).tap()
+            self.toggleNumberRow(in: app)
         }
         let startedEnabled = one.exists
         if startedEnabled { toggleRow() }
@@ -1204,9 +1242,7 @@ final class TypingTests: XCTestCase {
         }
         func choose(_ style: String) {
             openChoices()
-            app.buttons["keyboardHeight." + style].tap()
-            XCTAssertTrue(app.buttons["keyboardHeight." + style].isSelected)
-            app.buttons["Back to Keyboard"].tap()
+            selectHeightInOpenPanel(style, in: app)
         }
         app.launch()
         field.tap()
@@ -1217,7 +1253,7 @@ final class TypingTests: XCTestCase {
         })
         captureComposition(app, "Keyboard Height choices")
         app.buttons["Back to Keyboard"].tap()
-        let oldNumbers = setMenuChoice("Number Row", enabled: false, in: app)
+        let oldNumbers = setNumberRow(enabled: false, in: app)
         let oldDelay = selectLongPressDelay("short", in: app)
         addTeardownBlock {
             rotate(.portrait)
@@ -1228,7 +1264,7 @@ final class TypingTests: XCTestCase {
             // which interferes with the keyboard menu used to restore settings.
             if !app.buttons["MBoard Menu"].exists { field.tap() }
             choose(original)
-            self.setMenuChoice("Number Row", enabled: oldNumbers, in: app)
+            self.setNumberRow(enabled: oldNumbers, in: app)
             self.selectLongPressDelay(oldDelay, in: app)
         }
 
@@ -1243,15 +1279,17 @@ final class TypingTests: XCTestCase {
             XCTAssertEqual(tall, standard * 1.20, accuracy: 1)
             if language == "English" { expectedEnglishHeight = tall }
             captureComposition(app, language + " taller typing")
-            self.menuChoice("Number Row", in: app).tap()
+            self.toggleNumberRow(in: app)
             let withNumbers = app.buttons["Space"].frame
             XCTAssertEqual(withNumbers.height, tall, accuracy: 1)
             app.buttons["Show symbols"].tap()
             XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
-            // Changing the height on symbols preserves the active layer and text.
+            // Reopen the symbol page when the host starts a new typing session.
             choose("default")
-            XCTAssertTrue(app.buttons["Show letters"].exists)
+            XCTAssertTrue((field.value as? String)?.contains("က") == true)
+            if app.buttons["Show symbols"].exists { app.buttons["Show symbols"].tap() }
             choose("taller")
+            if app.buttons["Show symbols"].exists { app.buttons["Show symbols"].tap() }
             XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
             app.buttons["More symbols"].tap()
             XCTAssertEqual(app.buttons["Space"].frame.minY, withNumbers.minY, accuracy: 1)
@@ -1266,7 +1304,7 @@ final class TypingTests: XCTestCase {
             captureComposition(app, language + " taller emoji search")
             app.buttons["emoji.search.done"].tap()
             XCTAssertEqual(field.value as? String, "က")
-            self.menuChoice("Number Row", in: app).tap()
+            self.toggleNumberRow(in: app)
         }
 
         app.terminate()
@@ -1319,7 +1357,7 @@ final class TypingTests: XCTestCase {
         selectKeyboard("Burmese", in: app)
         let startedWithNumbers = app.buttons["numberRow.၁"].exists
         func toggleNumbers() {
-            self.menuChoice("Number Row", in: app).tap()
+            self.toggleNumberRow(in: app)
         }
         if startedWithNumbers { toggleNumbers() }
         defer {
@@ -1389,12 +1427,12 @@ final class TypingTests: XCTestCase {
         let one = app.buttons["numberRow.၁"]
         let wasEnabled = one.exists
         if !wasEnabled {
-            self.menuChoice("Number Row", in: app).tap()
+            self.toggleNumberRow(in: app)
         }
         defer {
             XCUIDevice.shared.orientation = .portrait
             if !wasEnabled {
-                self.menuChoice("Number Row", in: app).tap()
+                self.toggleNumberRow(in: app)
             }
         }
         app.terminate()
@@ -1557,7 +1595,7 @@ final class TypingTests: XCTestCase {
             XCUIDevice.shared.orientation = .portrait
             if app.buttons["emoji.search.done"].exists { app.buttons["emoji.search.done"].tap() }
             setHints(oldHints)
-            if app.buttons["numberRow.၁"].exists != startedWithNumbers { self.menuChoice("Number Row", in: app).tap() }
+            if app.buttons["numberRow.၁"].exists != startedWithNumbers { self.toggleNumberRow(in: app) }
         }
         XCTAssertNil(ka.value)
         let originalSize = ka.frame.size
@@ -1597,7 +1635,7 @@ final class TypingTests: XCTestCase {
         setHints("on", language: "English")
 
         selectKeyboard("Burmese", in: app)
-        if !app.buttons["numberRow.၁"].exists { self.menuChoice("Number Row", in: app).tap() }
+        if !app.buttons["numberRow.၁"].exists { self.toggleNumberRow(in: app) }
         XCTAssertEqual(app.buttons["numberRow.၂"].value as? String, "Hold for 2")
         app.buttons["numberRow.၂"].press(forDuration: 0.55)
         XCTAssertEqual(field.value as? String, "ကဥ.éÉ2")
@@ -1638,7 +1676,7 @@ final class TypingTests: XCTestCase {
         defer { selectLongPressDelay(originalDelay, in: app) }
         let startedWithNumbers = app.buttons["numberRow.၁"].exists
         func toggleNumbers() {
-            self.menuChoice("Number Row", in: app).tap()
+            self.toggleNumberRow(in: app)
         }
         defer {
             if app.buttons["numberRow.၁"].exists != startedWithNumbers { toggleNumbers() }
@@ -1768,7 +1806,7 @@ final class TypingTests: XCTestCase {
         selectKeyboard("English", in: app)
         let startedWithNumbers = app.buttons["key.1"].exists
         func toggleNumbers() {
-            self.menuChoice("Number Row", in: app).tap()
+            self.toggleNumberRow(in: app)
         }
         let originalStyle = setCapitalization("sentenceStarts", in: app)
         if !startedWithNumbers { toggleNumbers() }
