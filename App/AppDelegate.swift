@@ -288,7 +288,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         case .practice, .instruction: break
         case .openSettings:
             endTyping()
-            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            openMBoardSystemSettings()
         case .typingTips:
             endTyping()
             navigationController?.pushViewController(TypingTipsController(), animated: true)
@@ -329,4 +329,10 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         ])
         return cell
     }
+}
+
+@MainActor
+func openMBoardSystemSettings() {
+    guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+    UIApplication.shared.open(url)
 }

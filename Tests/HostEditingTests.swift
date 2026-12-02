@@ -90,6 +90,39 @@ private final class EditingHost: BurmeseEditHost {
 }
 
 final class HostEditingTests: XCTestCase {
+    @MainActor func testFirstTapIsVisibleBeforeAlternateReplacesItsComposition() {
+        for excludesMark in [true, false] {
+            for deletesScalar in [true, false] {
+                for (prefix, primary, alternate) in [
+                    ([], "က", "ဥ"), (["က"], "ိ", "ီ"), (["က", "ေ"], "ျ", "ှ"),
+                    ([], "ေ", "ဗ"), (["ေ"], "က", "ဥ"), (["က"], "ုံ", "င်္"),
+                    (["က"], "်", "္"), (["က"], "့", "ံ"), (["က"], "ြ", "ဲ"),
+                    (["က"], "ာ", "ဦ"), ([], "ဝ", "ကျပ်")
+                ] {
+                    let actual = EditingHost("x ", right: " end"), expected = EditingHost("x ", right: " end")
+                    actual.excludesMark = excludesMark
+                    expected.excludesMark = excludesMark
+                    actual.deletesScalar = deletesScalar
+                    expected.deletesScalar = deletesScalar
+                    var editor = BurmeseHostEditor(), reference = BurmeseHostEditor()
+                    for key in prefix {
+                        editor.type(key, in: actual)
+                        reference.type(key, in: expected)
+                    }
+                    let segment = editor.segmentBeforeTap(primary, at: actual.context)
+                    editor.type(primary, in: actual)
+                    XCTAssertNotEqual(actual.text, expected.text, primary)
+                    reference.type(alternate, in: expected)
+                    XCTAssertTrue(editor.reviseTap(alternate, following: segment, in: actual), primary)
+                    XCTAssertEqual(actual.text, expected.text, primary)
+                    editor.type("ိ", in: actual)
+                    reference.type("ိ", in: expected)
+                    XCTAssertEqual(actual.text, expected.text, primary)
+                }
+            }
+        }
+    }
+
     @MainActor func testAutomaticUndoRequiresFreshHostConfirmation() {
         let host = EditingHost("PRE omw")
         var automatic = AutomaticTextReplacement()

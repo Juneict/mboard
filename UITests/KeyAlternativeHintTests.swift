@@ -63,6 +63,10 @@ final class KeyAlternativeHintTests: XCTestCase {
         func visibleChoices() -> [String] {
             popup.subviews.compactMap { $0 as? UILabel }.filter { !$0.isHidden }.compactMap(\.text)
         }
+        func tintedChoices() -> [String] {
+            popup.subviews.compactMap { $0 as? UILabel }
+                .filter { !$0.isHidden && $0.backgroundColor == KeyColors.alternateSelection }.compactMap(\.text)
+        }
         for capturedGrid in [KeyboardLayout.letters(.english, shift: false)[1][0], KeyboardLayout.burmesePeriod] {
             key.letter = capturedGrid
             popup.showAlternates(capturedGrid, for: key, in: board, start: start, expansionDelay: 0.04)
@@ -73,16 +77,32 @@ final class KeyAlternativeHintTests: XCTestCase {
         key.letter = letter
         popup.showAlternates(letter, for: key, in: board, start: start, expansionDelay: 0.04)
         XCTAssertEqual(visibleChoices(), ["é"])
+        XCTAssertTrue(tintedChoices().isEmpty)
+        let surface = try XCTUnwrap(popup.backgroundColor)
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            func gray(_ color: UIColor) -> CGFloat {
+                var white: CGFloat = 0
+                XCTAssertTrue(color.resolvedColor(with: traits).getWhite(&white, alpha: nil))
+                return white
+            }
+            let difference = gray(surface) - gray(KeyColors.letter)
+            XCTAssertGreaterThan(style == .dark ? difference : -difference, 0.08)
+        }
         XCTAssertEqual(popup.selectedAlternate, "é")
         try await Task.sleep(nanoseconds: 150_000_000)
         XCTAssertEqual(visibleChoices(), letter.alternatives.map(LetterKey.label(for:)))
+        XCTAssertEqual(tintedChoices(), ["é"])
         XCTAssertEqual(popup.selectedAlternate, "é")
         let other = try XCTUnwrap(popup.subviews.compactMap { $0 as? UILabel }.first { $0.text == "ê" })
         popup.track(popup.convert(CGPoint(x: other.frame.midX, y: other.frame.midY), to: board))
         XCTAssertEqual(popup.selectedAlternate, "ê")
+        XCTAssertEqual(tintedChoices(), ["ê"])
+        XCTAssertEqual(popup.backgroundColor, surface)
         popup.showAlternates(letter, for: key, in: board, start: start, expansionDelay: 0.04)
         popup.dismiss()
         popup.show(["e"], for: key, in: board)
+        XCTAssertEqual(popup.backgroundColor, KeyColors.letter)
         try await Task.sleep(nanoseconds: 150_000_000)
         XCTAssertEqual(visibleChoices(), ["e"])
         XCTAssertNil(popup.selectedAlternate)

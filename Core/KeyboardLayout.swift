@@ -36,16 +36,6 @@ struct KeyboardSizing {
     }
 }
 
-enum KeyboardHeight: String, CaseIterable {
-    case `default`, taller
-
-    static let preferenceKey = "keyboardHeight"
-
-    init(defaults: UserDefaults) {
-        self = defaults.string(forKey: Self.preferenceKey).flatMap(Self.init(rawValue:)) ?? .default
-    }
-}
-
 enum Language: String {
     case burmese = "my", english = "en"
     var title: String { self == .burmese ? "မြန်မာ" : "English" }
@@ -174,40 +164,6 @@ struct DoubleSpaceShortcut {
     }
 }
 
-enum LongPressDelay: String, CaseIterable {
-    case short, normal, long
-
-    static let preferenceKey = "longPressDelay"
-
-    init(defaults: UserDefaults) {
-        self = defaults.string(forKey: Self.preferenceKey).flatMap(Self.init(rawValue:)) ?? .short
-    }
-
-    /// Each stage of a character hold: default alternate, then the full list.
-    var duration: TimeInterval {
-        switch self {
-        case .short: return 0.20
-        case .normal: return 0.35
-        case .long: return 0.50
-        }
-    }
-
-    /// Keep the original relative delays for Delete and emoji variants.
-    func duration(relativeTo normalDuration: TimeInterval) -> TimeInterval {
-        normalDuration * (duration / Self.normal.duration)
-    }
-}
-
-enum HapticMode: String, CaseIterable {
-    case everyKeypress, alternatesOnly, off
-
-    static let preferenceKey = "hapticFeedback"
-
-    init(defaults: UserDefaults) {
-        self = defaults.string(forKey: Self.preferenceKey).flatMap(Self.init(rawValue:)) ?? .everyKeypress
-    }
-}
-
 extension CapitalizationStyle {
     static let preferenceKey = "capitalizationStyle"
 
@@ -225,17 +181,16 @@ extension KeyboardPreferences {
     static func legacyChoices(defaults: UserDefaults) -> Self? {
         guard defaults.object(forKey: CapitalizationStyle.preferenceKey) != nil ||
             defaults.object(forKey: "autoCapitalize") != nil ||
-            defaults.object(forKey: "showKeyAlternatives") != nil else { return nil }
+            defaults.object(forKey: "showKeyAlternatives") != nil ||
+            defaults.object(forKey: "numberRow") != nil ||
+            defaults.object(forKey: KeyboardHeight.preferenceKey) != nil ||
+            defaults.object(forKey: LongPressDelay.preferenceKey) != nil ||
+            defaults.object(forKey: HapticMode.preferenceKey) != nil else { return nil }
         return Self(capitalization: CapitalizationStyle(defaults: defaults),
-                    keyAlternatives: defaults.bool(forKey: "showKeyAlternatives"))
-    }
-
-    func capitalizationStyle(defaults: UserDefaults) -> CapitalizationStyle {
-        capitalization ?? CapitalizationStyle(defaults: defaults)
-    }
-
-    func showsKeyAlternatives(defaults: UserDefaults) -> Bool {
-        keyAlternatives ?? defaults.bool(forKey: "showKeyAlternatives")
+                    keyAlternatives: defaults.bool(forKey: "showKeyAlternatives"),
+                    numberRow: defaults.bool(forKey: "numberRow"),
+                    keyboardHeight: KeyboardHeight(defaults: defaults),
+                    haptics: HapticMode(defaults: defaults), longPressDelay: LongPressDelay(defaults: defaults))
     }
 }
 

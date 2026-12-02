@@ -2,11 +2,13 @@
 
 ## 0.1.3 (build 16)
 
+- Set Haptic Feedback and Long-Press Delay in the app’s Keyboard Preferences. The keyboard menu now contains just Word Suggestions, Auto Text Replacement and Clear Learned Words.
+
 - The practice screen's setup guide now measures all wrapped Burmese, English and emoji text, preserving the end of the language-switch instruction and supporting larger text sizes.
 
-- Keyboard settings, typing tips and the keyboard privacy policy now use a centered column on wide iPad windows, matching the practice screen’s 760-point width limit.
+- Keyboard Preferences and Typing Tips now use a centered column on wide iPad windows, matching the practice screen’s 760-point width limit.
 
-- Choose **Default** or **Taller** under **Keyboard Height** in the keyboard menu. The saved choice applies to both languages. Taller adds up to 20% more vertical room to typing keys while preserving letter sizes, with extra height limited in short windows and disabled in compact landscape. Default preserves the existing sizing.
+- Open **Keyboard Preferences** in the MBoard app to show or hide **Number Row** and choose **Default** or **Taller** under **Keyboard Height**. Both settings apply to both languages the next time the keyboard opens. Taller adds up to 20% more vertical room to typing keys while preserving letter sizes, with extra height limited in short windows and disabled in compact landscape. Default preserves the existing sizing.
 
 - Backspace deletes the trailing space immediately when a web field refuses the caret check needed to undo an automatic text replacement.
 
@@ -18,7 +20,7 @@
 
 - The practice text area adds more space between lines for tall Burmese letters and stacked marks.
 
-- Choose **Short** (default), **Normal** or **Long** under **Long-Press Delay** in the keyboard menu. A brief hold shows the default alternate; keep holding for the full list and slide to choose. The setting also adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations. Normal preserves the original initial hold timings; Delete’s repeat rate stays unchanged.
+- Choose **Short** (default), **Normal** or **Long** under **Long-Press Delay** in the app’s Keyboard Preferences. A brief hold shows the default alternate; keep holding for the full list and slide to choose. The setting also adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations. Normal preserves the original initial hold timings; Delete’s repeat rate stays unchanged.
 
 - Enable **Auto Text Replacement** to expand a complete, unambiguous iOS shortcut on Space in either language, independently of Word Suggestions. It starts off. Immediate Backspace restores a verifiable expansion to its original shortcut, with the next Space keeping it literal. Quoted spellings and accepted suggestions are respected, and double-Space uses the expanded text. Punctuation and Return do not trigger expansion.
 

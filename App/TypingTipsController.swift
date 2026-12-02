@@ -12,7 +12,7 @@ final class TypingTipsController: UIViewController, UITableViewDataSource {
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private let tips: [Tip] = [
         Tip(title: "အစားထိုးအက္ခရာ",
-            detail: "ခလုပ်ကို ခဏဖိထားပြီး လွှတ်ရင် အစားထိုးအက္ခရာ ရပါမယ်။ ကြာကြာဖိထားရင် ရွေးချယ်စရာတွေ ရပါမယ်။",
+            detail: "ခလုတ်ကို ခဏဖိထားပြီး လွှတ်ရင် အစားထိုးအက္ခရာ ရပါမယ်။ ကြာကြာဖိထားရင် ရွေးချယ်စရာတွေ ရပါမယ်။",
             examples: ["က → ဥ"],
             identifier: "typingTips.burmese.hold",
             spokenExample: "က ကို ဖိထားပြီး နေရာမရွှေ့ဘဲ လွှတ်ရင် ဥ ကို ရပါမယ်။"),
@@ -26,7 +26,7 @@ final class TypingTipsController: UIViewController, UITableViewDataSource {
             examples: ["← Space →"],
             identifier: "typingTips.cursor"),
         Tip(title: "Double-tap Space",
-            detail: "Space ကို Double-tap နှိပ်လျှင် အင်္ဂလိပ်စာအတွက် . ␣ ရရှိပြီး မြန်မာစာအတွက် ။ ␣ ရရှိသည်။",
+            detail: "Space ကို Double-tap နှိပ်လျှင် အင်္ဂလိပ်စာအတွက် Full Stop နှင့် Space ကို ရရှိပြီး မြန်မာစာအတွက် ပုဒ်မ နှင့် Space ကို ရရှိသည်။",
             examples: ["Hello → Hello. ␣", "ဟုတ်ကဲ့ → ဟုတ်ကဲ့။ ␣"],
             identifier: "typingTips.doubleSpace")
     ]
@@ -90,10 +90,7 @@ final class TypingTipsController: UIViewController, UITableViewDataSource {
         ])
         cell.isAccessibilityElement = true
         cell.accessibilityIdentifier = tip.identifier
-        let spokenDetail = tip.detail
-            .replacingOccurrences(of: ". ␣", with: "အစက်နဲ့ Space")
-            .replacingOccurrences(of: "။ ␣", with: "ပုဒ်မနဲ့ Space")
-        cell.accessibilityLabel = [tip.title + ".", spokenDetail, tip.spokenExample].compactMap { $0 }.joined(separator: " ")
+        cell.accessibilityLabel = [tip.title + ".", tip.detail, tip.spokenExample].compactMap { $0 }.joined(separator: " ")
         cell.accessibilityTraits = .staticText
         return cell
     }

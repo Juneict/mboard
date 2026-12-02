@@ -636,11 +636,39 @@ struct BurmeseHostEditor {
         intermediateContexts.removeAll()
         check(host.context, in: host)
         if pending.startsNewSegment(key) { finish(in: host) }
-        let context = host.context
-        guard context.document != nil else { host.insert(key); return }
-
         var next = pending
         next.append(key)
+        apply(next, for: key, in: host)
+    }
+
+    func segmentBeforeTap(_ key: String, at context: HostContext) -> BurmeseComposition {
+        owns(context) && !pending.startsNewSegment(key) ? pending : BurmeseComposition()
+    }
+
+    /// Apply the alternate to the composition as it stood before the first tap.
+    /// A key can add multiple scalars or reorder earlier marks, so a Backspace
+    /// cannot reliably undo that key.
+    mutating func reviseTap(_ key: String, following previous: BurmeseComposition, in host: BurmeseEditHost) -> Bool {
+        let context = host.context
+        guard owns(context), context.selection?.isEmpty != false,
+              isMarked || endsWith(context.before, plainText) && plainAnchor != nil else { return false }
+        if previous.startsNewSegment(key) {
+            apply(previous, for: key, in: host)
+            guard pending.text == previous.text, owns(host.context) else { return true }
+            type(key, in: host)
+        } else {
+            var next = previous
+            next.append(key)
+            apply(next, for: key, in: host)
+        }
+        if !BurmeseComposition.canCompose(key) { finish(in: host) }
+        return true
+    }
+
+    private mutating func apply(_ composition: BurmeseComposition, for key: String, in host: BurmeseEditHost) {
+        let context = host.context
+        guard context.document != nil else { host.insert(key); return }
+        var next = composition
         if isMarked, !next.text.unicodeScalars.starts(with: committedPrefix.unicodeScalars) {
             // A compound can replace the base itself. Finish the mark before editing that base.
             let active = pending

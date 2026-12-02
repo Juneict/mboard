@@ -129,7 +129,19 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     private var allEmojiOffset = CGPoint.zero
     private var committedQuery = ""
     private var queryComposition = BurmeseComposition()
-    private var query: String { committedQuery + queryComposition.text }
+    struct QuerySnapshot {
+        fileprivate let committed: String
+        fileprivate let composition: BurmeseComposition
+    }
+
+    var querySnapshot: QuerySnapshot { QuerySnapshot(committed: committedQuery, composition: queryComposition) }
+
+    func restoreQuery(_ snapshot: QuerySnapshot) {
+        committedQuery = snapshot.committed
+        queryComposition = snapshot.composition
+    }
+
+    var query: String { committedQuery + queryComposition.text }
     private var searchTerm: String {
         query.replacingOccurrences(of: "\u{200C}", with: "").trimmingCharacters(in: .whitespaces)
     }

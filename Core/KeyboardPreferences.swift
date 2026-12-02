@@ -5,11 +5,67 @@ enum CapitalizationStyle: String, CaseIterable, Codable {
     case off, sentenceStarts, firstEnglishWord, everyEnglishWord
 }
 
+enum KeyboardHeight: String, CaseIterable, Codable {
+    case `default`, taller
+
+    static let preferenceKey = "keyboardHeight"
+
+    init(defaults: UserDefaults) {
+        self = defaults.string(forKey: Self.preferenceKey).flatMap(Self.init(rawValue:)) ?? .default
+    }
+}
+
+enum AlternateGesture: String, CaseIterable, Codable {
+    case longPress, doubleTap
+}
+
+enum LongPressDelay: String, CaseIterable, Codable {
+    case short, normal, long
+
+    static let preferenceKey = "longPressDelay"
+
+    init(defaults: UserDefaults) {
+        self = defaults.string(forKey: Self.preferenceKey).flatMap(Self.init(rawValue:)) ?? .short
+    }
+
+    /// Each stage of a character hold: default alternate, then the full list.
+    var duration: TimeInterval {
+        switch self {
+        case .short: return 0.20
+        case .normal: return 0.35
+        case .long: return 0.50
+        }
+    }
+
+    /// Keep the original relative delays for Delete and emoji variants.
+    func duration(relativeTo normalDuration: TimeInterval) -> TimeInterval {
+        normalDuration * (duration / Self.normal.duration)
+    }
+}
+
+enum HapticMode: String, CaseIterable, Codable {
+    case everyKeypress, alternatesOnly, off
+
+    static let preferenceKey = "hapticFeedback"
+
+    init(defaults: UserDefaults) {
+        self = defaults.string(forKey: Self.preferenceKey).flatMap(Self.init(rawValue:)) ?? .everyKeypress
+    }
+}
+
 /// The app writes explicit choices. Until then, the extension uses its own saved
 /// settings, including values from versions before the app could change them.
-struct KeyboardPreferences: Codable {
+struct KeyboardPreferences: Codable, Equatable {
     static let defaultCapitalization: CapitalizationStyle = .everyEnglishWord
-    static let defaultKeyAlternatives = false
+    struct Choices {
+        var capitalization = KeyboardPreferences.defaultCapitalization
+        var alternateGesture = AlternateGesture.longPress
+        var keyAlternatives = false
+        var numberRow = false
+        var keyboardHeight = KeyboardHeight.default
+        var haptics = HapticMode.everyKeypress
+        var longPressDelay = LongPressDelay.short
+    }
     private static let appGroup = "group.com.eimg.mboard"
 
     static var sharedFile: URL? {
@@ -18,7 +74,12 @@ struct KeyboardPreferences: Codable {
     }
 
     var capitalization: CapitalizationStyle?
+    var alternateGesture: AlternateGesture?
     var keyAlternatives: Bool?
+    var numberRow: Bool?
+    var keyboardHeight: KeyboardHeight?
+    var haptics: HapticMode?
+    var longPressDelay: LongPressDelay?
 
     static func load(from file: URL?) -> Self {
         guard let file, let data = try? Data(contentsOf: file),
@@ -31,17 +92,36 @@ struct KeyboardPreferences: Codable {
         try JSONEncoder().encode(self).write(to: file, options: .atomic)
     }
 
-    func activeChoices(from file: URL?) -> (capitalization: CapitalizationStyle, keyAlternatives: Bool) {
-        if let capitalization, let keyAlternatives { return (capitalization, keyAlternatives) }
-        let legacy = Self.loadLegacyChoices(for: file)
-        return (capitalization ?? legacy.capitalization ?? Self.defaultCapitalization,
-                keyAlternatives ?? legacy.keyAlternatives ?? Self.defaultKeyAlternatives)
+    func activeChoices(legacy: Self?) -> Choices {
+        Choices(capitalization: capitalization ?? legacy?.capitalization ?? Self.defaultCapitalization,
+                alternateGesture: alternateGesture ?? .longPress,
+                keyAlternatives: keyAlternatives ?? legacy?.keyAlternatives ?? false,
+                numberRow: numberRow ?? legacy?.numberRow ?? false,
+                keyboardHeight: keyboardHeight ?? legacy?.keyboardHeight ?? .default,
+                haptics: haptics ?? legacy?.haptics ?? .everyKeypress,
+                longPressDelay: longPressDelay ?? legacy?.longPressDelay ?? .short)
+    }
+
+    func activeChoices(from file: URL?) -> Choices {
+        activeChoices(legacy: Self.loadLegacyChoices(for: file))
     }
 
     // The extension can share these older choices while its App Group file is read-only.
     @discardableResult
     func publishLegacyChoices(for file: URL?) -> Bool {
-        guard let query = Self.legacyQuery(for: file), let data = try? JSONEncoder().encode(self) else { return false }
+        guard let data = try? JSONEncoder().encode(self) else { return false }
+        return Self.store(data, service: Self.legacyService, file: file)
+    }
+
+    private static let legacyService = "com.eimg.mboard.legacy-keyboard-preferences"
+
+    private static func loadLegacyChoices(for file: URL?) -> Self {
+        guard let data = read(service: legacyService, file: file) else { return Self() }
+        return (try? JSONDecoder().decode(Self.self, from: data)) ?? Self()
+    }
+
+    private static func store(_ data: Data, service: String, file: URL?) -> Bool {
+        guard let query = query(service: service, file: file) else { return false }
         var item = query
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         item[kSecValueData as String] = data
@@ -53,20 +133,20 @@ struct KeyboardPreferences: Codable {
         return status == errSecSuccess
     }
 
-    private static func loadLegacyChoices(for file: URL?) -> Self {
-        guard var query = legacyQuery(for: file) else { return Self() }
+    private static func read(service: String, file: URL?) -> Data? {
+        guard var query = query(service: service, file: file) else { return nil }
         query[kSecReturnData as String] = true
         var item: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data else { return Self() }
-        return (try? JSONDecoder().decode(Self.self, from: data)) ?? Self()
+              let data = item as? Data else { return nil }
+        return data
     }
 
-    private static func legacyQuery(for file: URL?) -> [String: Any]? {
+    private static func query(service: String, file: URL?) -> [String: Any]? {
         guard let file else { return nil }
         return [kSecClass as String: kSecClassGenericPassword,
                 kSecAttrAccessGroup as String: appGroup,
-                kSecAttrService as String: "com.eimg.mboard.legacy-keyboard-preferences",
+                kSecAttrService as String: service,
                 // Scope the snapshot to the current shared container so it cannot carry over after reinstall.
                 kSecAttrAccount as String: file.deletingLastPathComponent().lastPathComponent]
     }

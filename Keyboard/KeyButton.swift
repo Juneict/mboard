@@ -9,6 +9,10 @@ enum KeyColors {
         }
     }
     static let letter = adaptive(light: .white, dark: .systemGray3)
+    static let alternateSurface = adaptive(light: UIColor(white: 0.90, alpha: 1),
+                                           dark: UIColor(white: 0.39, alpha: 1))
+    static let alternateSelection = adaptive(light: UIColor(red: 0.70, green: 0.82, blue: 0.95, alpha: 1),
+                                             dark: UIColor(red: 0.22, green: 0.35, blue: 0.49, alpha: 1))
     static let modifier = adaptive(light: .systemGray4, dark: .systemGray5)
     static let languageSwitch = adaptive(light: UIColor(red: 0.75, green: 0.86, blue: 1, alpha: 1),
                                          dark: UIColor(red: 0.13, green: 0.29, blue: 0.45, alpha: 1))
@@ -350,8 +354,6 @@ final class KeyPopup: UIView {
         layer.cornerRadius = 9
         layer.cornerCurve = .continuous
         layer.shadowOpacity = 0.23
-        layer.shadowRadius = 2
-        layer.shadowOffset = CGSize(width: 0, height: 1)
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
@@ -389,6 +391,10 @@ final class KeyPopup: UIView {
         options = values
         holdStart = start
         holdPoint = start
+        let isCharacterHold = start != nil && symbol == nil
+        backgroundColor = isCharacterHold ? KeyColors.alternateSurface : KeyColors.letter
+        layer.shadowRadius = isCharacterHold ? 4 : 2
+        layer.shadowOffset = CGSize(width: 0, height: isCharacterHold ? 3 : 1)
         self.defaultIndex = defaultIndex
         selected = defaultIndex
         cell = CGSize(width: min(availableWidth, min(60, max(51, keyFrame.width + 14))),
@@ -429,7 +435,7 @@ final class KeyPopup: UIView {
                 label.text = LetterKey.label(for: value)
             }
             label.isHidden = false
-            label.backgroundColor = index == selected && values.count > 1 ? KeyColors.pressed : .clear
+            label.backgroundColor = index == selected && values.count > 1 ? KeyColors.alternateSelection : .clear
         }
         for label in labels.dropFirst(values.count) { label.isHidden = true }
         alpha = 1
@@ -463,7 +469,7 @@ final class KeyPopup: UIView {
         guard next != selected else { return }
         labels[selected].backgroundColor = .clear
         selected = next
-        labels[next].backgroundColor = KeyColors.pressed
+        labels[next].backgroundColor = KeyColors.alternateSelection
     }
 
     func release(_ key: KeyButton) {

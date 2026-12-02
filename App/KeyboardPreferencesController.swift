@@ -4,8 +4,23 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private let file = KeyboardPreferences.sharedFile
     private var preferences = KeyboardPreferences()
-    private var activeChoices = (capitalization: KeyboardPreferences.defaultCapitalization,
-                                 keyAlternatives: KeyboardPreferences.defaultKeyAlternatives)
+    private var activeChoices = KeyboardPreferences.Choices()
+
+    private enum Section: Int, CaseIterable {
+        case capitalization, keyAlternatives, alternateGesture, numberRow, keyboardHeight, haptics, longPressDelay
+
+        var title: String {
+            switch self {
+            case .capitalization: return "အင်္ဂလိပ်စာများစာလုံးကြီးနှင့်စခြင်း"
+            case .keyAlternatives: return "အစားထိုးအက္ခရာများ"
+            case .alternateGesture: return "Double-tap နဲ့ အစားထိုးအက္ခရာရွေး"
+            case .numberRow: return "၁၂၃ ဂဏန်းတန်း"
+            case .keyboardHeight: return "ကီးဘုတ်အမြင့်"
+            case .haptics: return "ခလုတ်နှိပ်ချိန်တုန်ခါမှု (Haptic Feedback)"
+            case .longPressDelay: return "ဖိထားရန်လိုအပ်ချိန် (Long-press Delay)"
+            }
+        }
+    }
 
     private struct Choice {
         let id: String
@@ -13,8 +28,9 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         let example: String?
     }
 
+    private let sections = Section.allCases.filter { $0 != .haptics || KeyboardHaptics.isSupported }
     private let capitalizationStyles = CapitalizationStyle.allCases
-    private let alternativeStates = [true, false]
+    private let enabledStates = [true, false]
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -25,7 +41,6 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         tableView.dataSource = self
         tableView.delegate = self
         tableView.sectionHeaderHeight = UITableView.automaticDimension
-        tableView.sectionFooterHeight = UITableView.automaticDimension
         tableView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(tableView)
         NotificationCenter.default.addObserver(self, selector: #selector(contentSizeDidChange),
@@ -51,40 +66,97 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         reloadChoices()
     }
 
-    func numberOfSections(in tableView: UITableView) -> Int { 2 }
+    func numberOfSections(in tableView: UITableView) -> Int { sections.count }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        section == 0 ? capitalizationStyles.count : alternativeStates.count
+        switch sections[section] {
+        case .capitalization: return capitalizationStyles.count
+        case .keyAlternatives, .alternateGesture, .numberRow: return enabledStates.count
+        case .haptics: return HapticMode.allCases.count + 1
+        case .longPressDelay: return LongPressDelay.allCases.count
+        case .keyboardHeight: return KeyboardHeight.allCases.count
+        }
     }
 
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
-        let title = section == 0 ? "အင်္ဂလိပ်စာများ စာလုံးကြီးနှင့်စခြင်း" : "အစားထိုးအက္ခရာ"
-        return sectionText(title, identifier: "keyboardPreferences.header.\(section)", isHeader: true)
-    }
-
-    func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? {
-        let text = section == 0
-            ? "ပိတ်မထားလျှင် အင်္ဂလိပ်စာကြောင်းတိုင်းကို အလိုအလျှောက် အကြီးနှင့်စပါသည်။"
-            : "အစားထိုးအက္ခရာဆိုသည်မှာ Key ကို ခဏဖိထားလျှင်ရမည့် အက္ခရာကို ဆိုလိုသည်"
-        return sectionText(text, identifier: "keyboardPreferences.footer.\(section)", isHeader: false)
+        let header = UITableViewHeaderFooterView(reuseIdentifier: nil)
+        let title = sections[section].title
+        let label = makeGuideTextView(title, style: .footnote, color: .secondaryLabel,
+                                      spacing: .primary, traits: traitCollection)
+        label.isAccessibilityElement = true
+        label.accessibilityLabel = title
+        label.accessibilityIdentifier = "keyboardPreferences.header.\(section)"
+        label.accessibilityTraits.insert(.header)
+        header.contentView.addSubview(label)
+        let margins = header.contentView.layoutMarginsGuide
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            label.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            label.topAnchor.constraint(equalTo: header.contentView.topAnchor, constant: 8),
+            label.bottomAnchor.constraint(equalTo: header.contentView.bottomAnchor, constant: -8)
+        ])
+        return header
     }
 
     private func choice(at indexPath: IndexPath) -> (Choice, selected: Bool) {
-        if indexPath.section == 1 {
-            let state = alternativeStates[indexPath.row]
-            let choice = state ? Choice(id: "keyAlternatives.on", title: "ပြပါ", example: nil)
-                : Choice(id: "keyAlternatives.off", title: "မပြပါနှင့်", example: nil)
-            return (choice, state == activeChoices.keyAlternatives)
+        let section = sections[indexPath.section]
+        switch section {
+        case .alternateGesture:
+            let enabled = enabledStates[indexPath.row]
+            return (Choice(id: enabled ? "doubleTapAlternates.on" : "doubleTapAlternates.off",
+                           title: enabled ? "အသုံးပြုမည်" : "အသုံးမပြုပါ", example: nil),
+                    enabled == (activeChoices.alternateGesture == .doubleTap))
+        case .keyAlternatives:
+            let enabled = enabledStates[indexPath.row]
+            return (Choice(id: enabled ? "keyAlternatives.on" : "keyAlternatives.off",
+                           title: enabled ? "ပင်မကီးဘုတ်တွင်ပြပါ" : "ပင်မကီးဘုတ်တွင်မပြပါနှင့်", example: nil),
+                    enabled == activeChoices.keyAlternatives)
+        case .numberRow:
+            let enabled = enabledStates[indexPath.row]
+            return (Choice(id: enabled ? "numberRow.on" : "numberRow.off",
+                           title: enabled ? "ပင်မကီးဘုတ်တွင်ပြပါ" : "ပင်မကီးဘုတ်တွင်မပြပါနှင့်", example: nil),
+                    enabled == activeChoices.numberRow)
+        case .keyboardHeight:
+            let height = KeyboardHeight.allCases[indexPath.row]
+            return (Choice(id: "keyboardHeight." + height.rawValue,
+                           title: height == .default ? "ပုံမှန်အတိုင်းထားမည်" : "ပိုမြှင့်ထားမည်", example: nil),
+                    height == activeChoices.keyboardHeight)
+        case .haptics:
+            if isAccessShortcut(indexPath) {
+                return (Choice(id: "haptics.openFullAccess", title: "Full Access Setting ဖွင့်ရန်", example: nil), false)
+            }
+            let mode = HapticMode.allCases[indexPath.row]
+            let title: String
+            switch mode {
+            case .everyKeypress: title = "နှိပ်လိုက်တိုင်း"
+            case .alternatesOnly: title = "ဖိ၍ရွေးချိန်တွင်သာ"
+            case .off: title = "ပိတ်ထားပါ"
+            }
+            return (Choice(id: "haptics." + mode.rawValue, title: title, example: nil), mode == activeChoices.haptics)
+        case .longPressDelay:
+            let delay = LongPressDelay.allCases[indexPath.row]
+            let title: String
+            switch delay {
+            case .short: title = "တို"
+            case .normal: title = "ပုံမှန်"
+            case .long: title = "ရှည်"
+            }
+            return (Choice(id: "longPressDelay." + delay.rawValue, title: title, example: nil),
+                    delay == activeChoices.longPressDelay)
+        case .capitalization:
+            return capitalizationChoice(at: indexPath.row)
         }
+    }
 
-        let style = capitalizationStyles[indexPath.row]
+    private func capitalizationChoice(at row: Int) -> (Choice, selected: Bool) {
+        let style = capitalizationStyles[row]
         let title: String
         let example: String
         switch style {
-        case .off: (title, example) = ("ပိတ်", "hello. see you soon.")
-        case .sentenceStarts: (title, example) = ("အင်္ဂလိပ်စာကြောင်းသီးသန့်မှသာစမည်", "ဒီနေ့ team meeting")
-        case .firstEnglishWord: (title, example) = ("မြန်မာစာနောက် ပထမဆုံး အင်္ဂလိပ်စာလုံး", "ဒီနေ့ Team meeting")
-        case .everyEnglishWord: (title, example) = ("မြန်မာနောက်အင်္ဂလိပ်စာလုံးတိုင်း", "ဒီနေ့ Team Meeting")
+        case .off: (title, example) = ("ပိတ်ထားပါ", "hello. see you soon.")
+        case .sentenceStarts: (title, example) = ("အင်္ဂလိပ်စာကြောင်းသီးသန့်မှသာ စမည်", "The team meets today.")
+        case .firstEnglishWord: (title, example) = ("မြန်မာစာနောက် ပထမဆုံးအင်္ဂလိပ်စာလုံး", "ဒီနေ့ Team meeting")
+        case .everyEnglishWord: (title, example) = ("မြန်မာနောက် အင်္ဂလိပ်စာလုံးတိုင်း", "ဒီနေ့ Team Meeting")
         }
         return (Choice(id: "capitalization." + style.rawValue, title: title, example: example),
                 style == activeChoices.capitalization)
@@ -93,7 +165,8 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let (choice, selected) = choice(at: indexPath)
         let cell = UITableViewCell()
-        let title = makeGuideTextView(choice.title, style: .body, color: .label,
+        let shortcut = isAccessShortcut(indexPath)
+        let title = makeGuideTextView(choice.title, style: .body, color: shortcut ? view.tintColor : .label,
                                      spacing: .primary, traits: traitCollection)
         let stack = UIStackView(arrangedSubviews: [title])
         if let example = choice.example {
@@ -111,7 +184,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             stack.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 10),
             stack.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -10)
         ])
-        cell.accessoryType = selected ? .checkmark : .none
+        cell.accessoryType = shortcut ? .disclosureIndicator : (selected ? .checkmark : .none)
         cell.isAccessibilityElement = true
         cell.accessibilityIdentifier = choice.id
         cell.accessibilityLabel = choice.title
@@ -120,18 +193,28 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         return cell
     }
 
+    private func isAccessShortcut(_ indexPath: IndexPath) -> Bool {
+        sections[indexPath.section] == .haptics && indexPath.row == HapticMode.allCases.count
+    }
+
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         var updated = preferences
-        if indexPath.section == 0 {
-            let style = capitalizationStyles[indexPath.row]
-            guard preferences.capitalization != style else { return }
-            updated.capitalization = style
-        } else {
-            let enabled = alternativeStates[indexPath.row]
-            guard preferences.keyAlternatives != enabled else { return }
-            updated.keyAlternatives = enabled
+        switch sections[indexPath.section] {
+        case .capitalization: updated.capitalization = capitalizationStyles[indexPath.row]
+        case .alternateGesture: updated.alternateGesture = enabledStates[indexPath.row] ? .doubleTap : .longPress
+        case .keyAlternatives: updated.keyAlternatives = enabledStates[indexPath.row]
+        case .numberRow: updated.numberRow = enabledStates[indexPath.row]
+        case .haptics:
+            if isAccessShortcut(indexPath) {
+                openMBoardSystemSettings()
+                return
+            }
+            updated.haptics = HapticMode.allCases[indexPath.row]
+        case .longPressDelay: updated.longPressDelay = LongPressDelay.allCases[indexPath.row]
+        case .keyboardHeight: updated.keyboardHeight = KeyboardHeight.allCases[indexPath.row]
         }
+        guard updated != preferences else { return }
         do {
             try updated.save(to: file)
             reloadChoices()
@@ -150,24 +233,5 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
 
     @objc private func contentSizeDidChange() {
         tableView.reloadData()
-    }
-
-    private func sectionText(_ text: String, identifier: String, isHeader: Bool) -> UITableViewHeaderFooterView {
-        let section = UITableViewHeaderFooterView(reuseIdentifier: nil)
-        let label = makeGuideTextView(text, style: .footnote, color: .secondaryLabel,
-                                     spacing: isHeader ? .primary : .secondary, traits: traitCollection)
-        label.isAccessibilityElement = true
-        label.accessibilityLabel = text
-        label.accessibilityIdentifier = identifier
-        if isHeader { label.accessibilityTraits.insert(.header) }
-        section.contentView.addSubview(label)
-        let margins = section.contentView.layoutMarginsGuide
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
-            label.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
-            label.topAnchor.constraint(equalTo: section.contentView.topAnchor, constant: 8),
-            label.bottomAnchor.constraint(equalTo: section.contentView.bottomAnchor, constant: -8)
-        ])
-        return section
     }
 }

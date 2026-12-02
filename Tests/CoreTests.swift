@@ -337,29 +337,63 @@ final class CoreTests: XCTestCase {
             try? FileManager.default.removeItem(at: file)
         }
         XCTAssertNil(KeyboardPreferences.legacyChoices(defaults: defaults))
+        defaults.set("off", forKey: HapticMode.preferenceKey)
+        XCTAssertEqual(KeyboardPreferences.legacyChoices(defaults: defaults)?.haptics, .off)
+        defaults.removeObject(forKey: HapticMode.preferenceKey)
+        defaults.set("long", forKey: LongPressDelay.preferenceKey)
+        XCTAssertEqual(KeyboardPreferences.legacyChoices(defaults: defaults)?.longPressDelay, .long)
+        defaults.set("off", forKey: HapticMode.preferenceKey)
+        defaults.set(true, forKey: "numberRow")
+        XCTAssertEqual(KeyboardPreferences.legacyChoices(defaults: defaults)?.numberRow, true)
+        defaults.removeObject(forKey: "numberRow")
+        defaults.set("taller", forKey: KeyboardHeight.preferenceKey)
+        XCTAssertEqual(KeyboardPreferences.legacyChoices(defaults: defaults)?.keyboardHeight, .taller)
+        defaults.set(true, forKey: "numberRow")
         defaults.set(false, forKey: "autoCapitalize")
         defaults.set(true, forKey: "showKeyAlternatives")
         let legacy = KeyboardPreferences.legacyChoices(defaults: defaults)
-        XCTAssertEqual(legacy?.capitalization, .off)
-        XCTAssertEqual(legacy?.keyAlternatives, true)
+        let fresh = KeyboardPreferences().activeChoices(legacy: nil)
+        XCTAssertEqual(fresh.alternateGesture, .longPress)
+        XCTAssertEqual(fresh.haptics, .everyKeypress)
+        XCTAssertEqual(fresh.longPressDelay, .short)
+        XCTAssertFalse(fresh.numberRow)
+        XCTAssertEqual(fresh.keyboardHeight, .default)
+        let migrated = KeyboardPreferences().activeChoices(legacy: legacy)
+        XCTAssertEqual(migrated.capitalization, .off)
+        XCTAssertTrue(migrated.keyAlternatives)
 
+        // An existing app file contains only the original two choices.
+        try Data(#"{"capitalization":"firstEnglishWord","keyAlternatives":false}"#.utf8).write(to: file)
         var preferences = KeyboardPreferences.load(from: file)
-        XCTAssertEqual(preferences.capitalizationStyle(defaults: defaults), .off)
-        XCTAssertTrue(preferences.showsKeyAlternatives(defaults: defaults))
+        var choices = preferences.activeChoices(legacy: legacy)
+        XCTAssertEqual(choices.capitalization, .firstEnglishWord)
+        XCTAssertFalse(choices.keyAlternatives)
+        XCTAssertTrue(choices.numberRow)
+        XCTAssertEqual(choices.keyboardHeight, .taller)
 
-        preferences.capitalization = .firstEnglishWord
+        XCTAssertEqual(choices.haptics, .off)
+        XCTAssertEqual(choices.longPressDelay, .long)
+        XCTAssertEqual(choices.alternateGesture, .longPress)
+        preferences.alternateGesture = .doubleTap
+        preferences.haptics = .alternatesOnly
+        preferences.numberRow = false
         try preferences.save(to: file)
-        preferences = KeyboardPreferences.load(from: file)
-        XCTAssertEqual(preferences.capitalizationStyle(defaults: defaults), .firstEnglishWord)
-        XCTAssertTrue(preferences.showsKeyAlternatives(defaults: defaults))
-
-        preferences.capitalization = nil
-        preferences.keyAlternatives = false
+        choices = KeyboardPreferences.load(from: file).activeChoices(legacy: legacy)
+        XCTAssertFalse(choices.numberRow)
+        XCTAssertEqual(choices.keyboardHeight, .taller)
+        XCTAssertEqual(choices.haptics, .alternatesOnly)
+        XCTAssertEqual(choices.alternateGesture, .doubleTap)
+        XCTAssertEqual(choices.longPressDelay, .long)
+        preferences.longPressDelay = .short
+        preferences.keyboardHeight = .default
         try preferences.save(to: file)
-        preferences = KeyboardPreferences.load(from: file)
-        XCTAssertEqual(preferences.capitalizationStyle(defaults: defaults), .off)
-        XCTAssertFalse(preferences.showsKeyAlternatives(defaults: defaults))
-        XCTAssertTrue(defaults.bool(forKey: "showKeyAlternatives"))
+        choices = KeyboardPreferences.load(from: file).activeChoices(legacy: legacy)
+        XCTAssertEqual(choices.keyboardHeight, .default)
+        XCTAssertFalse(choices.numberRow)
+        XCTAssertEqual(choices.capitalization, .firstEnglishWord)
+        XCTAssertFalse(choices.keyAlternatives)
+        XCTAssertTrue(defaults.bool(forKey: "numberRow"))
+        XCTAssertEqual(choices.longPressDelay, .short)
     }
 
     func testReferenceLayout() {

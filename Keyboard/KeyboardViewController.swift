@@ -118,7 +118,6 @@ final class KeyboardViewController: UIInputViewController {
     private weak var highlightedSuggestion: UIButton?
     private let menuButton = UIButton(type: .system)
     private let hideButton = UIButton(type: .system)
-    private var keyboardPanel: KeyboardPanelView?
     private var height: NSLayoutConstraint?
     private var keyAreaTop: NSLayoutConstraint?
     private var pickerBottom: NSLayoutConstraint?
@@ -153,14 +152,29 @@ final class KeyboardViewController: UIInputViewController {
     private var symbolPage: Int?
     private var editor = BurmeseHostEditor()
     private var editHost: ProxyEditHost { ProxyEditHost(proxy: textDocumentProxy) }
-    private var hapticMode = HapticMode(defaults: .standard)
-    private var longPressDelay = LongPressDelay(defaults: .standard)
+    private var hapticMode = HapticMode.everyKeypress
+    private var alternateGesture = AlternateGesture.longPress
+    private enum TapTarget {
+        case composition(BurmeseComposition)
+        case literal
+        case search(EmojiPicker.QuerySnapshot, result: String)
+    }
+    private struct RecentLetterTap {
+        let key: KeyButton
+        let letter: LetterKey
+        let context: HostContext
+        let target: TapTarget
+        let deadline: TimeInterval
+    }
+    private var recentTap: RecentLetterTap?
+    private var recentTapTimer: Timer?
+    private var longPressDelay = LongPressDelay.short
     private lazy var keyFeedback: UIImpactFeedbackGenerator = {
         if #available(iOS 17.5, *) { return UIImpactFeedbackGenerator(style: .light, view: board) }
         return UIImpactFeedbackGenerator(style: .light)
     }()
-    private var numberRow = UserDefaults.standard.bool(forKey: "numberRow")
-    private var keyboardHeight = KeyboardHeight(defaults: .standard)
+    private var numberRow = false
+    private var keyboardHeight = KeyboardHeight.default
     private var showKeyAlternatives = UserDefaults.standard.bool(forKey: "showKeyAlternatives")
     private var publishedLegacyPreferences = false
     private var englishNumberKeys = [KeyButton]()
@@ -292,6 +306,13 @@ final class KeyboardViewController: UIInputViewController {
             guard let self else { return }
             if !deferDuringAutomaticUndo({ [weak self] in self?.dismissKeyboard() }) { dismissKeyboard() }
         }, for: .touchUpInside)
+        let choices = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile)
+            .activeChoices(legacy: KeyboardPreferences.legacyChoices(defaults: .standard))
+        longPressDelay = choices.longPressDelay
+        alternateGesture = choices.alternateGesture
+        hapticMode = choices.haptics
+        numberRow = choices.numberRow
+        keyboardHeight = choices.keyboardHeight
         primaryLanguage = language.rawValue
         configureSettingsMenu()
         rebuild()
@@ -301,19 +322,21 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         let file = KeyboardPreferences.sharedFile
         let preferences = KeyboardPreferences.load(from: file)
-        if !publishedLegacyPreferences, preferences.capitalization == nil || preferences.keyAlternatives == nil,
-           let legacy = KeyboardPreferences.legacyChoices(defaults: .standard) {
+        let legacy = KeyboardPreferences.legacyChoices(defaults: .standard)
+        if !publishedLegacyPreferences, let legacy {
             publishedLegacyPreferences = legacy.publishLegacyChoices(for: file)
         }
-        capitalizationStyle = preferences.capitalizationStyle(defaults: .standard)
-        hapticMode = HapticMode(defaults: .standard)
-        let savedHeight = KeyboardHeight(defaults: .standard)
+        let choices = preferences.activeChoices(legacy: legacy)
+        capitalizationStyle = choices.capitalization
+        alternateGesture = choices.alternateGesture
+        hapticMode = choices.haptics
+        let savedHeight = choices.keyboardHeight
         if keyboardHeight != savedHeight {
             cancelGestures()
             keyboardHeight = savedHeight
         }
-        let savedDelay = LongPressDelay(defaults: .standard)
-        let savedNumberRow = UserDefaults.standard.bool(forKey: "numberRow")
+        let savedDelay = choices.longPressDelay
+        let savedNumberRow = choices.numberRow
         let rebuildKeys = longPressDelay != savedDelay || numberRow != savedNumberRow
             || previousSwitchRequirement != needsInputModeSwitchKey
         if longPressDelay != savedDelay {
@@ -330,7 +353,7 @@ final class KeyboardViewController: UIInputViewController {
         autoTextReplacement = UserDefaults.standard.bool(forKey: TextReplacements.automaticPreferenceKey)
         automaticReplacement = AutomaticTextReplacement()
         automaticUndoProbe = nil
-        let savedAlternatives = preferences.showsKeyAlternatives(defaults: .standard)
+        let savedAlternatives = choices.keyAlternatives
         let alternativesChanged = showKeyAlternatives != savedAlternatives
         showKeyAlternatives = savedAlternatives
         configureSettingsMenu()
@@ -395,14 +418,16 @@ final class KeyboardViewController: UIInputViewController {
         let sizing = KeyboardSizing(isPad: traitCollection.userInterfaceIdiom == .pad,
                                     width: view.bounds.width, availableHeight: availableHeight,
                                     compact: compact, language: language,
-                                    numberRow: numberRow && keyboardPanel == nil && (emojiPicker == nil || isSearchingEmoji),
+                                    numberRow: numberRow && (emojiPicker == nil || isSearchingEmoji),
                                     heightStyle: keyboardHeight)
         for key in keyArea.keys { key.updateSizing(scale: sizing.keyScale) }
-        var contentHeight = keyboardPanel.map { compact ? 199 : $0.preferredPortraitHeight } ?? sizing.typingHeight
+        var contentHeight = sizing.typingHeight
         var panelHeight: CGFloat = 0
         if let emojiPicker, emojiPicker.isSearching {
             contentHeight -= toolbarHeight.constant + keyArea.spacing
-            panelHeight = emojiPicker.showsResults ? (compact ? 92 : KeyboardSizing.emojiSearchResultsHeight) : 42
+            // Keep the first query result from moving the keys between taps.
+            let reserveResults = alternateGesture == .doubleTap || emojiPicker.showsResults
+            panelHeight = reserveResults ? (compact ? 92 : KeyboardSizing.emojiSearchResultsHeight) : 42
             panelHeight += keyArea.spacing
         }
         let requestedHeight = contentTopInset + contentHeight + panelHeight
@@ -420,6 +445,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        clearRecentTap()
         automaticUndoTask?.cancel()
         automaticUndoReturn?()
         automaticUndoReturn = nil
@@ -435,7 +461,6 @@ final class KeyboardViewController: UIInputViewController {
         deferredSpace = DeferredEnglishSpace()
         doubleSpace = DoubleSpaceShortcut()
         typedOnSymbols = false
-        closeKeyboardPanel(resumingTyping: false)
         closeEmoji()
         finishComposition()
         cancelGestures()
@@ -443,15 +468,6 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func configureSettingsMenu() {
-        let heightChoice = UIAction(title: "Keyboard Height") { [weak self] _ in
-            self?.showKeyboardHeightPanel()
-        }
-        let haptics = UIAction(title: "Haptic Feedback") { [weak self] _ in
-            self?.showHapticsPanel()
-        }
-        let holdDelay = UIAction(title: "Long-Press Delay") { [weak self] _ in
-            self?.showLongPressDelayPanel()
-        }
         let suggestions = UIAction(title: "Word Suggestions", state: wordSuggestions ? .on : .off) { [weak self] _ in
             guard let self else { return }
             wordSuggestions.toggle()
@@ -471,103 +487,13 @@ final class KeyboardViewController: UIInputViewController {
             refreshTextReplacements()
             configureSettingsMenu()
         }
-        let numbers = UIAction(title: "Number Row", state: numberRow ? .on : .off) { [weak self] _ in
-            guard let self else { return }
-            UserDefaults.standard.set(!numberRow, forKey: "numberRow")
-            dismissKeyboard()
-        }
-        numbers.subtitle = "Closes the keyboard when changed"
         let clear = UIAction(title: "Clear for Both Languages", attributes: .destructive) { [weak self] _ in
             self?.typingHistory = EnglishTypingHistory()
             LearnedWordStore.shared.clear()
             self?.updateSuggestions(force: true)
         }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
-        let typing = UIMenu(title: "Typing", options: .displayInline,
-                            children: [suggestions, replacements, learned])
-        let layout = UIMenu(title: "Layout & Display", options: .displayInline,
-                            children: [numbers, heightChoice])
-        let touch = UIMenu(title: "Touch & Feedback", options: .displayInline,
-                           children: [haptics, holdDelay])
-        menuButton.menu = UIMenu(children: [typing, layout, touch])
-    }
-
-    private func showKeyboardHeightPanel() {
-        let panel = KeyboardChoiceView(keyboardHeight: keyboardHeight) { [weak self] style in
-            UserDefaults.standard.set(style.rawValue, forKey: KeyboardHeight.preferenceKey)
-            self?.dismissKeyboard()
-        }
-        showKeyboardPanel(panel)
-    }
-
-    private func showLongPressDelayPanel() {
-        let panel = KeyboardChoiceView(longPressDelay: longPressDelay) { [weak self] delay in
-            guard let self else { return }
-            longPressDelay = delay
-            UserDefaults.standard.set(delay.rawValue, forKey: LongPressDelay.preferenceKey)
-            rebuild()
-        }
-        showKeyboardPanel(panel)
-    }
-
-    private func showHapticsPanel() {
-        hapticMode = HapticMode(defaults: .standard)
-        let panel = KeyboardChoiceView(hapticMode: hapticMode, fullAccess: hasFullAccess,
-                                       onPrivacy: { [weak self] in self?.showPrivacyPanel() }) { [weak self] mode in
-            self?.hapticMode = mode
-            UserDefaults.standard.set(mode.rawValue, forKey: HapticMode.preferenceKey)
-        }
-        showKeyboardPanel(panel)
-    }
-
-    private func showPrivacyPanel() {
-        closeKeyboardPanel(resumingTyping: false)
-        let panel = KeyboardPanelView(title: "Privacy Policy", preferredPortraitHeight: 406)
-        let text = PrivacyPolicyTextView()
-        text.isScrollEnabled = false
-        text.isSelectable = false
-        panel.content.addArrangedSubview(text)
-        panel.backButton.accessibilityLabel = "Back to Haptic Feedback"
-        showKeyboardPanel(panel)
-        panel.onClose = { [weak self] in
-            self?.closeKeyboardPanel(resumingTyping: false)
-            self?.showHapticsPanel()
-        }
-    }
-
-    private func showKeyboardPanel(_ panel: KeyboardPanelView) {
-        if deferDuringAutomaticUndo({ [weak self] in self?.showKeyboardPanel(panel) }) { return }
-        cancelAutomaticUndo()
-        guard keyboardPanel == nil else { return }
-        closeEmoji()
-        cancelGestures()
-        doubleSpace = DoubleSpaceShortcut()
-        panel.onClose = { [weak self] in self?.closeKeyboardPanel(resumingTyping: true) }
-        panel.onHide = { [weak self] in self?.dismissKeyboard() }
-        panel.translatesAutoresizingMaskIntoConstraints = false
-        board.addSubview(panel)
-        NSLayoutConstraint.activate([
-            panel.topAnchor.constraint(equalTo: board.topAnchor, constant: contentTopInset),
-            panel.leadingAnchor.constraint(equalTo: board.safeAreaLayoutGuide.leadingAnchor, constant: 8),
-            panel.trailingAnchor.constraint(equalTo: board.safeAreaLayoutGuide.trailingAnchor, constant: -8),
-            panel.bottomAnchor.constraint(equalTo: board.safeAreaLayoutGuide.bottomAnchor, constant: -4)
-        ])
-        keyboardPanel = panel
-        updateKeyboardHeight()
-        keyArea.isHidden = true
-        clearSuggestions()
-        UIAccessibility.post(notification: .screenChanged, argument: panel.backButton)
-    }
-
-    private func closeKeyboardPanel(resumingTyping: Bool) {
-        guard let panel = keyboardPanel else { return }
-        panel.removeFromSuperview()
-        keyboardPanel = nil
-        updateKeyboardHeight()
-        keyArea.isHidden = false
-        guard resumingTyping else { return }
-        updateSuggestions()
-        UIAccessibility.post(notification: .screenChanged, argument: menuButton)
+        menuButton.menu = UIMenu(children: [suggestions, replacements, learned])
     }
 
     private func englishShift(for context: HostContext) -> Bool {
@@ -628,6 +554,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func cancelGestures(finishingDrag: Bool = false) {
+        clearRecentTap()
         if !finishingDrag {
             cursorMoveTask?.cancel()
             cursorMoveTask = nil
@@ -650,6 +577,7 @@ final class KeyboardViewController: UIInputViewController {
     private func command(_ title: String, symbol: String? = nil, action: @escaping () -> Void) -> KeyButton {
         let button = KeyButton(title: title, symbol: symbol, modifier: true)
         button.addAction(UIAction { [weak self] _ in
+            self?.clearRecentTap()
             self?.playKeyFeedback()
             if self?.deferDuringAutomaticUndo(action) != true { action() }
         }, for: .touchUpInside)
@@ -677,7 +605,11 @@ final class KeyboardViewController: UIInputViewController {
         button.accessibilityLabel = label
         button.accessibilityIdentifier = "key." + letter.text
         button.accessibilityCustomActions = letter.alternatives.map { value in
-            UIAccessibilityCustomAction(name: LetterKey.label(for: value)) { [weak self] _ in self?.insert(value); return true }
+            UIAccessibilityCustomAction(name: LetterKey.label(for: value)) { [weak self] _ in
+                self?.clearRecentTap()
+                self?.insert(value)
+                return true
+            }
         }
         updateAlternativeHint(button)
     }
@@ -696,7 +628,83 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     @objc private func tapLetter(_ button: KeyButton) {
-        if let letter = button.letter { insert(letter.text) }
+        let first = recentTap
+        clearRecentTap()
+        guard let letter = button.letter else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let first, first.key === button, now <= first.deadline,
+           first.context == suggestionContext, revise(first) {
+            playKeyFeedback(for: .alternatesOnly)
+            return
+        }
+        guard alternateGesture == .doubleTap, !UIAccessibility.isVoiceOverRunning,
+              letter.alternatives.indices.contains(letter.defaultIndex),
+              automaticUndoTask == nil else {
+            insert(letter.text)
+            return
+        }
+
+        let raw = editHost.context
+        let before = editor.contextForSuggestions(raw)
+        let search = isSearchingEmoji ? emojiPicker?.querySnapshot : nil
+        let composes = !isSearchingEmoji && language == .burmese && symbolPage == nil && BurmeseComposition.canCompose(letter.text)
+        let segment = composes ? editor.segmentBeforeTap(letter.text, at: raw) : nil
+        insert(letter.text)
+        let after = suggestionContext
+        guard before.document != nil, before.document == after.document, after.selection?.isEmpty != false else { return }
+        let target: TapTarget
+        if let search, isSearchingEmoji, let picker = emojiPicker {
+            target = .search(search, result: picker.query)
+        } else if let segment {
+            target = .composition(segment)
+        } else {
+            // Arm only for a verified, standalone inserted key, including the
+            // optional space inserted at an English–Myanmar word boundary.
+            let prefix = before.before ?? ""
+            let right = before.after ?? ""
+            guard before != after, after.before?.last.map(String.init) == letter.text,
+                  after.matchesCaret(in: before, before: prefix + letter.text, after: right) ||
+                  after.matchesCaret(in: before, before: prefix + " " + letter.text, after: right) else { return }
+            target = .literal
+        }
+        let interval = 0.26
+        recentTap = RecentLetterTap(key: button, letter: letter, context: after, target: target, deadline: now + interval)
+        // Expiry only forgets the candidate. The first tap is already visible.
+        let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.clearRecentTap() }
+        }
+        recentTapTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func clearRecentTap() {
+        recentTapTimer?.invalidate()
+        recentTapTimer = nil
+        recentTap = nil
+    }
+
+    private func revise(_ first: RecentLetterTap) -> Bool {
+        let alternate = first.letter.alternatives[first.letter.defaultIndex]
+        switch first.target {
+        case .search(let snapshot, let result):
+            guard isSearchingEmoji, let picker = emojiPicker, picker.query == result else { return false }
+            picker.restoreQuery(snapshot)
+            insert(alternate)
+        case .composition(let segment):
+            guard !isSearchingEmoji, editor.reviseTap(alternate, following: segment, in: editHost) else { return false }
+            playKeyFeedback()
+            didType()
+        case .literal:
+            let caret = editHost.context
+            guard !isSearchingEmoji, caret == first.context, let left = caret.before,
+                  left.last.map(String.init) == first.letter.text else { return false }
+            editHost.deleteBackward()
+            let after = editHost.context
+            guard after.matchesCaret(in: caret, before: String(left.dropLast()), after: caret.after ?? "") else { return true }
+            if learnsEnglish { typingHistory.deleted(from: caret, to: after) }
+            insert(alternate)
+        }
+        return true
     }
 
     private var numberRowShowsPunctuation: Bool {
@@ -739,6 +747,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func setEnglishShift(lock: Bool) {
+        clearRecentTap()
         playKeyFeedback()
         let context = HostContext(textDocumentProxy)
         doubleSpace = DoubleSpaceShortcut()
@@ -1027,6 +1036,7 @@ final class KeyboardViewController: UIInputViewController {
         let picker = EmojiPicker(recent: recentEmoji, topInset: contentTopInset, longPressDelay: longPressDelay)
         picker.onInsert = { [weak self] in self?.insertEmoji($0) }
         picker.onDelete = { [weak self] in
+            self?.clearRecentTap()
             self?.playKeyFeedback()
             self?.deleteFromHost()
         }
@@ -1048,6 +1058,7 @@ final class KeyboardViewController: UIInputViewController {
     private func updateEmojiLayout() {
         guard let picker = emojiPicker else { return }
         if isSearchingEmoji != picker.isSearching {
+            clearRecentTap()
             capsLockDocument = nil
             isSearchingEmoji = picker.isSearching
             emojiSearchContext = isSearchingEmoji ? HostContext(textDocumentProxy) : nil
@@ -1093,6 +1104,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func insertEmoji(_ value: String) {
+        clearRecentTap()
         playKeyFeedback()
         endEmojiSearchIfHostChanged()
         // An emoji result edits the host while keeping search available for more results.
@@ -1363,6 +1375,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     @objc private func tapReturn() {
+        clearRecentTap()
         if deferDuringAutomaticUndo({ [weak self] in self?.tapReturn() }) { return }
         endEmojiSearchIfHostChanged()
         guard canReturn else { return }
@@ -1647,7 +1660,7 @@ final class KeyboardViewController: UIInputViewController {
             clearSuggestions()
             return
         }
-        guard wordSuggestions, emojiPicker == nil, keyboardPanel == nil, cursorDrag == nil else { clearSuggestions(); return }
+        guard wordSuggestions, emojiPicker == nil, cursorDrag == nil else { clearSuggestions(); return }
         let context = suggestionContext
         let mode = language
         let allCaps = (capsLockDocument != nil && capsLockDocument == context.document)
@@ -1729,6 +1742,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         button.tintColor = KeyColors.ink
         button.addAction(UIAction { [weak self, weak button] _ in
+            self?.clearRecentTap()
             guard let self, let button, self.wordSuggestions, self.emojiPicker == nil, self.language == mode,
                   self.textDocumentProxy.permitsPersonalSuggestions,
                   self.suggestionContext == context else { return }
@@ -1758,6 +1772,7 @@ final class KeyboardViewController: UIInputViewController {
         // to the document, even when its before/after context has not changed.
         if isSearchingEmoji, !isInsertingEmoji { closeEmoji() }
         let context = HostContext(textDocumentProxy)
+        if let recentTap, recentTap.context != editor.contextForSuggestions(context) { clearRecentTap() }
         if automaticUndoTask != nil || isAutomaticUndoProbe(context) { return }
         automaticReplacement.observe(context)
         if caseChoice?.caret != context { caseChoice = nil }
@@ -1775,6 +1790,7 @@ final class KeyboardViewController: UIInputViewController {
         // existing caret (including an empty field), without changing its context.
         if isSearchingEmoji, !isInsertingEmoji { closeEmoji() }
         let context = HostContext(textDocumentProxy)
+        if let recentTap, recentTap.context != editor.contextForSuggestions(context) { clearRecentTap() }
         if automaticUndoTask != nil || isAutomaticUndoProbe(context) { return }
         automaticReplacement.observe(context)
         if caseChoice?.caret != context { caseChoice = nil }
