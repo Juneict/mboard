@@ -18,7 +18,7 @@ For key-label changes, run `KeyAppearanceTests` in the MBoard simulator test sui
 
 `KeyAlternativeHintTests.testShiftedBurmesePrimaryGlyphsFitCompactKeys` checks full glyph rendering and keycap containment for the Burmese Shift layout in short keys. `testBurmesePrimaryGlyphsFitPortraitAndTabletKeys` also checks narrow phones, portrait keys and enlarged iPad keys, including wide Shift characters and Myanmar digits. `testEnglishNumberRowDistinguishesAutomaticAndManualShift` covers automatic capitals, manual symbol access, Caps Lock and returning from Burmese, restoring its saved settings afterward.
 
-`KeyAlternativeHintTests` checks the rendered glyph bounds for every default hint at narrow-phone, portrait, landscape and iPad key sizes. It also checks that turning hints off restores the original rendering and preserves VoiceOver alternate actions. `testOptionalKeyAlternativeHints` covers the saved menu setting, case changes, layers, Number Row, emoji search and rotation in the practice field.
+`KeyAlternativeHintTests` checks the rendered glyph bounds for every default hint at narrow-phone, portrait, landscape and iPad key sizes. It also checks that turning hints off restores the original rendering and preserves VoiceOver alternate actions. `testOptionalKeyAlternativeHints` covers changing the setting in the app and reopening the keyboard, case changes, layers, Number Row, emoji search and rotation in the practice field.
 
 Also compare Button Shapes off and on under iOS Settings → Accessibility → Display & Text Size. English and Burmese letters, numbers and text command keys should keep the same appearance without underlines; transparent commands such as emoji Done should have an outline when enabled. Check Shift, symbol pages, Number Row, emoji search and landscape, including Myanmar digit ascenders and descenders. With VoiceOver, each key should remain one accessible button with its existing name and alternate actions. Restore the simulator's original accessibility settings afterward.
 
@@ -31,6 +31,10 @@ For long-press changes, run `testLongPressDelayStagesAndPersistence` and `testCh
 For haptic validation, use MBoard in a text field in another app on a physical iPhone with vibration enabled. Start with Full Access off and confirm typing and visual alternates work silently. Enable Full Access for MBoard. In Every Keypress, tap a letter, cancel a tap by dragging off the key, and hold and release a character alternate. Expect one tick per accepted key and none for the cancellation. In Alternates Only, hold Burmese က for ဥ and English e for an accent. Expect one tick when the menu opens and none on sliding or release. Choose Off, then revoke access with Every Keypress selected and verify silent typing in both cases. A simulator can verify the setting and resulting text. Feeling the tick requires hardware.
 
 For practice guide changes, run `testSetupLinksFollowInstructionsAndPolicyOpensLocally` and `testPracticeGuideFitsAtAccessibilityTextSize` on iPhone and iPad. Inspect the complete language-switch instruction, including its final Burmese sentence ending, at ordinary and accessibility text sizes.
+
+For Typing Tips or keyboard menu changes, run `testTypingTipsOfferBothLanguagesFromPractice` and `testFlatLogoMenuAndHideKeyboard`. Inspect the screenshots on iPhone and iPad for Burmese wrapping and the readable column width.
+
+For app Keyboard Preferences changes, run `testAppCapitalizationPreferenceChangesShiftWhenKeyboardReopens` and `testOptionalKeyAlternativeHints` with Full Access off. Core tests cover preserving the extension's saved preferences until the user chooses an explicit value in the app.
 
 ## Report a typing issue
 

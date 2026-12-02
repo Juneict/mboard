@@ -328,6 +328,36 @@ final class CoreTests: XCTestCase {
         }
     }
 
+    func testAppKeyboardPreferencesOverrideOnlyExplicitChoices() throws {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: file)
+        }
+        defaults.set(false, forKey: "autoCapitalize")
+        defaults.set(true, forKey: "showKeyAlternatives")
+
+        var preferences = KeyboardPreferences.load(from: file)
+        XCTAssertEqual(preferences.capitalizationStyle(defaults: defaults), .off)
+        XCTAssertTrue(preferences.showsKeyAlternatives(defaults: defaults))
+
+        preferences.capitalization = .firstEnglishWord
+        try preferences.save(to: file)
+        preferences = KeyboardPreferences.load(from: file)
+        XCTAssertEqual(preferences.capitalizationStyle(defaults: defaults), .firstEnglishWord)
+        XCTAssertTrue(preferences.showsKeyAlternatives(defaults: defaults))
+
+        preferences.capitalization = nil
+        preferences.keyAlternatives = false
+        try preferences.save(to: file)
+        preferences = KeyboardPreferences.load(from: file)
+        XCTAssertEqual(preferences.capitalizationStyle(defaults: defaults), .off)
+        XCTAssertFalse(preferences.showsKeyAlternatives(defaults: defaults))
+        XCTAssertTrue(defaults.bool(forKey: "showKeyAlternatives"))
+    }
+
     func testReferenceLayout() {
         let rows = KeyboardLayout.letters(.burmese, shift: false)
         XCTAssertEqual(rows.map(\.count), [10,10,10,8])

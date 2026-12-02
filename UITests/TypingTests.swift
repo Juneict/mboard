@@ -106,6 +106,55 @@ final class TypingTests: XCTestCase {
         return previous ?? "short"
     }
 
+    private func openKeyboardPreferences(in app: XCUIApplication) {
+        app.navigationBars["MBoard"].buttons["openKeyboardPreferences"].tap()
+        XCTAssertTrue(app.navigationBars["Keyboard Preferences"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
+    }
+
+    private func openTypingTips(in app: XCUIApplication) {
+        let table = app.tables.firstMatch
+        let tips = table.cells["openTypingTips"]
+        for _ in 0..<4 where !tips.isHittable { table.swipeUp() }
+        tips.tap()
+        XCTAssertTrue(app.navigationBars["Typing Tips"].waitForExistence(timeout: 3))
+    }
+
+    private func preferenceChoice(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        let table = app.tables["keyboardPreferences"]
+        let choice = table.descendants(matching: .any)[identifier]
+        for _ in 0..<4 where !choice.isHittable {
+            if identifier.hasPrefix("keyAlternatives.") { table.swipeUp() }
+            else { table.swipeDown() }
+        }
+        XCTAssertTrue(choice.isHittable, identifier)
+        return choice
+    }
+
+    private func returnToPractice(in app: XCUIApplication, language: String) {
+        app.navigationBars["Keyboard Preferences"].buttons.firstMatch.tap()
+        // These tests type one line. Tap past its end to place the caret where
+        // typing should resume after the practice field regains focus.
+        let field = app.textViews["practice"]
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: 24)).tap()
+        selectKeyboard(language, in: app)
+    }
+
+    @discardableResult
+    private func setCapitalization(_ style: String, in app: XCUIApplication) -> String {
+        openKeyboardPreferences(in: app)
+        let previous = (["existing"] + CapitalizationStyle.allCases.map(\.rawValue)).first {
+            preferenceChoice("capitalization." + $0, in: app).isSelected
+        }
+        XCTAssertNotNil(previous)
+        let choice = preferenceChoice("capitalization." + style, in: app)
+        choice.tap()
+        XCTAssertTrue(choice.isSelected)
+        returnToPractice(in: app, language: "English")
+        return previous ?? "existing"
+    }
+
     func testAcceptedTextReplacementPreservesSavedCaseOnSeparators() throws {
         continueAfterFailure = false
         let literalShortcut = "mbraw", literalPhrase = "keep i"
@@ -119,20 +168,13 @@ final class TypingTests: XCTestCase {
         let oldSuggestions = setMenuChoice("Word Suggestions", enabled: true, in: app)
         // An accepted saved spelling must survive the next separator even when
         // automatic pronoun capitalization would normally change its final i.
-        self.menuChoice("Auto-Capitalization", in: app).tap()
-        let oldCapitalization = try XCTUnwrap(CapitalizationStyle.allCases.first {
-            app.buttons["capitalization." + $0.rawValue].isSelected
-        })
-        app.buttons["capitalization." + CapitalizationStyle.everyEnglishWord.rawValue].tap()
-        app.buttons["Back to Keyboard"].tap()
+        let oldCapitalization = setCapitalization("everyEnglishWord", in: app)
         addTeardownBlock {
             app.activate()
             field.tap()
             self.setMenuChoice("Auto Text Replacement", enabled: oldAutomatic, in: app)
             self.setMenuChoice("Word Suggestions", enabled: oldSuggestions, in: app)
-            self.menuChoice("Auto-Capitalization", in: app).tap()
-            app.buttons["capitalization." + oldCapitalization.rawValue].tap()
-            app.buttons["Back to Keyboard"].tap()
+            self.setCapitalization(oldCapitalization, in: app)
         }
         for separator in ["Space", "key.."] {
             for key in literalShortcut {
@@ -705,96 +747,61 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "a@b.c  ")
     }
 
-    func testLogoMenuLanguageTipsAndHideKeyboard() {
+    func testFlatLogoMenuAndHideKeyboard() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
         let field = app.textViews["practice"]
         field.tap()
         selectKeyboard("Burmese", in: app)
-
-        func openTips(_ language: String) {
-            app.buttons["MBoard Menu"].tap()
-            for category in ["Typing", "Layout & Display", "Touch & Feedback"] {
-                XCTAssertFalse(app.buttons[category].exists, "Section titles should not open submenus.")
-            }
-            XCTAssertTrue(app.staticTexts["Typing"].waitForExistence(timeout: 3))
-            XCTAssertTrue(app.buttons["Auto-Capitalization"].exists)
-            XCTAssertTrue(app.buttons["Word Suggestions"].exists)
-            XCTAssertFalse(app.buttons["Clear for Both Languages"].exists,
-                           "Clearing learned words still requires its confirmation submenu.")
-            XCTAssertFalse(app.buttons["Keyboard Settings"].exists)
-            XCTAssertFalse(app.staticTexts["Appearance"].exists)
-            for title in ["Appearance", "System", "Light", "Dark"] {
-                XCTAssertFalse(app.buttons[title].exists, title)
-            }
-            XCTAssertFalse(app.buttons["About & Privacy"].exists)
-            if language == "Burmese" {
-                snapshot("Flat menu with section titles")
-            }
-            let tips = visibleMenuItem(language + " Typing", in: app)
-            XCTAssertTrue(app.staticTexts["Typing Tips"].exists)
-            if language == "Burmese" { snapshot("MBoard menu") }
-            tips.tap()
-            let back = app.buttons["Back to Keyboard"]
-            let hide = app.buttons["Hide Keyboard"]
-            XCTAssertTrue(back.waitForExistence(timeout: 3))
-            XCTAssertTrue(hide.isHittable)
-            let title = app.staticTexts[language == "Burmese" ? "မြန်မာ Typing Tips" : "English Typing Tips"]
-            let firstTip = app.otherElements[language == "Burmese" ? "typingTips.burmese.hold" : "typingTips.english.cursor"]
-            XCTAssertGreaterThanOrEqual(title.frame.minY, max(back.frame.maxY, hide.frame.maxY))
-            XCTAssertEqual(title.frame.midX, firstTip.frame.midX, accuracy: 1)
-            XCTAssertGreaterThanOrEqual(firstTip.frame.minY - title.frame.maxY, 15)
-        }
-        func snapshot(_ name: String) {
-            let attachment = XCTAttachment(screenshot: app.screenshot())
-            attachment.name = name
-            attachment.lifetime = .keepAlways
-            add(attachment)
-        }
-
         app.buttons["key.က"].tap()
-        snapshot("Keyboard toolbar")
-        openTips("Burmese")
-        XCTAssertTrue(app.otherElements["typingTips.burmese.hold"].isHittable)
-        XCTAssertTrue(app.otherElements["typingTips.burmese.stacking"].isHittable)
-        XCTAssertFalse(app.buttons["key.က"].isHittable)
-        snapshot("Burmese typing tips")
-        XCTAssertEqual(field.value as? String, "က")
-        app.buttons["Back to Keyboard"].tap()
-        XCTAssertTrue(app.buttons["key.က"].isHittable)
-
-        // Follow the stacking tip using the actual Shift-layer key.
-        app.buttons["Shift"].tap()
-        app.buttons["key.္"].tap()
-        app.buttons["key.က"].tap()
-        XCTAssertEqual(field.value as? String, "က္က")
-        app.buttons["Switch to English"].tap()
-        snapshot("English keyboard")
-        openTips("English")
-        XCTAssertTrue(app.otherElements["typingTips.english.cursor"].isHittable)
-        XCTAssertTrue(app.otherElements["typingTips.english.period"].isHittable)
-        XCTAssertFalse(app.otherElements["typingTips.burmese.hold"].exists)
-        snapshot("English typing tips")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        defer { XCUIDevice.shared.orientation = .portrait }
-        XCTAssertTrue(app.buttons["Back to Keyboard"].isHittable)
-        app.scrollViews.firstMatch.swipeUp()
-        XCTAssertTrue(app.otherElements["typingTips.english.period"].isHittable)
-        snapshot("Landscape typing tips")
-        XCUIDevice.shared.orientation = .portrait
-
-        // Hiding from help resets the help panel for the next typing session.
-        app.buttons["Hide Keyboard"].tap()
-        XCTAssertTrue(app.buttons["Back to Keyboard"].waitForNonExistence(timeout: 3))
-        XCTAssertEqual(field.value as? String, "က္က")
-        field.tap()
-        XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["Back to Keyboard"].exists)
-        XCTAssertTrue(app.buttons["Switch to Burmese"].isHittable)
         app.buttons["Hide Keyboard"].tap()
         XCTAssertTrue(app.buttons["MBoard Menu"].waitForNonExistence(timeout: 3))
-        XCTAssertEqual(field.value as? String, "က္က")
+        openTypingTips(in: app)
+        app.navigationBars["Typing Tips"].buttons.firstMatch.tap()
+        XCTAssertEqual(field.value as? String, "က")
+
+        field.tap()
+        XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 3))
+        app.buttons["MBoard Menu"].tap()
+        for category in ["Typing", "Layout & Display", "Touch & Feedback"] {
+            XCTAssertFalse(app.buttons[category].exists, "Section titles should not open submenus.")
+        }
+        XCTAssertTrue(app.staticTexts["Typing"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Word Suggestions"].exists)
+        XCTAssertFalse(app.buttons["Clear for Both Languages"].exists,
+                       "Clearing learned words requires a deliberate second step.")
+        for title in ["Burmese Typing", "English Typing", "Auto-Capitalization", "Key Alternatives", "About & Privacy"] {
+            XCTAssertFalse(app.buttons[title].exists, title)
+        }
+        captureComposition(app, "Flat keyboard menu")
+        visibleMenuItem("Clear Learned Words", in: app).tap()
+        XCTAssertTrue(app.buttons["Clear for Both Languages"].waitForExistence(timeout: 3))
+    }
+
+    func testTypingTipsOfferBothLanguagesFromPractice() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        openTypingTips(in: app)
+        let tips = app.scrollViews["typingTips"]
+        XCTAssertTrue(app.navigationBars["Typing Tips"].exists)
+        let alternate = tips.otherElements["typingTips.burmese.hold"]
+        let stacking = tips.otherElements["typingTips.burmese.stacking"]
+        XCTAssertTrue(alternate.isHittable)
+        XCTAssertTrue(stacking.isHittable)
+        XCTAssertLessThanOrEqual(alternate.frame.width, 760)
+        XCTAssertEqual(alternate.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 1)
+        captureComposition(app, "Burmese typing tips in the app")
+
+        let cursor = tips.otherElements["typingTips.english.cursor"]
+        let sentence = tips.otherElements["typingTips.english.period"]
+        for _ in 0..<4 where !sentence.isHittable { tips.swipeUp() }
+        XCTAssertTrue(cursor.isHittable)
+        XCTAssertTrue(sentence.isHittable)
+        captureComposition(app, "English typing tips in the app")
+        app.navigationBars["Typing Tips"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.textViews["practice"].isHittable)
     }
 
     private func selectKeyboard(_ language: String, in app: XCUIApplication) {
@@ -830,6 +837,11 @@ final class TypingTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(app.textViews["practice"].frame.height, 192)
         }
         captureComposition(app, "Practice screen")
+        let preferences = app.navigationBars["MBoard"].buttons["openKeyboardPreferences"]
+        XCTAssertTrue(preferences.isHittable)
+        XCTAssertEqual(preferences.label, "Keyboard Preferences")
+        XCTAssertGreaterThan(preferences.frame.midX, app.navigationBars["MBoard"].frame.midX)
+        XCTAssertEqual(table.cells.matching(identifier: "openKeyboardPreferences").count, 0)
         let settingsLink = table.cells["openSettings"]
         let path = table.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Settings → General → Keyboard → Keyboards")).firstMatch
         XCTAssertFalse(path.exists)
@@ -837,6 +849,7 @@ final class TypingTests: XCTestCase {
         let heading = table.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Keyboard ထည့်ရန်")).firstMatch
         let instruction = table.textViews["setupInstruction.0"]
         XCTAssertTrue(instruction.exists)
+        XCTAssertLessThan(app.textViews["practice"].frame.midY, heading.frame.midY)
         XCTAssertLessThan(heading.frame.midY, instruction.frame.minY)
         XCTAssertFalse(table.staticTexts["Haptic Feedback သုံးချင်ရင်"].exists)
         let languageTip = table.textViews["setupInstruction.\(UIDevice.current.userInterfaceIdiom == .phone ? 2 : 1)"]
@@ -859,6 +872,7 @@ final class TypingTests: XCTestCase {
                                                options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height
         XCTAssertGreaterThanOrEqual(languageTip.frame.height, ceil(guideHeight), "The entire wrapped guide must fit.")
         XCTAssertEqual(table.staticTexts.matching(identifier: "Settings ဖွင့်ရန်").count, 1)
+        XCTAssertLessThan(settingsLink.frame.midY, table.cells["openTypingTips"].frame.midY)
         table.swipeUp()
         let version = table.staticTexts["setupVersion"]
         XCTAssertTrue(version.label.hasPrefix("Version "))
@@ -1527,25 +1541,28 @@ final class TypingTests: XCTestCase {
         field.tap()
         selectKeyboard("Burmese", in: app)
         let ka = app.buttons["key.က"]
-        let startedWithHints = ka.value as? String == "Hold for ဥ"
         let startedWithNumbers = app.buttons["numberRow.၁"].exists
-        func toggle(_ title: String) {
-            self.menuChoice(title, in: app).tap()
+        func setHints(_ state: String, language: String = "Burmese") {
+            openKeyboardPreferences(in: app)
+            preferenceChoice("keyAlternatives." + state, in: app).tap()
+            returnToPractice(in: app, language: language)
         }
+        openKeyboardPreferences(in: app)
+        let oldHints = ["existing", "on", "off"].first {
+            preferenceChoice("keyAlternatives." + $0, in: app).isSelected
+        } ?? "existing"
+        preferenceChoice("keyAlternatives.off", in: app).tap()
+        returnToPractice(in: app, language: "Burmese")
         defer {
             XCUIDevice.shared.orientation = .portrait
             if app.buttons["emoji.search.done"].exists { app.buttons["emoji.search.done"].tap() }
-            selectKeyboard("Burmese", in: app)
-            if app.buttons["Show letters"].exists { app.buttons["Show letters"].tap() }
-            if app.buttons["Shift"].value as? String == "On" { app.buttons["Shift"].tap() }
-            if (ka.value as? String == "Hold for ဥ") != startedWithHints { toggle("Key Alternatives") }
-            if app.buttons["numberRow.၁"].exists != startedWithNumbers { toggle("Number Row") }
+            setHints(oldHints)
+            if app.buttons["numberRow.၁"].exists != startedWithNumbers { self.menuChoice("Number Row", in: app).tap() }
         }
-        if startedWithHints { toggle("Key Alternatives") }
         XCTAssertNil(ka.value)
         let originalSize = ka.frame.size
         ka.tap()
-        toggle("Key Alternatives")
+        setHints("on")
         XCTAssertEqual(field.value as? String, "က")
         XCTAssertEqual(ka.frame.size, originalSize)
         XCTAssertEqual(ka.value as? String, "Hold for ဥ")
@@ -1575,12 +1592,12 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(app.buttons["key.E"].value as? String, "Hold for É")
         app.buttons["key.E"].press(forDuration: 0.55)
         XCTAssertEqual(field.value as? String, "ကဥ.éÉ")
-        toggle("Key Alternatives")
+        setHints("off", language: "English")
         XCTAssertNil(app.buttons["key.e"].value)
-        toggle("Key Alternatives")
+        setHints("on", language: "English")
 
         selectKeyboard("Burmese", in: app)
-        if !app.buttons["numberRow.၁"].exists { toggle("Number Row") }
+        if !app.buttons["numberRow.၁"].exists { self.menuChoice("Number Row", in: app).tap() }
         XCTAssertEqual(app.buttons["numberRow.၂"].value as? String, "Hold for 2")
         app.buttons["numberRow.၂"].press(forDuration: 0.55)
         XCTAssertEqual(field.value as? String, "ကဥ.éÉ2")
@@ -1753,22 +1770,10 @@ final class TypingTests: XCTestCase {
         func toggleNumbers() {
             self.menuChoice("Number Row", in: app).tap()
         }
-        func openCapitalization() {
-            self.menuChoice("Auto-Capitalization", in: app).tap()
-        }
-        openCapitalization()
-        let originalStyle = ["off", "sentenceStarts", "firstEnglishWord", "everyEnglishWord"].first {
-            app.buttons["capitalization." + $0].isSelected
-        } ?? "everyEnglishWord"
-        app.buttons["capitalization.sentenceStarts"].tap()
-        app.buttons["Back to Keyboard"].tap()
+        let originalStyle = setCapitalization("sentenceStarts", in: app)
         if !startedWithNumbers { toggleNumbers() }
         defer {
-            if app.buttons["Switch to Burmese"].exists { app.buttons["Switch to Burmese"].tap() }
-            selectKeyboard("English", in: app)
-            openCapitalization()
-            app.buttons["capitalization." + originalStyle].tap()
-            app.buttons["Back to Keyboard"].tap()
+            setCapitalization(originalStyle, in: app)
             if app.buttons["key.1"].exists != startedWithNumbers { toggleNumbers() }
         }
         XCTAssertEqual(app.buttons["Shift"].value as? String, "On")
@@ -1890,7 +1895,7 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "i i i. i thankyo x")
     }
 
-    func testAutoCapitalizationPanelChangesShiftAtTheCaret() {
+    func testAppCapitalizationPreferenceChangesShiftWhenKeyboardReopens() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
@@ -1898,48 +1903,34 @@ final class TypingTests: XCTestCase {
         field.tap()
         selectKeyboard("English", in: app)
 
-        func openPanel() {
-            self.menuChoice("Auto-Capitalization", in: app).tap()
-            XCTAssertTrue(app.staticTexts["All enabled modes capitalize sentence starts."].waitForExistence(timeout: 3))
-        }
-
-        func selectStyle(_ style: String) {
-            openPanel()
-            let choice = app.buttons["capitalization." + style]
-            choice.tap()
-            XCTAssertTrue(choice.isSelected)
-            app.buttons["Back to Keyboard"].tap()
-            XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 3))
-        }
-
-        selectStyle("off")
+        let previous = setCapitalization("off", in: app)
+        defer { setCapitalization(previous, in: app) }
         XCTAssertTrue(app.buttons["key.t"].isHittable)
-        selectStyle("sentenceStarts")
+        setCapitalization("sentenceStarts", in: app)
         XCTAssertTrue(app.buttons["key.T"].isHittable)
         app.buttons["Switch to Burmese"].tap()
         app.buttons["key.က"].tap()
         app.buttons["Switch to English"].tap()
         XCTAssertTrue(app.buttons["key.t"].isHittable)
 
-        selectStyle("firstEnglishWord")
+        setCapitalization("firstEnglishWord", in: app)
         app.buttons["key.T"].tap()
         app.buttons["Space"].tap()
         XCTAssertTrue(app.buttons["key.m"].isHittable)
-        selectStyle("everyEnglishWord")
+        setCapitalization("everyEnglishWord", in: app)
         app.buttons["key.M"].tap()
         XCTAssertEqual(field.value as? String, "က T M")
 
-        openPanel()
-        let sentenceStarts = app.buttons["capitalization.sentenceStarts"]
-        let everyWord = app.buttons["capitalization.everyEnglishWord"]
+        openKeyboardPreferences(in: app)
+        let sentenceStarts = preferenceChoice("capitalization.sentenceStarts", in: app)
+        let everyWord = preferenceChoice("capitalization.everyEnglishWord", in: app)
         sentenceStarts.tap()
         XCTAssertTrue(sentenceStarts.isSelected)
         XCTAssertFalse(everyWord.isSelected)
         everyWord.tap()
         for (style, example) in [("off", "hello. see you soon."), ("sentenceStarts", "ဒီနေ့ team meeting"),
                                  ("firstEnglishWord", "ဒီနေ့ Team meeting"), ("everyEnglishWord", "ဒီနေ့ Team Meeting")] {
-            let choice = app.buttons["capitalization." + style]
-            XCTAssertTrue(choice.isHittable)
+            let choice = preferenceChoice("capitalization." + style, in: app)
             XCTAssertEqual(choice.value as? String, example)
             XCTAssertEqual(choice.isSelected, style == "everyEnglishWord")
         }
@@ -1947,7 +1938,7 @@ final class TypingTests: XCTestCase {
         attachment.name = "Auto-Capitalization choices"
         attachment.lifetime = .keepAlways
         add(attachment)
-        app.buttons["Back to Keyboard"].tap()
+        returnToPractice(in: app, language: "English")
         XCTAssertEqual(field.value as? String, "က T M")
         app.buttons["Space"].tap()
         XCTAssertTrue(app.buttons["key.T"].isHittable)

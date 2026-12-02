@@ -41,9 +41,9 @@ The practice app’s **Keyboard ထည့်ရန်** guide shows setup first,
 - Hold Space and drag to move the caret. Double-tap Space after a word in ordinary text to end the sentence. English adapts punctuation and action keys to the field. Email and URL fields use literal spaces. Numeric fields start on symbols when iOS allows the extension.
 - Hold the punctuation key with the smiley and lift to open emoji. Browse or search in either language. Hold an emoji for skin tones. Tap **Done** in search to return to typing.
 - In Burmese, hold `။` and release for English period `.`. Slide left for comma `,`, then `? ! : ;`. Tap still enters `။`.
-- Enable **Key Alternatives** under **Layout & Display** in the MBoard menu to see a small hint for each key’s default hold result, such as `ဥ` on `က` or `é` on `e`. It starts off and applies to both languages.
+- Tap the gear in the MBoard app’s header to open **Keyboard Preferences** and choose **Auto-Capitalization** and **Key Alternatives**. The keyboard applies your choices when it opens. Enable Key Alternatives for a small hint showing the default hold result, such as `ဥ` on `က` or `é` on `e`. Hints start off and apply to both languages.
 - Choose **Long-Press Delay → Short** (default), **Normal** or **Long** under **Touch & Feedback** in the MBoard menu. A brief hold shows the default alternate; keep holding to open all choices. The same preference adjusts the emoji shortcut, Space cursor dragging, Delete repeat start and emoji variations.
-- Tap the MBoard logo for a flat menu with **Typing**, **Layout & Display**, **Touch & Feedback** and language-specific **Typing Tips** sections. The keyboard follows the system appearance.
+- Tap the MBoard logo for a flat menu with **Typing**, **Layout & Display** and **Touch & Feedback** sections. Open **Typing Tips** below the setup section in the MBoard app for Burmese and English examples. The keyboard follows the system appearance.
 - On supported iPhones, tap **MBoard** in the iOS Keyboards list and enable **Allow Full Access** for haptics. **Every Keypress** is the default. Choose **Alternates Only** for a tick when the default alternate is ready, or **Off** for silence. Typing, suggestions and emoji work with Full Access off. [Full Access and privacy](PRIVACY.md#optional-full-access-for-haptic-feedback)
 
 iOS uses its system keyboard in secure fields and in apps that require it.
@@ -54,7 +54,7 @@ Version 0.1.3 also offers complete iOS **Text Replacement** shortcuts as suggest
 
 1. On a Mac with Xcode and an iOS simulator runtime installed, open `MBoard.xcodeproj`.
 2. Select the **MBoard** scheme and an iPhone or iPad simulator, then choose **Product → Run**. Xcode installs the practice app and its keyboard extension together.
-3. For your own iPhone or iPad, select your development team under **Signing & Capabilities** for both the **MBoard** and **Keyboard** targets. Use a unique app bundle identifier and give the extension the same prefix, for example `org.example.mboard` and `org.example.mboard.keyboard`. Select your paired device and run the app.
+3. For your own iPhone or iPad, select your development team under **Signing & Capabilities** for both the **MBoard** and **Keyboard** targets. Use a unique app bundle identifier and give the extension the same prefix, for example `org.example.mboard` and `org.example.mboard.keyboard`. Register an App Group for both targets and update the group identifier in `Shared/MBoard.entitlements` and `Core/KeyboardPreferences.swift`. Select your paired device and run the app.
 
 ## Project information
 

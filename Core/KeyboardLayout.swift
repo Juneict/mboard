@@ -208,9 +208,7 @@ enum HapticMode: String, CaseIterable {
     }
 }
 
-enum CapitalizationStyle: String, CaseIterable {
-    case off, sentenceStarts, firstEnglishWord, everyEnglishWord
-
+extension CapitalizationStyle {
     static let preferenceKey = "capitalizationStyle"
 
     init(defaults: UserDefaults) {
@@ -220,6 +218,16 @@ enum CapitalizationStyle: String, CaseIterable {
             let wasEnabled = defaults.object(forKey: "autoCapitalize") as? Bool ?? true
             self = wasEnabled ? .everyEnglishWord : .off
         }
+    }
+}
+
+extension KeyboardPreferences {
+    func capitalizationStyle(defaults: UserDefaults) -> CapitalizationStyle {
+        capitalization ?? CapitalizationStyle(defaults: defaults)
+    }
+
+    func showsKeyAlternatives(defaults: UserDefaults) -> Bool {
+        keyAlternatives ?? defaults.bool(forKey: "showKeyAlternatives")
     }
 }
 

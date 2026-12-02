@@ -46,23 +46,27 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
     private let placeholder = UILabel()
     private lazy var practiceCell = makePracticeCell()
     private enum SetupRow {
+        case practice
         case instruction(String)
-        case link(title: String, id: String, url: String)
+        case openSettings
+        case typingTips
         case privacy
+        case support
     }
 
-    private let rows: [SetupRow] = {
+    private let sections: [(title: String?, rows: [SetupRow])] = {
         var instructions: [SetupRow] = [
             .instruction("Settings → General → Keyboard → Keyboards ထဲက Add New Keyboard ကို နှိပ်ပြီး MBoard ကို ရွေးပါ။")
         ]
         if KeyboardHaptics.isSupported {
             instructions.append(.instruction("Haptic Feedback သုံးလိုပါက Keyboards စာရင်းထဲက MBoard ကို ထပ်နှိပ်ပြီး Allow Full Access ကို ဖွင့်ပါ။"))
         }
-        return instructions + [
-            .instruction("စာရိုက်တဲ့အခါ 🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ English နဲ့ မြန်မာ ပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်က “abc” ဒါမှမဟုတ် “ကခ” ကို နှိပ်ပါ။"),
-            .link(title: "Settings ဖွင့်ရန်", id: "openSettings", url: UIApplication.openSettingsURLString),
-            .privacy,
-            .link(title: "Support", id: "support", url: "https://github.com/eimg/mboard/blob/main/SUPPORT.md")
+        instructions.append(.instruction("စာရိုက်တဲ့အခါ 🌐 ကို ဖိထားပြီး MBoard ကို ရွေးပါ။ English နဲ့ မြန်မာ ပြောင်းဖို့ Space ရဲ့ ဘယ်ဘက်က “abc” ဒါမှမဟုတ် “ကခ” ကို နှိပ်ပါ။"))
+        instructions.append(.openSettings)
+        return [
+            ("စာရိုက်စမ်းရန်", [.practice]),
+            ("Keyboard ထည့်ရန်", instructions),
+            (nil, [.typingTips, .privacy, .support])
         ]
     }()
 
@@ -70,6 +74,12 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         super.viewDidLoad()
         title = "MBoard"
         navigationItem.titleView = makeTitleView()
+        let preferences = UIBarButtonItem(image: UIImage(systemName: "gearshape"), style: .plain,
+                                          target: self, action: #selector(openKeyboardPreferences))
+        preferences.tintColor = .secondaryLabel
+        preferences.accessibilityLabel = "Keyboard Preferences"
+        preferences.accessibilityIdentifier = "openKeyboardPreferences"
+        navigationItem.rightBarButtonItem = preferences
         view.backgroundColor = .systemGroupedBackground
         tableView.backgroundColor = .clear
         tableView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
@@ -172,6 +182,11 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
 
     @objc private func endTyping() { view.endEditing(true) }
 
+    @objc private func openKeyboardPreferences() {
+        endTyping()
+        navigationController?.pushViewController(KeyboardPreferencesController(), animated: true)
+    }
+
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         editor.isFirstResponder && !editor.bounds.contains(touch.location(in: editor))
     }
@@ -188,24 +203,28 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         placeholder.isHidden = !textView.text.isEmpty
     }
 
-    func numberOfSections(in tableView: UITableView) -> Int { 2 }
+    func numberOfSections(in tableView: UITableView) -> Int { sections.count }
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        section == 0 ? 1 : rows.count
+        sections[section].rows.count
     }
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        guard let title = sections[section].title else { return nil }
         let header = UITableViewHeaderFooterView(reuseIdentifier: nil)
         var content = UIListContentConfiguration.groupedHeader()
-        content.text = section == 0 ? "စာရိုက်စမ်းရန်" : "Keyboard ထည့်ရန်"
+        content.text = title
         content.textProperties.font = .preferredFont(forTextStyle: .subheadline)
         content.textProperties.numberOfLines = 0
         content.textProperties.transform = .none
         header.contentConfiguration = content
-        header.accessibilityTraits.insert(.header)
+        header.isAccessibilityElement = true
+        header.accessibilityLabel = title
+        header.accessibilityTraits = .header
         return header
     }
 
     func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? {
-        guard section == 1, let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return nil }
+        guard section == sections.count - 1,
+              let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return nil }
         let footer = UITableViewHeaderFooterView(reuseIdentifier: nil)
         var content = UIListContentConfiguration.groupedFooter()
         content.text = "Version " + version
@@ -222,10 +241,19 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        if indexPath.section == 0 { return practiceCell }
+        let row = sections[indexPath.section].rows[indexPath.row]
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
         var content = cell.defaultContentConfiguration()
-        switch rows[indexPath.row] {
+        switch row {
+        case .practice: return practiceCell
+        case .openSettings:
+            content.text = "Settings ဖွင့်ရန်"
+            content.textProperties.font = .preferredFont(forTextStyle: .headline)
+            content.textProperties.color = view.tintColor
+            cell.accessibilityIdentifier = "openSettings"
+        case .typingTips:
+            content.text = "Typing Tips"
+            cell.accessibilityIdentifier = "openTypingTips"
         case .instruction(let text):
             cell.selectionStyle = .none
             // TextKit measures every wrapped line, including Burmese fallback
@@ -256,30 +284,31 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
                 instruction.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -12)
             ])
             return cell
-        case .link(let title, let id, _):
-            content.text = title
-            cell.accessibilityIdentifier = id
         case .privacy:
             content.text = "Privacy Policy"
             cell.accessibilityIdentifier = "privacyPolicy"
+        case .support:
+            content.text = "Support"
+            cell.accessibilityIdentifier = "support"
         }
-        if cell.selectionStyle != .none {
-            content.textProperties.color = view.tintColor
-            cell.accessoryType = .disclosureIndicator
-            cell.accessibilityTraits.insert(.button)
-        }
+        content.textProperties.numberOfLines = 0
+        cell.accessoryType = .disclosureIndicator
+        cell.accessibilityTraits.insert(.button)
         cell.contentConfiguration = content
         return cell
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        guard indexPath.section == 1 else { return }
         tableView.deselectRow(at: indexPath, animated: true)
-        switch rows[indexPath.row] {
-        case .instruction: break
-        case .link(_, _, let address):
+        let row = sections[indexPath.section].rows[indexPath.row]
+        switch row {
+        case .practice, .instruction: break
+        case .openSettings:
             endTyping()
-            if let url = URL(string: address) { UIApplication.shared.open(url) }
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        case .typingTips:
+            endTyping()
+            navigationController?.pushViewController(TypingTipsController(), animated: true)
         case .privacy:
             endTyping()
             let reader = UIViewController()
@@ -288,6 +317,9 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             text.backgroundColor = .systemBackground
             reader.view = text
             navigationController?.pushViewController(reader, animated: true)
+        case .support:
+            endTyping()
+            if let url = URL(string: "https://github.com/eimg/mboard/blob/main/SUPPORT.md") { UIApplication.shared.open(url) }
         }
     }
 

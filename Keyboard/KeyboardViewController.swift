@@ -256,7 +256,7 @@ final class KeyboardViewController: UIInputViewController {
         mark.isUserInteractionEnabled = false
         menuButton.addSubview(mark)
         menuButton.accessibilityLabel = "MBoard Menu"
-        menuButton.accessibilityHint = "Keyboard settings and typing tips."
+        menuButton.accessibilityHint = "Keyboard settings."
         menuButton.showsMenuAsPrimaryAction = true
         let chevron = UIImageView(image: UIImage(systemName: "chevron.down",
                                                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 6, weight: .medium)))
@@ -302,7 +302,8 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        capitalizationStyle = CapitalizationStyle(defaults: .standard)
+        let preferences = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile)
+        capitalizationStyle = preferences.capitalizationStyle(defaults: .standard)
         hapticMode = HapticMode(defaults: .standard)
         let savedHeight = KeyboardHeight(defaults: .standard)
         if keyboardHeight != savedHeight {
@@ -329,7 +330,7 @@ final class KeyboardViewController: UIInputViewController {
             numberRow = savedNumberRow
             rebuild()
         }
-        let savedAlternatives = UserDefaults.standard.bool(forKey: "showKeyAlternatives")
+        let savedAlternatives = preferences.showsKeyAlternatives(defaults: .standard)
         if showKeyAlternatives != savedAlternatives {
             showKeyAlternatives = savedAlternatives
             updateAlternativeHints()
@@ -431,9 +432,6 @@ final class KeyboardViewController: UIInputViewController {
         let heightChoice = UIAction(title: "Keyboard Height") { [weak self] _ in
             self?.showKeyboardHeightPanel()
         }
-        let capitalization = UIAction(title: "Auto-Capitalization") { [weak self] _ in
-            self?.showCapitalizationPanel()
-        }
         let haptics = UIAction(title: "Haptic Feedback") { [weak self] _ in
             self?.showHapticsPanel()
         }
@@ -472,26 +470,14 @@ final class KeyboardViewController: UIInputViewController {
             LearnedWordStore.shared.clear()
             self?.updateSuggestions(force: true)
         }
-        let alternatives = UIAction(title: "Key Alternatives", state: showKeyAlternatives ? .on : .off) { [weak self] _ in
-            guard let self else { return }
-            showKeyAlternatives.toggle()
-            UserDefaults.standard.set(showKeyAlternatives, forKey: "showKeyAlternatives")
-            updateAlternativeHints()
-            configureSettingsMenu()
-        }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
         let typing = UIMenu(title: "Typing", options: .displayInline,
-                            children: [capitalization, suggestions, replacements, learned])
+                            children: [suggestions, replacements, learned])
         let layout = UIMenu(title: "Layout & Display", options: .displayInline,
-                            children: [numbers, alternatives, heightChoice])
+                            children: [numbers, heightChoice])
         let touch = UIMenu(title: "Touch & Feedback", options: .displayInline,
                            children: [haptics, holdDelay])
-        let tips = UIAction(title: language == .burmese ? "Burmese Typing" : "English Typing") { [weak self] _ in
-            guard let self else { return }
-            showKeyboardPanel(KeyboardTipsView(language: language))
-        }
-        menuButton.menu = UIMenu(children: [typing, layout, touch,
-                                          UIMenu(title: "Typing Tips", options: .displayInline, children: [tips])])
+        menuButton.menu = UIMenu(children: [typing, layout, touch])
     }
 
     private func showKeyboardHeightPanel() {
@@ -538,18 +524,6 @@ final class KeyboardViewController: UIInputViewController {
             self?.closeKeyboardPanel(resumingTyping: false)
             self?.showHapticsPanel()
         }
-    }
-
-    private func showCapitalizationPanel() {
-        let panel = KeyboardChoiceView(selected: capitalizationStyle) { [weak self] style in
-            guard let self else { return }
-            capitalizationStyle = style
-            UserDefaults.standard.set(style.rawValue, forKey: CapitalizationStyle.preferenceKey)
-            caseChoice = nil
-            manualShiftContext = nil
-            updateEnglishShift()
-        }
-        showKeyboardPanel(panel)
     }
 
     private func showKeyboardPanel(_ panel: KeyboardPanelView) {
@@ -637,7 +611,6 @@ final class KeyboardViewController: UIInputViewController {
         // Search changes only our query keyboard; publish its language on exit.
         if !isSearchingEmoji { primaryLanguage = language.rawValue }
         UserDefaults.standard.set(language.rawValue, forKey: "language")
-        configureSettingsMenu()
         manualShiftContext = nil
         symbolPage = initialSymbolPage
         shift = language == .english && symbolPage == nil && englishShift(for: HostContext(textDocumentProxy))

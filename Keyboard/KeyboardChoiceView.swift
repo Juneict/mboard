@@ -26,19 +26,6 @@ final class KeyboardChoiceView: KeyboardPanelView {
         }, onSelect: onSelect)
     }
 
-    convenience init(selected: CapitalizationStyle, onSelect: @escaping (CapitalizationStyle) -> Void) {
-        self.init(title: "Auto-Capitalization", identifier: "capitalization", portraitHeight: 406,
-                  explanation: "All enabled modes capitalize sentence starts.",
-                  choices: CapitalizationStyle.allCases, selected: selected, describe: { style in
-            switch style {
-            case .off: return ("Off", "hello. see you soon.")
-            case .sentenceStarts: return ("Sentence starts only", "ဒီနေ့ team meeting")
-            case .firstEnglishWord: return ("First English word after Burmese", "ဒီနေ့ Team meeting")
-            case .everyEnglishWord: return ("Every English word in mixed text", "ဒီနေ့ Team Meeting")
-            }
-        }, onSelect: onSelect)
-    }
-
     convenience init(hapticMode: HapticMode, fullAccess: Bool, onPrivacy: @escaping () -> Void, onSelect: @escaping (HapticMode) -> Void) {
         let supported = KeyboardHaptics.isSupported
         let message: String
