@@ -2351,6 +2351,36 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual((field.value as? String)?.lowercased(), "h")
     }
 
+    func testRepeatedEmojiTapsKeepTheirGridPosition() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        openEmoji(in: app)
+
+        let grid = app.collectionViews["emoji.grid"]
+        let cell = grid.cells.element(boundBy: 2)
+        XCTAssertTrue(cell.waitForExistence(timeout: 3))
+        let identifier = cell.identifier
+        let glyph = String(identifier.dropFirst("emoji.item.".count))
+        XCTAssertFalse(glyph.isEmpty)
+        // Resolve the screen position once, just as a user would tap the same spot.
+        let point = cell.frame
+        let spot = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: point.midX - app.frame.minX, dy: point.midY - app.frame.minY))
+        for _ in 0..<3 { spot.tap() }
+        XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 3))
+        XCTAssertEqual(cell.identifier, identifier)
+
+        app.buttons["Back to Keyboard"].tap()
+        openEmoji(in: app)
+        let first = grid.cells.element(boundBy: 0)
+        XCTAssertTrue(first.waitForExistence(timeout: 3))
+        XCTAssertEqual(first.identifier, identifier)
+    }
+
     func testEmojiCommonSearchAndPersistentRecents() {
         continueAfterFailure = false
         let app = XCUIApplication()
