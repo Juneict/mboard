@@ -216,12 +216,20 @@ extension CapitalizationStyle {
             self = style
         } else {
             let wasEnabled = defaults.object(forKey: "autoCapitalize") as? Bool ?? true
-            self = wasEnabled ? .everyEnglishWord : .off
+            self = wasEnabled ? KeyboardPreferences.defaultCapitalization : .off
         }
     }
 }
 
 extension KeyboardPreferences {
+    static func legacyChoices(defaults: UserDefaults) -> Self? {
+        guard defaults.object(forKey: CapitalizationStyle.preferenceKey) != nil ||
+            defaults.object(forKey: "autoCapitalize") != nil ||
+            defaults.object(forKey: "showKeyAlternatives") != nil else { return nil }
+        return Self(capitalization: CapitalizationStyle(defaults: defaults),
+                    keyAlternatives: defaults.bool(forKey: "showKeyAlternatives"))
+    }
+
     func capitalizationStyle(defaults: UserDefaults) -> CapitalizationStyle {
         capitalization ?? CapitalizationStyle(defaults: defaults)
     }

@@ -5,23 +5,23 @@ final class KeyboardChoiceView: KeyboardPanelView {
 
     convenience init(keyboardHeight: KeyboardHeight, onSelect: @escaping (KeyboardHeight) -> Void) {
         self.init(title: "Keyboard Height", identifier: "keyboardHeight", portraitHeight: 300,
-                  explanation: "Changing the height closes MBoard. Tap the text field to resume. Extra height is limited in short windows and compact landscape.",
+                  explanation: "အမြင့်ပြောင်းရင် MBoard ပိတ်ပါမယ်။ ဆက်ရိုက်ဖို့ စာရိုက်တဲ့နေရာကို ပြန်နှိပ်ပါ။ Window အမြင့်နည်းရင်နဲ့ အလျားလိုက်သုံးရင် တိုးနိုင်တဲ့ အမြင့်ကို ကန့်သတ်ထားပါတယ်။",
                   choices: KeyboardHeight.allCases, selected: keyboardHeight, describe: { style in
             switch style {
-            case .default: return ("Default", "The current automatic keyboard size.")
-            case .taller: return ("Taller", "More vertical room for typing keys. Letter sizes stay the same.")
+            case .default: return ("ပုံမှန်", "Keyboard အမြင့်ကို အလိုအလျောက် ချိန်ပေးပါတယ်။")
+            case .taller: return ("ပိုမြင့်", "ခလုတ်တွေ ပိုမြင့်လာပြီး စာလုံးအရွယ်အစားက အရင်အတိုင်းပါ။")
             }
         }, onSelect: onSelect)
     }
 
     convenience init(longPressDelay: LongPressDelay, onSelect: @escaping (LongPressDelay) -> Void) {
         self.init(title: "Long-Press Delay", identifier: "longPressDelay", portraitHeight: 406,
-                  explanation: "Hold for the default alternate. Keep holding for all choices. Also adjusts the emoji shortcut, Space cursor dragging, Delete repeat and emoji variations.",
+                  explanation: "ခလုတ်ကို ခဏဖိထားရင် မူလအစားထိုးအက္ခရာ ပေါ်ပါမယ်။ ဆက်ဖိထားရင် ရွေးစရာအားလုံး ပေါ်ပါမယ်။ Emoji ဖွင့်တာ၊ Space နဲ့ Cursor ရွှေ့တာ၊ Delete ဆက်တိုက်ဖျက်တာနဲ့ Emoji ပုံစံရွေးတာတွေအတွက်လည်း ဒီအချိန်ကို သုံးပါတယ်။",
                   choices: LongPressDelay.allCases, selected: longPressDelay, describe: { delay in
             switch delay {
-            case .short: return ("Short", "Responds sooner. Default setting.")
-            case .normal: return ("Normal", "The original hold delay.")
-            case .long: return ("Long", "Allows more time before a hold responds.")
+            case .short: return ("တို", "ဖိတာကို မြန်မြန်တုံ့ပြန်ပါတယ်။ မူလ Setting ပါ။")
+            case .normal: return ("ပုံမှန်", "အရင်က သုံးခဲ့တဲ့ ဖိထားချိန်ပါ။")
+            case .long: return ("ရှည်", "တုံ့ပြန်ဖို့ ပိုကြာကြာ ဖိထားရပါတယ်။")
             }
         }, onSelect: onSelect)
     }
@@ -32,15 +32,15 @@ final class KeyboardChoiceView: KeyboardPanelView {
         let path: String?
         let height: CGFloat
         if !supported {
-            message = "Keyboard haptics are unavailable on this device."
+            message = "ဒီစက်မှာ Haptic Feedback မရနိုင်ပါ။"
             path = nil
             height = 275
         } else if fullAccess {
-            message = "Allow Full Access is on."
+            message = "Allow Full Access ကို ဖွင့်ထားပါတယ်။"
             path = nil
             height = 380
         } else {
-            message = "To feel key taps, turn on Allow Full Access."
+            message = "ခလုတ်နှိပ်ရင် တုန်ခါမှုရဖို့ Allow Full Access ကို ဖွင့်ပါ။"
             path = "Settings → General → Keyboard → Keyboards → MBoard"
             height = 396
         }
@@ -48,9 +48,9 @@ final class KeyboardChoiceView: KeyboardPanelView {
                   explanation: message, settingsPath: path,
                   choices: supported ? HapticMode.allCases : [], selected: hapticMode, describe: { mode in
             switch mode {
-            case .everyKeypress: return ("Every Keypress", "One light tap when MBoard accepts a key.")
-            case .alternatesOnly: return ("Alternates Only", "One light tap when a held character’s alternate is ready.")
-            case .off: return ("Off", "Type without haptic feedback.")
+            case .everyKeypress: return ("နှိပ်တိုင်း", "ခလုတ်နှိပ်တာကို MBoard က လက်ခံတိုင်း တစ်ချက် တုန်ခါပါမယ်။")
+            case .alternatesOnly: return ("အစားထိုးအက္ခရာအတွက်သာ", "ဖိထားတဲ့ ခလုတ်ရဲ့ မူလအစားထိုးအက္ခရာ ပေါ်လာရင် တစ်ချက် တုန်ခါပါမယ်။")
+            case .off: return ("ပိတ်", "စာရိုက်တဲ့အခါ မတုန်ခါပါ။")
             }
         }, onSelect: onSelect)
         let privacy = UIButton(type: .system)

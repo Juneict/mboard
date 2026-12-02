@@ -34,9 +34,11 @@ For haptic validation, use MBoard in a text field in another app on a physical i
 
 For practice guide changes, run `testSetupLinksFollowInstructionsAndPolicyOpensLocally` and `testPracticeGuideFitsAtAccessibilityTextSize` on iPhone and iPad. Inspect the complete language-switch instruction, including its final Burmese sentence ending, at ordinary and accessibility text sizes.
 
-For Typing Tips or keyboard menu changes, run `testTypingTipsOfferBothLanguagesFromPractice` and `testFlatLogoMenuAndHideKeyboard`. Inspect the screenshots on iPhone and iPad for Burmese wrapping and the readable column width.
+For Typing Tips or keyboard menu changes, run `testTypingTipsShowsSharedShortcutsInBurmese` and `testFlatLogoMenuAndHideKeyboard`. Inspect the screenshots on iPhone and iPad for Burmese wrapping and the readable column width.
 
-For app Keyboard Preferences changes, run `testAppCapitalizationPreferenceChangesShiftWhenKeyboardReopens` and `testOptionalKeyAlternativeHints` with Full Access off. Core tests cover preserving the extension's saved preferences until the user chooses an explicit value in the app.
+For app Keyboard Preferences changes, run `testAppCapitalizationPreferenceChangesShiftWhenKeyboardReopens` and `testOptionalKeyAlternativeHints` with Full Access off. Core tests cover preserving the extension's saved preferences until the user chooses an explicit value in the app. On upgrade from a version with these options in the keyboard, open the keyboard once and verify that the app checkmarks the saved choices.
+
+For Burmese settings copy, run `testSettingsOptionsUseBurmeseCopy` and inspect the captured app and keyboard panels for line wrapping.
 
 ## Report a typing issue
 
