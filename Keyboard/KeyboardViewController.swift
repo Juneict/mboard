@@ -162,6 +162,7 @@ final class KeyboardViewController: UIInputViewController {
     private var numberRow = UserDefaults.standard.bool(forKey: "numberRow")
     private var keyboardHeight = KeyboardHeight(defaults: .standard)
     private var showKeyAlternatives = UserDefaults.standard.bool(forKey: "showKeyAlternatives")
+    private var publishedLegacyPreferences = false
     private var englishNumberKeys = [KeyButton]()
     private var englishLetters = [KeyButton]()
     private weak var englishShiftButton: KeyButton?
@@ -302,7 +303,12 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        let preferences = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile)
+        let file = KeyboardPreferences.sharedFile
+        let preferences = KeyboardPreferences.load(from: file)
+        if !publishedLegacyPreferences, preferences.capitalization == nil || preferences.keyAlternatives == nil,
+           let legacy = KeyboardPreferences.legacyChoices(defaults: .standard) {
+            publishedLegacyPreferences = legacy.publishLegacyChoices(for: file)
+        }
         capitalizationStyle = preferences.capitalizationStyle(defaults: .standard)
         hapticMode = HapticMode(defaults: .standard)
         let savedHeight = KeyboardHeight(defaults: .standard)

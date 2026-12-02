@@ -256,26 +256,9 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             cell.accessibilityIdentifier = "openTypingTips"
         case .instruction(let text):
             cell.selectionStyle = .none
-            // TextKit measures every wrapped line, including Burmese fallback
-            // glyphs and emoji. UIListContentView can under-measure this copy.
-            let instruction = UITextView()
-            instruction.isEditable = false
-            instruction.isSelectable = false
-            instruction.isScrollEnabled = false
-            instruction.backgroundColor = .clear
-            instruction.font = .preferredFont(forTextStyle: .body)
-            instruction.adjustsFontForContentSizeCategory = true
-            instruction.textContainerInset = .zero
-            instruction.textContainer.lineFragmentPadding = 0
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.lineSpacing = 6
-            instruction.attributedText = NSAttributedString(string: text, attributes: [
-                .font: UIFont.preferredFont(forTextStyle: .body),
-                .foregroundColor: UIColor.label,
-                .paragraphStyle: paragraph
-            ])
+            let instruction = makeGuideTextView(text, style: .body, color: .label,
+                                               spacing: .paragraph, traits: traitCollection)
             instruction.accessibilityIdentifier = "setupInstruction.\(indexPath.row)"
-            instruction.translatesAutoresizingMaskIntoConstraints = false
             cell.contentView.addSubview(instruction)
             NSLayoutConstraint.activate([
                 instruction.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor, constant: 20),
@@ -319,7 +302,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             navigationController?.pushViewController(reader, animated: true)
         case .support:
             endTyping()
-            if let url = URL(string: "https://github.com/eimg/mboard/blob/main/SUPPORT.md") { UIApplication.shared.open(url) }
+            navigationController?.pushViewController(SupportController(), animated: true)
         }
     }
 

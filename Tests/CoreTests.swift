@@ -336,8 +336,12 @@ final class CoreTests: XCTestCase {
             defaults.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: file)
         }
+        XCTAssertNil(KeyboardPreferences.legacyChoices(defaults: defaults))
         defaults.set(false, forKey: "autoCapitalize")
         defaults.set(true, forKey: "showKeyAlternatives")
+        let legacy = KeyboardPreferences.legacyChoices(defaults: defaults)
+        XCTAssertEqual(legacy?.capitalization, .off)
+        XCTAssertEqual(legacy?.keyAlternatives, true)
 
         var preferences = KeyboardPreferences.load(from: file)
         XCTAssertEqual(preferences.capitalizationStyle(defaults: defaults), .off)

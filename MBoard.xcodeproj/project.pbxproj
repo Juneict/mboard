@@ -11,6 +11,8 @@
 		B19000000000000000000002 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
 		B19000000000000000000003 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
 		B19000000000000000000005 /* KeyboardPreferencesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000004 /* KeyboardPreferencesController.swift */; };
+		B19000000000000000000008 /* SupportController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000007 /* SupportController.swift */; };
+		B1900000000000000000000A /* GuideTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000009 /* GuideTextView.swift */; };
 		B18000000000000000000001 /* TextReplacements.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18000000000000000000002 /* TextReplacements.swift */; };
 		B18000000000000000000003 /* TextReplacements.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18000000000000000000002 /* TextReplacements.swift */; };
 		B17000000000000000000001 /* KeyAlternativeHintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17000000000000000000002 /* KeyAlternativeHintTests.swift */; };
@@ -89,6 +91,8 @@
 /* Begin PBXFileReference section */
 		B19000000000000000000000 /* KeyboardPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPreferences.swift; sourceTree = "<group>"; };
 		B19000000000000000000004 /* KeyboardPreferencesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPreferencesController.swift; sourceTree = "<group>"; };
+		B19000000000000000000007 /* SupportController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportController.swift; sourceTree = "<group>"; };
+		B19000000000000000000009 /* GuideTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideTextView.swift; sourceTree = "<group>"; };
 		B19000000000000000000006 /* MBoard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Shared/MBoard.entitlements; sourceTree = "<group>"; };
 		B18000000000000000000002 /* TextReplacements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextReplacements.swift; sourceTree = "<group>"; };
 		B17000000000000000000002 /* KeyAlternativeHintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAlternativeHintTests.swift; sourceTree = "<group>"; };
@@ -222,6 +226,8 @@
 				4B17619A53D78C60CBEDDF17 /* AppDelegate.swift */,
 				EAB000000000000000000002 /* TypingTipsController.swift */,
 				B19000000000000000000004 /* KeyboardPreferencesController.swift */,
+				B19000000000000000000007 /* SupportController.swift */,
+				B19000000000000000000009 /* GuideTextView.swift */,
 				648D41A067A34047B2CD24B3 /* Assets.xcassets */,
 				B01000000000000000000000 /* PrivacyInfo.xcprivacy */,
 				BB98C4C5AC5F9406C21D06D1 /* Info.plist */,
@@ -413,6 +419,8 @@
 				0882EE9AAD1815D53061CCDE /* AppDelegate.swift in Sources */,
 				EAB000000000000000000001 /* TypingTipsController.swift in Sources */,
 				B19000000000000000000005 /* KeyboardPreferencesController.swift in Sources */,
+				B19000000000000000000008 /* SupportController.swift in Sources */,
+				B1900000000000000000000A /* GuideTextView.swift in Sources */,
 				B19000000000000000000001 /* KeyboardPreferences.swift in Sources */,
 				B13000000000000000000010 /* PrivacyPolicyTextView.swift in Sources */,
 				B15000000000000000000010 /* KeyboardHaptics.swift in Sources */,
