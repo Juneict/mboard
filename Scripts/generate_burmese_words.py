@@ -25,6 +25,7 @@ def build(source):
     base = set(entries(source.decode("utf-8-sig")))
     directory = ROOT / "Dictionary"
     additions = set(entries((directory / "additions.txt").read_text(encoding="utf-8")))
+    exclusions = set(entries((directory / "exclusions.txt").read_text(encoding="utf-8")))
     corrections = {}
     for row in entries((directory / "corrections.tsv").read_text(encoding="utf-8")):
         original, corrected = row.split("\t")
@@ -35,7 +36,10 @@ def build(source):
     for word in reviewed:
         if any(c.isspace() for c in word) or word in corrections:
             raise ValueError(f"Invalid or conflicting reviewed spelling: {word!r}")
-    words = base.difference(corrections).union(reviewed)
+    for word in exclusions:
+        if word not in base or word in corrections or word in reviewed:
+            raise ValueError(f"Review exclusion for {word!r}")
+    words = base.difference(corrections, exclusions).union(reviewed)
     return b"".join(word + b"\n" for word in sorted(w.encode("utf-8") for w in words))
 
 

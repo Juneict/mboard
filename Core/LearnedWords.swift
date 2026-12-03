@@ -32,8 +32,10 @@ struct LearnedWords: Codable {
         for choice in choices where choice.language == language.rawValue {
             let weight = choice.score(at: time)
             guard weight >= 0.25 else { continue }
-            let requiredUses = Completions.isEverydayEnglish(choice.word) ? 2 : 3
-            guard choice.picked != false || (choice.typedCount ?? 0) >= requiredUses else { continue }
+            if choice.picked == false {
+                let requiredUses = Completions.isEverydayEnglish(choice.word) ? 2 : 3
+                guard (choice.typedCount ?? 0) >= requiredUses else { continue }
+            }
             let association = context.flatMap { choice.predecessors?[$0] } ?? 0
             let local = association * weight / choice.weight
             scored.append((choice, local >= 0.45 ? local : 0, weight))
@@ -100,6 +102,9 @@ final class LearnedWordStore: @unchecked Sendable {
     private let defaults: UserDefaults
     private let file: URL
     private let legacyKey = "learnedCompletions.v1"
+    // Accessed on queue. Compare the coordinated file contents so changes from
+    // another keyboard instance are visible even between two consecutive keys.
+    private var decoded: (data: Data, words: LearnedWords)?
 
     init(defaults: UserDefaults = .standard, file: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("MBoard", isDirectory: true).appendingPathComponent("learned-words.json")) {
@@ -126,16 +131,22 @@ final class LearnedWordStore: @unchecked Sendable {
         do {
             data = try Data(contentsOf: url)
         } catch CocoaError.fileReadNoSuchFile {
+            decoded = nil
             guard let legacy = defaults.data(forKey: legacyKey),
                   let history = try? JSONDecoder().decode(LearnedWords.self, from: legacy)
             else { return LearnedWords() }
             return history
         }
-        return try JSONDecoder().decode(LearnedWords.self, from: data)
+        if let decoded, decoded.data == data { return decoded.words }
+        let words = try JSONDecoder().decode(LearnedWords.self, from: data)
+        decoded = (data, words)
+        return words
     }
 
     private func save(_ words: LearnedWords, to url: URL) throws {
-        try JSONEncoder().encode(words).write(to: url, options: .atomic)
+        let data = try JSONEncoder().encode(words)
+        try data.write(to: url, options: .atomic)
+        decoded = (data, words)
         defaults.removeObject(forKey: legacyKey)
     }
 

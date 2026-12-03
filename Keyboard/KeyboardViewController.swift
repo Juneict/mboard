@@ -207,6 +207,8 @@ final class KeyboardViewController: UIInputViewController {
         let context: HostContext
         let language: Language
         let allCaps: Bool
+        let prediction: NextWordContext?
+        let capitalizePrediction: Bool
     }
     private var suggestionRequest: SuggestionRequest?
     private var lookup: Task<Void, Never>?
@@ -1711,6 +1713,9 @@ final class KeyboardViewController: UIInputViewController {
                 updateSuggestions(force: true)
                 return
             }
+        case .nextWord:
+            guard allowsEnglishWordEdits, symbolPage == nil, editHost.context == context else { return }
+            textDocumentProxy.insertText(candidate.suffix)
         case .append:
             textDocumentProxy.insertText(candidate.suffix)
         case .selection:
@@ -1744,7 +1749,12 @@ final class KeyboardViewController: UIInputViewController {
                 // a lowercase pronoun before the next Space or punctuation.
                 caseChoice = EnglishCaseChoice(action: .keepSpelling, caret: result)
             } else if !candidate.title.contains(" "), language == .burmese || learnsEnglish {
-                let previous = language == .english ? typingHistory.accepted(candidate.title, from: context, to: result) : nil
+                var previous: String?
+                if language == .english {
+                    let next = candidate.action == .nextWord
+                    if next { persist(typingHistory.settled(at: context)) }
+                    previous = typingHistory.accepted(candidate.title, from: context, to: result, asNextWord: next)
+                }
                 LearnedWordStore.shared.record(candidate.title, language: language, previous: previous)
             } else {
                 typingHistory = EnglishTypingHistory()
@@ -1803,10 +1813,13 @@ final class KeyboardViewController: UIInputViewController {
         let mode = language
         let allCaps = (capsLockDocument != nil && capsLockDocument == context.document)
             || (capitalizationStyle != .off && textDocumentProxy.autocapitalizationType == .allCharacters)
-        guard context.document != nil,
-              mode != .english || (allowsEnglishWordEdits && !deferredSpace.applies(at: context))
-        else { clearSuggestions(); return }
-        let request = SuggestionRequest(context: context, language: mode, allCaps: allCaps)
+        guard context.document != nil, mode != .english || allowsEnglishWordEdits else { clearSuggestions(); return }
+        let pendingSpace = mode == .english && deferredSpace.applies(at: context)
+        let prediction = allowsEnglishWordEdits && symbolPage == nil
+            ? NextWordContext(at: context, language: mode, pendingEnglishSpace: pendingSpace) : nil
+        guard !pendingSpace || prediction != nil else { clearSuggestions(); return }
+        let request = SuggestionRequest(context: context, language: mode, allCaps: allCaps, prediction: prediction,
+                                        capitalizePrediction: prediction != nil && mode == .english && shift)
         // UIKit often reports the same edit through multiple delegate callbacks.
         // Keep the visible controls and any touch or menu they're already tracking.
         guard force || request != suggestionRequest else { return }
@@ -1814,8 +1827,8 @@ final class KeyboardViewController: UIInputViewController {
         suggestionRequest = request
         let before = context.before ?? "", after = context.after ?? ""
         let selected = context.selection ?? ""
-        let token = mode == .english ? EnglishToken(before: before, after: after) : nil
-        let replacements = caseChoice?.action(at: context) == .keepSpelling ? [] : textReplacements.matches(at: context)
+        let token = mode == .english && prediction == nil ? EnglishToken(before: before, after: after) : nil
+        let replacements = pendingSpace || caseChoice?.action(at: context) == .keepSpelling ? [] : textReplacements.matches(at: context)
         for replacement in replacements {
             addSuggestion(Completion(title: replacement.replacement, suffix: "", action: .textReplacement(replacement)),
                           context: context, language: mode)
@@ -1825,7 +1838,7 @@ final class KeyboardViewController: UIInputViewController {
                           context: context, language: mode)
         }
         if mode == .english {
-            guard token != nil, selected.isEmpty else { return }
+            guard token != nil || prediction != nil, selected.isEmpty else { return }
         } else if before.isEmpty && selected.isEmpty { return }
         let immediate = token.flatMap { Completions.joinedPhrase(for: $0, allCaps: allCaps) }
         if replacements.isEmpty, let immediate, let token {
@@ -1835,21 +1848,28 @@ final class KeyboardViewController: UIInputViewController {
         lookup = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 100_000_000)
             guard !Task.isCancelled else { return }
-            let ranking = await LearnedWordStore.shared.ranking(for: mode, previous: token?.previousWord(in: before))
-            let learned = ranking.words
-            guard !Task.isCancelled, let self else { return }
-            let apple = token.flatMap { $0.right.isEmpty ? self.englishCompletions.words(for: $0.left) : nil } ?? []
-            let guesses = token.map { self.englishCompletions.guesses(for: $0.word) } ?? []
-            let results = await Task.detached(priority: .utility) {
-                if let token {
-                    return Completions.englishSuggestions(token, apple: apple, guesses: guesses,
-                                                          learned: learned, allCaps: allCaps, personalCase: ranking.personalCase)
-                }
-                if !selected.isEmpty { return Completions.selectedBurmese(selected, learned: learned) }
-                return Completions.matches(before: String(before.unicodeScalars.suffix(96)),
-                                           after: after, language: mode, learned: learned)
-            }.value
-            guard !Task.isCancelled, self.suggestionRequest == request, self.suggestionContext == context,
+            let results: [Completion]
+            if let prediction {
+                results = await Task.detached(priority: .utility) {
+                    prediction.suggestions(shift: request.capitalizePrediction, allCaps: allCaps)
+                }.value
+            } else {
+                let ranking = await LearnedWordStore.shared.ranking(for: mode, previous: token?.previousWord(in: before))
+                let learned = ranking.words
+                guard !Task.isCancelled, let self else { return }
+                let apple = token.flatMap { $0.right.isEmpty ? self.englishCompletions.words(for: $0.left) : nil } ?? []
+                let guesses = token.map { self.englishCompletions.guesses(for: $0.word) } ?? []
+                results = await Task.detached(priority: .utility) {
+                    if let token {
+                        return Completions.englishSuggestions(token, apple: apple, guesses: guesses,
+                                                              learned: learned, allCaps: allCaps, personalCase: ranking.personalCase)
+                    }
+                    if !selected.isEmpty { return Completions.selectedBurmese(selected, learned: learned) }
+                    return Completions.matches(before: String(before.unicodeScalars.suffix(96)),
+                                               after: after, language: mode, learned: learned)
+                }.value
+            }
+            guard !Task.isCancelled, let self, self.suggestionRequest == request, self.suggestionContext == context,
                   self.textDocumentProxy.permitsPersonalSuggestions else { return }
             let additional = results.filter {
                 $0 != immediate && ((immediate == nil && replacements.isEmpty) || !$0.keepsSpelling)

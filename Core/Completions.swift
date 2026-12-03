@@ -5,7 +5,7 @@ struct Completion: Equatable {
     let suffix: String
     var learned = false
     enum Action: Equatable {
-        case append, replace(EnglishToken), selection, keep
+        case append, nextWord, replace(EnglishToken), selection, keep
         case textReplacement(TextReplacementMatch), keepShortcut(String)
     }
     var action = Action.append
@@ -39,7 +39,7 @@ struct Completion: Equatable {
             guard result == original, original.document != nil, original.selection?.isEmpty != false,
                   let token = EnglishToken(before: before, after: after) else { return false }
             return token.word == title
-        case .append:
+        case .append, .nextWord:
             return result.matchesCaret(in: original, before: before + suffix, after: after)
         case .selection:
             return result.matchesCaret(in: original, before: before + title, after: after)
@@ -274,9 +274,9 @@ struct EnglishTypingHistory {
         if anchor != context { self = Self() }
     }
 
-    mutating func accepted(_ word: String, from before: HostContext, to after: HostContext) -> String? {
+    mutating func accepted(_ word: String, from before: HostContext, to after: HostContext, asNextWord: Bool = false) -> String? {
         observe(before)
-        let previous = current?.previous
+        let previous = asNextWord ? current?.word : current?.previous
         current = Entry(word: word, previous: previous, intentionalCase: false)
         picked = true
         separator = nil
@@ -332,7 +332,7 @@ struct EnglishTypingHistory {
 
 enum Completions {
     // A short allowlist also works without an installed English spelling dictionary.
-    private static let joinedPhrases = [
+    static let joinedPhrases = [
         "thank you", "see you", "good morning", "how are", "are you",
         "can you", "let me", "call me", "miss you", "love you", "on my", "of course",
         "a lot", "for you", "see ya", "right now", "talk soon", "take care"
@@ -592,6 +592,9 @@ enum Completions {
             var seen = Set<String>()
             func add(_ word: String, learned: Bool = false) {
                 guard result.count < 3 else { return }
+                // A Burmese prefix contains only Myanmar scalars. Reject nonmatches
+                // before folding case and apostrophes for duplicate detection.
+                if language == .burmese, !word.utf8.starts(with: prefix.utf8) { return }
                 let normalized = key(word)
                 guard normalized.utf8.starts(with: needle.utf8), normalized != needle,
                       seen.insert(normalized).inserted else { return }

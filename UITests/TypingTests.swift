@@ -2256,6 +2256,40 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(learned.exists)
     }
 
+    func testNextWordsInThePracticeField() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        let previous = setMenuChoice("Word Suggestions", enabled: true, in: app)
+        defer { setMenuChoice("Word Suggestions", enabled: previous, in: app) }
+        func tap(_ word: String) {
+            let button = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "completion." + word)).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 4), word)
+            button.tap()
+        }
+        for letter in "thank" {
+            app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "key." + String(letter))).firstMatch.tap()
+        }
+        app.buttons["Space"].tap()
+        tap("you")
+        tap("for")
+        tap("your")
+        tap("help")
+        app.buttons["key.."].tap()
+        XCTAssertEqual((field.value as? String)?.lowercased(), "thank you for your help.")
+        app.buttons["Space"].tap()
+        selectKeyboard("Burmese", in: app)
+        app.buttons["key.မ"].tap()
+        app.buttons["key.န"].tap()
+        tap("မနက်ဖြန်")
+        app.buttons["Space"].tap()
+        tap("ပြန်တွေ့မယ်")
+        XCTAssertEqual((field.value as? String)?.lowercased(), "thank you for your help. မနက်ဖြန် ပြန်တွေ့မယ်")
+    }
+
     func testEnglishCorrectionsAndPersonalContextStayCentered() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

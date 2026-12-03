@@ -29,6 +29,7 @@
 		B16000000000000000000003 /* KeyButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FA6FA22C147B663FBCDFDD9 /* KeyButton.swift */; };
 		B16000000000000000000004 /* KeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E9C405C2A9F0CF1B3961AA /* KeyboardLayout.swift */; };
 		B16000000000000000000005 /* BurmeseComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = E03C7204A53E5071D4E7037F /* BurmeseComposition.swift */; };
+		B23000000000000000000001 /* NextWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23000000000000000000003 /* NextWords.swift */; };
 		B16000000000000000000006 /* Completions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23018F244F02631D0297641F /* Completions.swift */; };
 		B16000000000000000000007 /* LearnedWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AD126C42AE14DAB89518A29 /* LearnedWords.swift */; };
 
@@ -52,6 +53,7 @@
 		22A05C65DBFE3332C4F97F63 /* KeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E9C405C2A9F0CF1B3961AA /* KeyboardLayout.swift */; };
 		2CDC9A380B8990E22ED48C6B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BEA3BFFABB2915C97979E583 /* Foundation.framework */; };
 		52966F44E0EEC36AAF510923 /* KeyButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FA6FA22C147B663FBCDFDD9 /* KeyButton.swift */; };
+		B23000000000000000000002 /* NextWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23000000000000000000003 /* NextWords.swift */; };
 		777F90BAD79D19F37AB68DC8 /* Completions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23018F244F02631D0297641F /* Completions.swift */; };
 		EA290979DFA6445BB39DB7FE /* LearnedWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AD126C42AE14DAB89518A29 /* LearnedWords.swift */; };
 		86E2FE1668C5C9F1C1B8A440 /* Keyboard.appex in Embed Keyboard Extension */ = {isa = PBXBuildFile; fileRef = 2AA3D9F4716B12774721E86E /* Keyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -61,6 +63,7 @@
 		D24B1F89DF7858278209C620 /* BurmeseComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = E03C7204A53E5071D4E7037F /* BurmeseComposition.swift */; };
 		EBFDCE97CE25D0E50DB2062D /* Emoji.tsv in Resources */ = {isa = PBXBuildFile; fileRef = D47BC6D89998AE43CC27CF91 /* Emoji.tsv */; };
 		B6B1EBB99ACD445786DE6E9B /* BurmeseWords-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 3728CB7F4C444193BEBF3C99 /* BurmeseWords-LICENSE.txt */; };
+		B23000000000000000000004 /* EnglishNextWords.tsv in Resources */ = {isa = PBXBuildFile; fileRef = B23000000000000000000005 /* EnglishNextWords.tsv */; };
 		1D7BDDCC4EE94BFDBFCD8CBF /* BurmeseWords.txt in Resources */ = {isa = PBXBuildFile; fileRef = B43471751BD84EC694A00C3B /* BurmeseWords.txt */; };
 		F6B5B666F51B537393B0DB4B /* TypingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4983AF7AD0CBE901BF268D8 /* TypingTests.swift */; };
 		F895B99EB29FF48250C15A88 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0E0314A5653A3734FEFB564 /* KeyboardViewController.swift */; };
@@ -123,6 +126,7 @@
 		B01000000000000000000000 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		08A5328D04C481CECD6BB9B9 /* Unicode-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "Unicode-LICENSE.txt"; sourceTree = "<group>"; };
 		1FA6FA22C147B663FBCDFDD9 /* KeyButton.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyButton.swift; sourceTree = "<group>"; };
+		B23000000000000000000003 /* NextWords.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NextWords.swift; sourceTree = "<group>"; };
 		23018F244F02631D0297641F /* Completions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Completions.swift; sourceTree = "<group>"; };
 		4AD126C42AE14DAB89518A29 /* LearnedWords.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LearnedWords.swift; sourceTree = "<group>"; };
 		2AA3D9F4716B12774721E86E /* Keyboard.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Keyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -138,6 +142,7 @@
 		D0E0314A5653A3734FEFB564 /* KeyboardViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
 		D47BC6D89998AE43CC27CF91 /* Emoji.tsv */ = {isa = PBXFileReference; includeInIndex = 1; path = Emoji.tsv; sourceTree = "<group>"; };
 		3728CB7F4C444193BEBF3C99 /* BurmeseWords-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "../../Core/Resources/BurmeseWords-LICENSE.txt"; sourceTree = "<group>"; };
+		B23000000000000000000005 /* EnglishNextWords.tsv */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/EnglishNextWords.tsv; sourceTree = "<group>"; };
 		B43471751BD84EC694A00C3B /* BurmeseWords.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = ../../Core/Resources/BurmeseWords.txt; sourceTree = "<group>"; };
 		E03C7204A53E5071D4E7037F /* BurmeseComposition.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BurmeseComposition.swift; sourceTree = "<group>"; };
 		E4E9C405C2A9F0CF1B3961AA /* KeyboardLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyboardLayout.swift; sourceTree = "<group>"; };
@@ -176,6 +181,7 @@
 			children = (
 				D47BC6D89998AE43CC27CF91 /* Emoji.tsv */,
 				3728CB7F4C444193BEBF3C99 /* BurmeseWords-LICENSE.txt */,
+				B23000000000000000000005 /* EnglishNextWords.tsv */,
 				B43471751BD84EC694A00C3B /* BurmeseWords.txt */,
 				08A5328D04C481CECD6BB9B9 /* Unicode-LICENSE.txt */,
 			);
@@ -226,6 +232,7 @@
 			children = (
 				E03C7204A53E5071D4E7037F /* BurmeseComposition.swift */,
                 EAA000000000000000000002 /* EmojiCatalog.swift */,
+				B23000000000000000000003 /* NextWords.swift */,
 				23018F244F02631D0297641F /* Completions.swift */,
 				B18000000000000000000002 /* TextReplacements.swift */,
 				4AD126C42AE14DAB89518A29 /* LearnedWords.swift */,
@@ -397,6 +404,7 @@
 				B11000000000000000000001 /* Brand.xcassets in Resources */,
 				EBFDCE97CE25D0E50DB2062D /* Emoji.tsv in Resources */,
 				B6B1EBB99ACD445786DE6E9B /* BurmeseWords-LICENSE.txt in Resources */,
+				B23000000000000000000004 /* EnglishNextWords.tsv in Resources */,
 				1D7BDDCC4EE94BFDBFCD8CBF /* BurmeseWords.txt in Resources */,
 				AC2D6892EA9DF137BDCD4E98 /* Unicode-LICENSE.txt in Resources */,
 			);
@@ -426,6 +434,7 @@
 				B20000000000000000000003 /* KeyboardThemePalette.swift in Sources */,
 				B21000000000000000000003 /* ThemePhotoBackdrop.swift in Sources */,
 				B16000000000000000000005 /* BurmeseComposition.swift in Sources */,
+				B23000000000000000000001 /* NextWords.swift in Sources */,
 				B16000000000000000000006 /* Completions.swift in Sources */,
 				B18000000000000000000003 /* TextReplacements.swift in Sources */,
 				B16000000000000000000007 /* LearnedWords.swift in Sources */,
@@ -463,6 +472,7 @@
 				B15000000000000000000011 /* KeyboardHaptics.swift in Sources */,
 				F895B99EB29FF48250C15A88 /* KeyboardViewController.swift in Sources */,
 				D24B1F89DF7858278209C620 /* BurmeseComposition.swift in Sources */,
+				B23000000000000000000002 /* NextWords.swift in Sources */,
 				777F90BAD79D19F37AB68DC8 /* Completions.swift in Sources */,
 				B18000000000000000000001 /* TextReplacements.swift in Sources */,
 				EA290979DFA6445BB39DB7FE /* LearnedWords.swift in Sources */,

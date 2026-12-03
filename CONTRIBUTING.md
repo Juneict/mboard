@@ -42,9 +42,15 @@ For app Keyboard Preferences changes, run `testAppCapitalizationPreferenceChange
 
 For Burmese settings copy, run `testSettingsOptionsUseBurmeseCopy` and inspect the captured preference choices for line wrapping.
 
+## Maintain English next-word suggestions
+
+The keyboard bundles a ranked table of continuations after one or two English words. The compressed Tatoeba English CC0 snapshot in `Dictionary/` is a generator input and stays outside the app. Rebuild with `python3 Scripts/generate_english_next_words.py`, or use `--check` to compare the committed table. Generation requires at least five observations and restricts output to a reviewed conversational vocabulary. When refreshing the snapshot, update its checksum and source date, review the resulting suggestions, and update the [third-party notices](THIRD_PARTY_NOTICES.md).
+
+Run `swift test` for lookup, boundary, spacing and learning coverage. Run `testNextWordsInThePracticeField` on an iPhone simulator to check chained English predictions, punctuation and an explicitly spaced Burmese phrase.
+
 ## Maintain the Burmese word list
 
-Record a verified ICU typo in [corrections.tsv](Dictionary/corrections.tsv) with the original spelling, a tab and the corrected spelling. Put reviewed missing words in [additions.txt](Dictionary/additions.txt), one per line. Include the spelling evidence in the change description.
+Record a verified ICU typo in [corrections.tsv](Dictionary/corrections.tsv) with the original spelling, a tab and the corrected spelling. Put reviewed missing words in [additions.txt](Dictionary/additions.txt), one per line. List each approved dictionary removal in [exclusions.txt](Dictionary/exclusions.txt) using the exact ICU spelling. Include the review decision or spelling evidence in the change description.
 
 Run `python3 Scripts/generate_burmese_words.py` and commit the reviewed entries together with the regenerated [word list](Core/Resources/BurmeseWords.txt). The script checks the ICU download against its pinned SHA-256, removes duplicates and sorts the output by UTF-8 bytes for prefix lookup. Use `--source /path/to/burmesedict.txt` to rebuild offline from a local copy. Add `--check` to verify the committed output without writing it.
 

@@ -3,6 +3,53 @@ import XCTest
 @testable import MBoardCore
 
 final class CompletionTests: XCTestCase {
+    func testNextWordsUseBundledContextAndInsertOnlyTheMissingText() throws {
+        let document = UUID()
+        func at(_ left: String) -> HostContext { HostContext(document: document, before: left, after: nil, selection: nil) }
+        let typed = try XCTUnwrap(NextWordContext(at: at("I want "), language: .english, pendingEnglishSpace: false))
+        let next = try XCTUnwrap(typed.suggestions(shift: false, allCaps: false).first)
+        XCTAssertEqual(next, Completion(title: "to", suffix: "to", action: .nextWord))
+        XCTAssertTrue(next.confirmed(from: at("I want "), to: at("I want to")))
+        XCTAssertFalse(next.confirmed(from: at("I want "), to: at("I want ")))
+        let accepted = try XCTUnwrap(NextWordContext(at: at("How are"), language: .english, pendingEnglishSpace: true))
+        XCTAssertEqual(accepted.suggestions(shift: false, allCaps: false).first?.suffix, " you")
+        XCTAssertEqual(accepted.suggestions(shift: true, allCaps: false).first?.title, "You")
+        XCTAssertEqual(accepted.suggestions(shift: true, allCaps: true).first?.title, "YOU")
+
+        func words(_ left: String, _ language: Language) -> [String] {
+            NextWordContext(at: at(left), language: language, pendingEnglishSpace: false)?
+                .suggestions(shift: false, allCaps: false).map(\.suffix) ?? []
+        }
+        XCTAssertEqual(words("Good ", .english).first, "morning")
+        XCTAssertEqual(words("how are ", .english).first, "you")
+        XCTAssertEqual(words("thank you ", .english).first, "for")
+        XCTAssertNotEqual(words("thank\nyou ", .english).first, "for")
+        for text in ["", "thank", "thank. ", "user@thank ", "https://thank ", "thank\n", "xqzv ", "နောက်မှ "] {
+            XCTAssertTrue(words(text, .english).isEmpty, text)
+        }
+        XCTAssertEqual(words("ဟုတ်ကဲ့ မနက်ဖြန် ", .burmese), ["ပြန်တွေ့မယ်"])
+        for text in ["မနက်ဖြန်", "သွားမနက်ဖြန် ", "မနက်ဖြန်။ ", "မနက်ဖြန်\n", "good "] {
+            XCTAssertTrue(words(text, .burmese).isEmpty, text)
+        }
+        for (right, selection) in [("existing", ""), ("", "selected")] {
+            let caret = HostContext(document: document, before: "thank ", after: right, selection: selection)
+            XCTAssertNil(NextWordContext(at: caret, language: .english, pendingEnglishSpace: false))
+        }
+    }
+
+    func testNextWordPicksLearnOnlyKeyboardOwnedPredecessors() {
+        let document = UUID()
+        func at(_ left: String) -> HostContext { HostContext(document: document, before: left, after: nil, selection: nil) }
+        var history = EnglishTypingHistory()
+        _ = history.inserted("a", from: at(""), to: at("a"))
+        _ = history.inserted(" ", from: at("a"), to: at("a "))
+        XCTAssertEqual(history.settled(at: at("a "))?.word, "a")
+        XCTAssertEqual(history.accepted("lot", from: at("a "), to: at("a lot"), asNextWord: true), "a")
+        XCTAssertEqual(history.accepted("of", from: at("a lot"), to: at("a lot of"), asNextWord: true), "lot")
+        XCTAssertNil(history.accepted("for", from: at("thank you "), to: at("thank you for"), asNextWord: true))
+        XCTAssertNil(history.finish())
+    }
+
     func testQuotedSpellingLearnsExactCaseFromOnePickAndCanBeForgotten() throws {
         for word in ["MBoard", "XQZ", "O’Zenn"] {
             let token = try XCTUnwrap(EnglishToken(before: word, after: ""))
@@ -364,6 +411,11 @@ final class CompletionTests: XCTestCase {
     }
 
     func testBundledICUAndConversationalBurmese() {
+        XCTAssertTrue(Completions.matches(before: "ကမ္ဘာစ", language: .burmese)
+            .contains(Completion(title: "ကမ္ဘာစစ်", suffix: "စ်")))
+        let la = Completions.matches(before: "လား", language: .burmese).map(\.title)
+        XCTAssertTrue(Set(la).isDisjoint(with: ["လားပုပ်", "လားခြင်းလောင်း", "လားပုပ်ထား"]))
+        XCTAssertTrue(Completions.matches(before: "လားရှ", language: .burmese).contains { $0.title == "လားရှိုး" })
         XCTAssertTrue(Completions.matches(before: "ကီလိုဂရ", language: .burmese).contains(Completion(title: "ကီလိုဂရမ်", suffix: "မ်")))
         let phrases = Completions.matches(before: "အဆင်ပြေ", language: .burmese)
         XCTAssertTrue(phrases.contains(Completion(title: "အဆင်ပြေလား", suffix: "လား")))
@@ -405,12 +457,12 @@ final class CompletionTests: XCTestCase {
         let persisted = await reopened.ranked(for: .burmese)
         XCTAssertEqual(persisted, ["ကျောင်းသား"])
         reopened.forget("HE'LL", language: .english)
-        let forgotten = await reopened.ranked(for: .english)
+        let forgotten = await store.ranked(for: .english)
         XCTAssertTrue(forgotten.isEmpty)
         let retained = await reopened.ranked(for: .burmese)
         XCTAssertEqual(retained, ["ကျောင်းသား"])
         reopened.clear()
-        let cleared = await reopened.ranked(for: .burmese)
+        let cleared = await store.ranked(for: .burmese)
         XCTAssertTrue(cleared.isEmpty)
         let fresh = await LearnedWordStore(defaults: defaults, file: file).ranked(for: .english)
         XCTAssertTrue(fresh.isEmpty)
