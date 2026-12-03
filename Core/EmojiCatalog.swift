@@ -23,36 +23,14 @@ struct EmojiItem: Equatable, Sendable {
     ]
 }
 
-/// Slot order is spatial memory. Use order only decides which slot to replace.
 struct EmojiRecents {
     static let capacity = 8
-    private(set) var slots: [EmojiItem]
-    private(set) var newestFirst: [String]
+    private(set) var newestFirst: [EmojiItem] = []
 
-    init(slots: [EmojiItem] = [], newestFirst: [String] = []) {
-        self.slots = slots
-        let glyphs = slots.map(\.glyph)
-        self.newestFirst = newestFirst.filter(glyphs.contains) + glyphs.filter { !newestFirst.contains($0) }
-    }
-
-    @discardableResult
-    mutating func record(_ item: EmojiItem) -> Int? {
-        let index: Int?
-        if slots.contains(item) {
-            index = nil
-        } else if slots.count < Self.capacity {
-            index = slots.count
-            slots.append(item)
-        } else if let oldest = newestFirst.last, let slot = slots.firstIndex(where: { $0.glyph == oldest }) {
-            index = slot
-            slots[slot] = item
-            newestFirst.removeLast()
-        } else {
-            return nil
-        }
-        newestFirst.removeAll { $0 == item.glyph }
-        newestFirst.insert(item.glyph, at: 0)
-        return index
+    mutating func record(_ item: EmojiItem) {
+        newestFirst.removeAll { $0.glyph == item.glyph }
+        newestFirst.insert(item, at: 0)
+        if newestFirst.count > Self.capacity { newestFirst.removeLast() }
     }
 }
 
@@ -120,6 +98,15 @@ struct EmojiCatalog: Sendable {
             guard seen.insert(glyph).inserted else { return nil }
             return byGlyph[glyph]
         }.prefix(EmojiRecents.capacity))
+    }
+
+    func recentHistory(from saved: Any?) -> EmojiRecents {
+        // The fixed-slot picker saved the use order separately from the display order.
+        if let legacy = saved as? [String: [String]] {
+            let order = (legacy["newestFirst"] ?? []) + (legacy["slots"] ?? [])
+            return EmojiRecents(newestFirst: recent(glyphs: order))
+        }
+        return EmojiRecents(newestFirst: recent(glyphs: saved as? [String] ?? []))
     }
 
     func variants(for item: EmojiItem) -> [EmojiItem] { groups[item.base] ?? [] }

@@ -135,6 +135,7 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     var onDelete: (() -> Void)?
     var onSearchLayoutChange: (() -> Void)?
     private var recents = EmojiRecents()
+    private var displayedRecents = [EmojiItem]()
     private(set) var isSearching = false
     var showsResults: Bool { isSearching && (!searchTerm.isEmpty || variants != nil) }
 
@@ -240,7 +241,7 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
             let catalog = await Self.catalogTask.value
             guard let self else { return }
             self.catalog = catalog
-            self.recents = savedRecents(in: catalog)
+            self.recents = catalog.recentHistory(from: UserDefaults.standard.object(forKey: "recentEmoji"))
             addCategoryButtons(catalog.categories)
             refresh()
         }
@@ -250,13 +251,11 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
-    private func savedRecents(in catalog: EmojiCatalog) -> EmojiRecents {
-        let defaults = UserDefaults.standard
-        let saved = defaults.dictionary(forKey: "recentEmoji")
-        let glyphs = saved?["slots"] as? [String] ?? defaults.stringArray(forKey: "recentEmoji") ?? []
-        let latest = saved?["newestFirst"] as? [String] ?? []
-        return EmojiRecents(slots: catalog.recent(glyphs: glyphs),
-                           newestFirst: catalog.recent(glyphs: latest).map(\.glyph))
+    private func updateRecentRow() {
+        guard displayedRecents != recents.newestFirst else { return }
+        displayedRecents = recents.newestFirst
+        let slots = (0..<EmojiRecents.capacity).map { IndexPath(item: $0, section: 0) }
+        UIView.performWithoutAnimation { grid.reconfigureItems(at: slots) }
     }
 
     private func configureCategoryBar() {
@@ -320,6 +319,7 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
         } ?? 0
         guard section != activeSection else { return }
         activeSection = section
+        if section != 0 { updateRecentRow() }
         for (index, view) in categoryButtons.arrangedSubviews.enumerated() {
             guard let button = view as? UIButton else { continue }
             let selected = index == section
@@ -445,6 +445,7 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
                 }
             }
         }
+        if browsing { displayedRecents = recents.newestFirst }
         let showingAllEmoji = !isSearching && variants == nil
         if showingAllEmoji {
             backButton.accessibilityLabel = "Back to Keyboard"
@@ -490,7 +491,7 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
 
     private func item(at path: IndexPath) -> EmojiItem? {
         guard browsing else { return shown[path.item] }
-        if path.section == 0 { return path.item < recents.slots.count ? recents.slots[path.item] : nil }
+        if path.section == 0 { return path.item < displayedRecents.count ? displayedRecents[path.item] : nil }
         return catalog?.categories[path.section - 1].items[path.item]
     }
 
@@ -527,12 +528,11 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard let item = item(at: indexPath) else { return }
         onInsert?(item.glyph)
-        let changedSlot = recents.record(item)
-        UserDefaults.standard.set(["slots": recents.slots.map(\.glyph), "newestFirst": recents.newestFirst], forKey: "recentEmoji")
+        recents.record(item)
+        UserDefaults.standard.set(recents.newestFirst.map(\.glyph), forKey: "recentEmoji")
         collectionView.deselectItem(at: indexPath, animated: false)
-        if browsing, let changedSlot {
-            UIView.performWithoutAnimation { grid.reloadItems(at: [IndexPath(item: changedSlot, section: 0)]) }
-        }
+        // A tap in the recent row must leave the same glyph under the finger.
+        if browsing && indexPath.section != 0 { updateRecentRow() }
         if variants != nil {
             variants = nil
             refresh()

@@ -57,19 +57,20 @@ final class EmojiCatalogTests: XCTestCase {
         XCTAssertEqual(catalog.recent(glyphs: catalog.items.prefix(50).map(\.glyph)).count, EmojiRecents.capacity)
     }
 
-    func testRecentsRetainSlotsAcrossReuseEvictionAndReopen() throws {
+    func testRecentsPromoteReusedEmojiAndDropTheOldestAtCapacity() throws {
         let catalog = try catalog()
-        let picks = catalog.recent(glyphs: Array(EmojiCatalog.everydayGlyphs.prefix(8)))
-        var recents = EmojiRecents()
-        for (slot, item) in picks.enumerated() { XCTAssertEqual(recents.record(item), slot) }
-        XCTAssertNil(recents.record(picks[0]))
-        var reopened = EmojiRecents(slots: recents.slots, newestFirst: recents.newestFirst)
+        let glyphs = Array(EmojiCatalog.everydayGlyphs.prefix(8))
+        var recents = catalog.recentHistory(from: glyphs)
+        recents.record(recents.newestFirst.last!)
         let next = try XCTUnwrap(catalog.recent(glyphs: ["👍🏽"]).first)
-        XCTAssertEqual(reopened.record(next), 1)
-        var expected = picks
-        expected[1] = next
-        XCTAssertEqual(reopened.slots, expected)
-        XCTAssertNil(reopened.record(next))
-        XCTAssertEqual(reopened.newestFirst.count, EmojiRecents.capacity)
+        recents.record(next)
+        recents.record(next)
+        XCTAssertEqual(recents.newestFirst.map(\.glyph), [next.glyph, glyphs[7]] + glyphs.prefix(6))
+    }
+
+    func testFixedSlotHistoryMigratesInLastUsedOrder() throws {
+        let catalog = try catalog()
+        let saved = ["slots": ["😂", "👍🏽", "❤️"], "newestFirst": ["❤️", "unknown", "👍🏽", "❤️"]]
+        XCTAssertEqual(catalog.recentHistory(from: saved).newestFirst.map(\.glyph), ["❤️", "👍🏽", "😂"])
     }
 }

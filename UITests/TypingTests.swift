@@ -2501,10 +2501,61 @@ final class TypingTests: XCTestCase {
         openEmoji(in: app)
         XCTAssertTrue(cell.waitForExistence(timeout: 3))
         XCTAssertEqual(cell.frame, point)
-        XCTAssertEqual(recent.frame, recentPosition)
-        XCTAssertTrue(grid.cells["emoji.recent.👍🏽"].isHittable)
+        XCTAssertEqual(grid.cells["emoji.recent.👍🏽"].frame, recentPosition)
+        XCTAssertGreaterThan(recent.frame.midX, recentPosition.midX)
         spot.tap()
         XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 4) + "👍🏽" + glyph)
+    }
+
+    func testRecentEmojiReorderOnlyAfterLeavingTheRow() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        openEmoji(in: app)
+
+        let grid = app.collectionViews["emoji.grid"]
+        let laugh = grid.cells["emoji.item.😂"]
+        XCTAssertTrue(laugh.waitForExistence(timeout: 3))
+        let categoryPosition = laugh.frame
+        laugh.tap()
+        let recentLaugh = grid.cells["emoji.recent.😂"]
+        let leftSlot = recentLaugh.frame
+        grid.cells["emoji.item.😊"].tap()
+        let recentSmile = grid.cells["emoji.recent.😊"]
+        XCTAssertEqual(recentSmile.frame, leftSlot)
+        let secondSlot = recentLaugh.frame
+        XCTAssertGreaterThan(secondSlot.midX, leftSlot.midX)
+
+        let tapPoint = app.coordinate(withNormalizedOffset: .zero).withOffset(
+            CGVector(dx: secondSlot.midX - app.frame.minX, dy: secondSlot.midY - app.frame.minY))
+        tapPoint.tap()
+        tapPoint.tap()
+        XCTAssertEqual(field.value as? String, "😂😊😂😂")
+        XCTAssertEqual(recentLaugh.frame, secondSlot)
+        grid.swipeUp()
+        XCTAssertFalse(recentLaugh.isHittable)
+        app.buttons["emoji.category.Recently Used"].tap()
+        XCTAssertEqual(recentLaugh.frame, leftSlot)
+
+        recentSmile.tap()
+        XCTAssertEqual(recentSmile.frame, secondSlot)
+        app.buttons["emoji.category.Flags"].tap()
+        app.buttons["emoji.category.Recently Used"].tap()
+        XCTAssertEqual(recentSmile.frame, leftSlot)
+        recentLaugh.tap()
+        app.buttons["emoji.search.query"].tap()
+        app.buttons["Back to emoji list"].tap()
+        XCTAssertEqual(recentLaugh.frame, leftSlot)
+
+        recentSmile.tap()
+        app.buttons["Back to Keyboard"].tap()
+        openEmoji(in: app)
+        XCTAssertTrue(recentSmile.waitForExistence(timeout: 3))
+        XCTAssertEqual(recentSmile.frame, leftSlot)
+        XCTAssertEqual(laugh.frame, categoryPosition)
     }
 
     func testEmojiCommonSearchAndPersistentRecents() {
