@@ -136,7 +136,10 @@ final class KeyboardViewController: UIInputViewController {
         var language: Language { self == .english ? .english : .burmese }
     }
     private var languageChoice = LanguageChoice.saved
-    private var language: Language { languageChoice.language }
+    private var emojiSearchLanguage = Language.burmese
+    private var language: Language {
+        isSearchingEmoji && languageChoice == .burmeseOnly ? emojiSearchLanguage : languageChoice.language
+    }
     private var capitalizationStyle = CapitalizationStyle(defaults: .standard)
     private var wordSuggestions = UserDefaults.standard.object(forKey: "wordSuggestions") as? Bool ?? true
     private var autoTextReplacement = UserDefaults.standard.bool(forKey: TextReplacements.automaticPreferenceKey)
@@ -550,6 +553,18 @@ final class KeyboardViewController: UIInputViewController {
         configureSettingsMenu()
     }
 
+    private func switchTypingLanguage() {
+        endEmojiSearchIfHostChanged()
+        if languageChoice != .burmeseOnly {
+            chooseLanguage(language == .burmese ? .english : .burmese)
+        } else if isSearchingEmoji {
+            emojiPicker?.commitQueryComposition()
+            emojiSearchLanguage = language == .burmese ? .english : .burmese
+            UserDefaults.standard.set(emojiSearchLanguage.rawValue, forKey: "emojiSearchLanguage")
+            resetLanguageKeys()
+        }
+    }
+
     private func applyLanguageChoice(_ choice: LanguageChoice) {
         guard choice != languageChoice else { return }
         if language == choice.language {
@@ -559,21 +574,25 @@ final class KeyboardViewController: UIInputViewController {
         }
         cancelAutomaticUndo()
         finishTypingHistory()
-        capsLockDocument = nil
         deferredSpace = DeferredEnglishSpace()
         if isSearchingEmoji { emojiPicker?.commitQueryComposition() }
         else { finishComposition() }
-        doubleSpace = DoubleSpaceShortcut()
-        typedOnSymbols = false
         languageChoice = choice
         // Updating the system's input language emits an asynchronous host callback.
         // Search changes only our query keyboard; publish its language on exit.
         if !isSearchingEmoji { primaryLanguage = language.rawValue }
+        resetLanguageKeys()
+        updateSuggestions()
+    }
+
+    private func resetLanguageKeys() {
+        capsLockDocument = nil
+        doubleSpace = DoubleSpaceShortcut()
+        typedOnSymbols = false
         manualShiftContext = nil
         symbolPage = initialSymbolPage
         shift = language == .english && symbolPage == nil && englishShift(for: HostContext(textDocumentProxy))
         rebuild()
-        updateSuggestions()
     }
 
     private func cancelGestures(finishingDrag: Bool = false) {
@@ -963,10 +982,9 @@ final class KeyboardViewController: UIInputViewController {
             }]
         }
         bottom.addArrangedSubview(leadingKey)
-        if languageChoice != .burmeseOnly {
+        if languageChoice != .burmeseOnly || isSearchingEmoji {
             let languages = command(language == .burmese ? "abc" : "ကခ") { [weak self] in
-                guard let self, languageChoice != .burmeseOnly else { return }
-                chooseLanguage(language == .burmese ? .english : .burmese)
+                self?.switchTypingLanguage()
             }
             languages.fill = KeyColors.languageSwitch
             languages.accessibilityLabel = language == .burmese ? "Switch to English" : "Switch to Burmese"
@@ -1094,6 +1112,9 @@ final class KeyboardViewController: UIInputViewController {
             clearRecentTap()
             capsLockDocument = nil
             isSearchingEmoji = picker.isSearching
+            if isSearchingEmoji && languageChoice == .burmeseOnly {
+                emojiSearchLanguage = Language(rawValue: UserDefaults.standard.string(forKey: "emojiSearchLanguage") ?? "") ?? .burmese
+            }
             emojiSearchContext = isSearchingEmoji ? HostContext(textDocumentProxy) : nil
             if !isSearchingEmoji, primaryLanguage != language.rawValue { primaryLanguage = language.rawValue }
             pickerBottom?.isActive = false
@@ -1272,8 +1293,11 @@ final class KeyboardViewController: UIInputViewController {
     private func insert(_ value: String) {
         if deferDuringAutomaticUndo({ [weak self] in self?.insert(value) }) { return }
         cancelAutomaticUndo()
-        playKeyFeedback()
+        let keyLanguage = language
         endEmojiSearchIfHostChanged()
+        // A key from English emoji search may outlive its layout when the host moves the caret.
+        guard keyLanguage == language else { return }
+        playKeyFeedback()
         doubleSpace = DoubleSpaceShortcut()
         if symbolPage != nil { typedOnSymbols = true }
         let composes = language == .burmese && symbolPage == nil && BurmeseComposition.canCompose(value)

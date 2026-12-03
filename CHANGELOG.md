@@ -4,7 +4,7 @@
 
 - Emoji stay in their familiar places across sessions. Recently Used shows the latest emoji on the left. Its eight slots stay steady while you tap the row and show the updated order when you return. Tap a category icon to jump through the catalog.
 
-- Turn off **English Keyboard** in the logo menu for a Burmese layout with a wider Space key, including in emoji search. Turn it back on to restore the language switch.
+- Turn off **English Keyboard** in the logo menu for Burmese typing with a wider Space key. Emoji search keeps its language switch and remembers your choice the next time you search.
 - Tap a quoted English word to remember its exact spelling and capitalization for future suggestions. When there are no other suggestions, the word appears in quotes in the center. Keeping an iOS text replacement shortcut still skips that expansion for the current occurrence.
 - With **Every Keypress** and Full Access enabled on a supported iPhone, accepting a suggestion gives the same light tick as a typing key.
 
