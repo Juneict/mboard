@@ -11,7 +11,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
 
         var title: String {
             switch self {
-            case .aaCorrection: return "ရေးချ (ာ) နှင့် မေါက်ချ (ါ) ကို အလိုအလျှောက်"
+            case .aaCorrection: return "ရေးချ (ာ) နှင့် မောက်ချ (ါ) ကို အလိုအလျောက်"
             case .capitalization: return "အင်္ဂလိပ်စာများစာလုံးကြီးနှင့်စခြင်း"
             case .keyAlternatives: return "အစားထိုးအက္ခရာများ"
             case .alternateGesture: return "Double-tap နဲ့ အစားထိုးအက္ခရာရွေး"
@@ -86,7 +86,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
                                       spacing: .primary, traits: traitCollection)
         label.isAccessibilityElement = true
         label.accessibilityLabel = title
-        label.accessibilityIdentifier = "keyboardPreferences.header.\(section)"
+        label.accessibilityIdentifier = "keyboardPreferences.header.\(sections[section].rawValue)"
         label.accessibilityTraits.insert(.header)
         header.contentView.addSubview(label)
         let margins = header.contentView.layoutMarginsGuide

@@ -406,7 +406,7 @@ final class CoreTests: XCTestCase {
         defaults.set(true, forKey: "showKeyAlternatives")
         let legacy = KeyboardPreferences.legacyChoices(defaults: defaults)
         let fresh = KeyboardPreferences().activeChoices(legacy: nil)
-        XCTAssertTrue(fresh.correctsAA)
+        XCTAssertFalse(fresh.correctsAA)
         XCTAssertFalse(fresh.themeBehindToolbar)
         XCTAssertEqual(fresh.alternateGesture, .longPress)
         XCTAssertEqual(fresh.haptics, .everyKeypress)
@@ -429,8 +429,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(choices.haptics, .off)
         XCTAssertEqual(choices.longPressDelay, .long)
         XCTAssertEqual(choices.alternateGesture, .longPress)
-        XCTAssertTrue(choices.correctsAA)
-        preferences.correctsAA = false
+        XCTAssertFalse(choices.correctsAA)
+        preferences.correctsAA = true
         preferences.alternateGesture = .doubleTap
         preferences.haptics = .alternatesOnly
         preferences.numberRow = false
@@ -439,7 +439,7 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(choices.numberRow)
         XCTAssertEqual(choices.keyboardHeight, .taller)
         XCTAssertEqual(choices.haptics, .alternatesOnly)
-        XCTAssertFalse(choices.correctsAA)
+        XCTAssertTrue(choices.correctsAA)
         XCTAssertEqual(choices.alternateGesture, .doubleTap)
         XCTAssertEqual(choices.longPressDelay, .long)
         preferences.longPressDelay = .short

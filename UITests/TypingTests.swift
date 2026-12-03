@@ -2479,7 +2479,7 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(preferenceChoice("aaCorrection.on", in: app).label, "ပြင်ပါ")
         XCTAssertEqual(preferenceChoice("aaCorrection.off", in: app).label, "မပြင်ပါနှင့်")
         let header = table.descendants(matching: .any)["keyboardPreferences.header.7"]
-        XCTAssertEqual(header.label, "ရေးချ (ာ) နှင့် မေါက်ချ (ါ) ကို အလိုအလျှောက်")
+        XCTAssertEqual(header.label, "ရေးချ (ာ) နှင့် မောက်ချ (ါ) ကို အလိုအလျောက်")
         captureComposition(app, "Burmese vowel correction")
     }
 

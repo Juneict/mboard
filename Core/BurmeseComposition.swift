@@ -34,7 +34,7 @@ struct BurmeseComposition {
         return (0x1000...0x102A).contains(scalar.value) || scalar.value == 0x103F
     }
 
-    mutating func append(_ key: String, correctingAA: Bool = true) {
+    mutating func append(_ key: String, correctingAA: Bool = false) {
         if key == "ေ" {
             text += Self.unboundE
             return
@@ -82,6 +82,9 @@ struct BurmeseComposition {
               (0x1000...0x1021).contains(base.value) || base == "ဿ" || base == "ဩ" else { return }
         // The upper consonant governs a stack. Kinzi precedes the consonant it modifies.
         while scalars.next() == "္", let upper = scalars.next(), Self.isBase(upper) {
+            // Both vowel forms occur after these stacks (အဓိပ္ပာယ်, အဓိပ္ပါယ်,
+            // ပုဏ္ဍါး, ဘဏ္ဍာရေး). Preserve the vowel the typist chose.
+            if (upper == "ပ" && base == "ပ") || (upper == "ဏ" && base == "ဍ") { return }
             base = upper
         }
         let tall = medials.isEmpty ? "ခဂငဒပဝ".unicodeScalars.contains(base) : base == "ဒ" && medials == ["ွ"]
@@ -701,7 +704,7 @@ struct BurmeseHostEditor {
         // next ownership check verifies this prediction before any more edits.
     }
 
-    mutating func type(_ key: String, correctingAA: Bool = true, in host: BurmeseEditHost) {
+    mutating func type(_ key: String, correctingAA: Bool = false, in host: BurmeseEditHost) {
         intermediateContexts.removeAll()
         check(host.context, in: host)
         if pending.startsNewSegment(key) { finish(in: host) }
@@ -726,7 +729,7 @@ struct BurmeseHostEditor {
     /// A key can add multiple scalars or reorder earlier marks, so a Backspace
     /// cannot reliably undo that key.
     mutating func reviseTap(_ key: String, following previous: BurmeseComposition,
-                            correctingAA: Bool = true, in host: BurmeseEditHost) -> Bool {
+                            correctingAA: Bool = false, in host: BurmeseEditHost) -> Bool {
         let context = host.context
         guard owns(context), context.selection?.isEmpty != false,
               isMarked || endsWith(context.before, plainText) && plainAnchor != nil else { return false }

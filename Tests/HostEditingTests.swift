@@ -125,17 +125,17 @@ final class HostEditingTests: XCTestCase {
                     expected.deletesScalar = deletesScalar
                     var editor = BurmeseHostEditor(), reference = BurmeseHostEditor()
                     for key in prefix {
-                        editor.type(key, in: actual)
-                        reference.type(key, in: expected)
+                        editor.type(key, correctingAA: true, in: actual)
+                        reference.type(key, correctingAA: true, in: expected)
                     }
                     let segment = editor.segmentBeforeTap(primary, at: actual.context)
-                    editor.type(primary, in: actual)
+                    editor.type(primary, correctingAA: true, in: actual)
                     XCTAssertNotEqual(actual.text, expected.text, primary)
-                    reference.type(alternate, in: expected)
-                    XCTAssertTrue(editor.reviseTap(alternate, following: segment, in: actual), primary)
+                    reference.type(alternate, correctingAA: true, in: expected)
+                    XCTAssertTrue(editor.reviseTap(alternate, following: segment, correctingAA: true, in: actual), primary)
                     XCTAssertEqual(actual.text, expected.text, primary)
-                    editor.type("ိ", in: actual)
-                    reference.type("ိ", in: expected)
+                    editor.type("ိ", correctingAA: true, in: actual)
+                    reference.type("ိ", correctingAA: true, in: expected)
                     XCTAssertEqual(actual.text, expected.text, primary)
                 }
             }
@@ -658,9 +658,22 @@ final class HostEditingTests: XCTestCase {
             ] {
                 let host = EditingHost("A ", right: " Z")
                 var editor = BurmeseHostEditor()
-                for tap in prefix + [key] { editor.type(tap, in: host) }
+                for tap in prefix + [key] { editor.type(tap, correctingAA: true, in: host) }
                 editor.finish(in: host)
                 XCTAssertEqual(host.text, "A " + expected + " Z", (prefix + [key]).description)
+            }
+        }
+    }
+
+    @MainActor func testAmbiguousStacksKeepTheTypedVowelWithCorrectionEnabled() {
+        for word in ["အဓိပ္ပာယ်", "အဓိပ္ပါယ်", "ပုဏ္ဍါး", "ဘဏ္ဍာ"] {
+            for excludesMark in [true, false] {
+                let host = EditingHost("A ", right: " Z")
+                host.excludesMark = excludesMark
+                var editor = BurmeseHostEditor()
+                for key in word.unicodeScalars { editor.type(String(key), correctingAA: true, in: host) }
+                editor.finish(in: host)
+                XCTAssertEqual(host.text, "A " + word + " Z")
             }
         }
     }
@@ -689,10 +702,11 @@ final class HostEditingTests: XCTestCase {
 
     @MainActor func testAACorrectionUsesOnlyVisibleCaretContextWhenResuming() {
         for (left, key, expected) in [("old ခ", "ာ", "ါ"), ("old ကေ", "ါ", "ာ"),
+                                     ("old ပ္ပ", "ာ", "ာ"), ("old ဏ္ဍ", "ါ", "ါ"),
                                      ("old ဤ", "ါ", "ါ"), ("old ခ ", "ာ", "ာ"), ("old ခ၊", "ာ", "ာ")] {
             let host = EditingHost(left, right: " Z")
             var editor = BurmeseHostEditor()
-            editor.type(key, in: host)
+            editor.type(key, correctingAA: true, in: host)
             editor.finish(in: host)
             XCTAssertEqual(host.text, left + expected + " Z")
             XCTAssertEqual(host.deletions, 0)
@@ -718,7 +732,7 @@ final class HostEditingTests: XCTestCase {
                         var editor = BurmeseHostEditor()
                         for tap in taps {
                             if tap == "⌫" { editor.backspace(in: host) }
-                            else { editor.type(tap, correctingAA: false, in: host) }
+                            else { editor.type(tap, in: host) }
                         }
                         editor.finish(in: host)
                         XCTAssertEqual(host.text.unicodeScalars.map(\.value),

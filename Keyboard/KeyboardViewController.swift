@@ -172,7 +172,7 @@ final class KeyboardViewController: UIInputViewController {
     private var editor = BurmeseHostEditor()
     private var editHost: ProxyEditHost { ProxyEditHost(proxy: textDocumentProxy) }
     private var hapticMode = HapticMode.everyKeypress
-    private var correctsAA = true
+    private var correctsAA = false
     private var alternateGesture = AlternateGesture.longPress
     private enum TapTarget {
         case composition(BurmeseComposition)
