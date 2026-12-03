@@ -156,8 +156,14 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, PHPick
     }
 
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-        picker.dismiss(animated: true)
-        guard let provider = results.first?.itemProvider else { return }
+        picker.dismiss(animated: true) { [weak self] in
+            guard let self, navigationController?.topViewController === self,
+                  let provider = results.first?.itemProvider else { return }
+            loadPhoto(from: provider)
+        }
+    }
+
+    private func loadPhoto(from provider: NSItemProvider) {
         let spinner = UIActivityIndicatorView(style: .medium)
         spinner.accessibilityLabel = "Loading photo"
         spinner.startAnimating()
@@ -219,9 +225,22 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, PHPick
         draft.name = nameField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         do {
             try draft.write(photoData: importedPhoto?.jpeg)
-            guard KeyboardTheme.custom(draft).save() else { throw CocoaError(.fileWriteUnknown) }
-            navigationController?.popViewController(animated: true)
-        } catch { showFailure("Couldn’t save theme") }
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile && draft.photo != nil {
+            showFailure("Photo unavailable", message: "Replace or remove the photo to save this theme.")
+            return
+        } catch {
+            showFailure("Couldn’t save theme")
+            return
+        }
+        guard KeyboardTheme.custom(draft).save() else {
+            let alert = UIAlertController(title: "Theme saved", message: "Couldn’t apply this theme. Select it in My Themes to try again.", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
+                self?.navigationController?.popViewController(animated: true)
+            })
+            present(alert, animated: true)
+            return
+        }
+        navigationController?.popViewController(animated: true)
     }
 
     private func removeTheme() {
@@ -231,8 +250,8 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, PHPick
         } catch { showFailure("Couldn’t delete theme") }
     }
 
-    private func showFailure(_ title: String) {
-        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+    private func showFailure(_ title: String, message: String? = nil) {
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         present(alert, animated: true)
     }

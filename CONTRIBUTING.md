@@ -36,6 +36,8 @@ For practice guide changes, run `testSetupLinksFollowInstructionsAndPolicyOpensL
 
 For Typing Tips or keyboard menu changes, run `testTypingTipsShowsSharedShortcutsInBurmese` and `testFlatLogoMenuAndHideKeyboard`. Inspect the screenshots on iPhone and iPad for Burmese wrapping and the readable column width.
 
+For theme changes, run `testThemesSyncBetweenAppAndKeyboard`, `testCreateEditAndSwitchBorderlessColorTheme`, and `testPhotoThemeFramingAndTyping` on iPhone and iPad. The photo test needs an image in the simulator’s Photos library. On an empty simulator, use `xcrun simctl addmedia <device-id> <image-path>` first. A portrait photo makes the vertical crop easy to see when the keyboard rotates. `KeyAppearanceTests` covers toolbar contrast, borderless keys, and top corners.
+
 For app Keyboard Preferences changes, run `testAppCapitalizationPreferenceChangesShiftWhenKeyboardReopens` and `testOptionalKeyAlternativeHints` with Full Access off. Core tests cover preserving the extension's saved preferences until the user chooses an explicit value in the app. On upgrade, open the keyboard once and verify that the app checkmarks all saved choices, including Number Row, Keyboard Height, Haptic Feedback and Long-Press Delay.
 
 For Burmese settings copy, run `testSettingsOptionsUseBurmeseCopy` and inspect the captured preference choices for line wrapping.

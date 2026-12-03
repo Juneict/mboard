@@ -13,8 +13,11 @@ struct ThemePhoto: Codable, Equatable {
     let averageRGB: UInt32
 
     var file: URL? {
-        KeyboardPreferences.sharedFile?.deletingLastPathComponent()
-            .appendingPathComponent("theme-photo-" + id.uuidString + ".jpg")
+        KeyboardPreferences.sharedFile.map { file(in: $0.deletingLastPathComponent()) }
+    }
+
+    func file(in directory: URL) -> URL {
+        directory.appendingPathComponent("theme-photo-" + id.uuidString + ".jpg")
     }
 
     /// Visible portion of the source, in unit coordinates. The saved position
@@ -51,7 +54,7 @@ struct CustomColorTheme: Codable, Equatable, Identifiable {
     }
 
     // Only the containing app edits this library. The keyboard reads it without Full Access.
-    static func load() throws -> [Self] {
+    static func load(from file: URL? = Self.file) throws -> [Self] {
         guard let file else { throw CocoaError(.fileNoSuchFile) }
         do {
             return try JSONDecoder().decode([Self].self, from: Data(contentsOf: file))
@@ -60,9 +63,10 @@ struct CustomColorTheme: Codable, Equatable, Identifiable {
         }
     }
 
-    func write(deleting: Bool = false, photoData: Data? = nil) throws {
-        guard let file = Self.file else { throw CocoaError(.fileNoSuchFile) }
-        var themes = try Self.load()
+    func write(deleting: Bool = false, photoData: Data? = nil, to file: URL? = Self.file) throws {
+        guard let file else { throw CocoaError(.fileNoSuchFile) }
+        let directory = file.deletingLastPathComponent()
+        var themes = try Self.load(from: file)
         let previous = themes.first(where: { $0.id == id })?.photo
         if let index = themes.firstIndex(where: { $0.id == id }) {
             if deleting { themes.remove(at: index) } else { themes[index] = self }
@@ -70,19 +74,23 @@ struct CustomColorTheme: Codable, Equatable, Identifiable {
             themes.append(self)
         }
         let catalog = try JSONEncoder().encode(themes)
-        // Publish the new image before the catalog points to it. Replacements
-        // have fresh IDs so the keyboard can finish reading the previous photo.
+        // Publish a replacement under its own ID before switching the catalog.
+        let photoFile = photo?.file(in: directory)
         if let photoData {
-            guard let url = photo?.file else { throw CocoaError(.fileNoSuchFile) }
-            try photoData.write(to: url, options: .atomic)
+            guard !deleting, let photoFile else { throw CocoaError(.fileWriteInvalidFileName) }
+            try photoData.write(to: photoFile, options: .atomic)
+        } else if !deleting, let photoFile, !FileManager.default.fileExists(atPath: photoFile.path) {
+            throw CocoaError(.fileReadNoSuchFile)
         }
         do { try catalog.write(to: file, options: .atomic) }
         catch {
-            if photoData != nil, photo?.id != previous?.id, let url = photo?.file { try? FileManager.default.removeItem(at: url) }
+            if photoData != nil, let photoFile, photo?.id != previous?.id {
+                try? FileManager.default.removeItem(at: photoFile)
+            }
             throw error
         }
-        if let previous, !themes.contains(where: { $0.photo?.id == previous.id }), let url = previous.file {
-            try? FileManager.default.removeItem(at: url)
+        if let previous, !themes.contains(where: { $0.photo?.id == previous.id }) {
+            try? FileManager.default.removeItem(at: previous.file(in: directory))
         }
     }
 }

@@ -339,6 +339,36 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(theme.keyStyle, .dark)
     }
 
+    func testPhotoThemeFilesFollowSavedEdits() throws {
+        let files = FileManager.default
+        let directory = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try files.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? files.removeItem(at: directory) }
+        let catalog = directory.appendingPathComponent("color-themes.json")
+        let first = ThemePhoto(averageRGB: 0)
+        let second = ThemePhoto(averageRGB: 0xFFFFFF)
+        var theme = CustomColorTheme(photo: first)
+        let other = CustomColorTheme(name: "Keep")
+        try other.write(to: catalog)
+        try theme.write(photoData: Data([1]), to: catalog)
+        theme.photo?.x = 0.75
+        try theme.write(to: catalog)
+        let framed = theme
+        theme.photo = second
+        XCTAssertThrowsError(try theme.write(to: catalog)) {
+            XCTAssertEqual(($0 as? CocoaError)?.code, .fileReadNoSuchFile)
+        }
+        XCTAssertEqual(try CustomColorTheme.load(from: catalog), [other, framed])
+        XCTAssertEqual(try Data(contentsOf: first.file(in: directory)), Data([1]))
+        try theme.write(photoData: Data([2]), to: catalog)
+        XCTAssertFalse(files.fileExists(atPath: first.file(in: directory).path))
+        XCTAssertEqual(try Data(contentsOf: second.file(in: directory)), Data([2]))
+        XCTAssertEqual(try CustomColorTheme.load(from: catalog), [other, theme])
+        try theme.write(deleting: true, to: catalog)
+        XCTAssertFalse(files.fileExists(atPath: second.file(in: directory).path))
+        XCTAssertEqual(try CustomColorTheme.load(from: catalog), [other])
+    }
+
     func testPhotoCropFillsViewportAndRespectsPosition() {
         var photo = ThemePhoto(averageRGB: 0x102030)
         let portrait = CGSize(width: 100, height: 200)

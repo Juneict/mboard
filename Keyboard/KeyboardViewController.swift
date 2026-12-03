@@ -539,8 +539,16 @@ final class KeyboardViewController: UIInputViewController {
             self?.updateSuggestions(force: true)
         }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
+        let themeChoices = UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.makeThemeActions() ?? [])
+        }
+        let themes = UIMenu(title: "Themes", image: UIImage(systemName: "paintpalette"), children: [themeChoices])
+        menuButton.menu = UIMenu(children: [themes, english, suggestions, replacements, learned])
+    }
+
+    private func makeThemeActions() -> [UIAction] {
         let customThemes = (try? CustomColorTheme.load()) ?? []
-        let themeChoices = (customThemes.map(KeyboardTheme.custom) + KeyboardTheme.builtIns).map { choice in
+        return (customThemes.map(KeyboardTheme.custom) + KeyboardTheme.builtIns).map { choice in
             UIAction(title: choice.title, image: choice.swatch(in: traitCollection),
                      state: theme == choice ? .on : .off) { [weak self] _ in
                 guard let self, choice != theme else { return }
@@ -553,11 +561,8 @@ final class KeyboardViewController: UIInputViewController {
                 theme = choice
                 applyTheme()
                 updateKeyboardHeight()
-                configureSettingsMenu()
             }
         }
-        let themes = UIMenu(title: "Themes", image: UIImage(systemName: "paintpalette"), children: themeChoices)
-        menuButton.menu = UIMenu(children: [themes, english, suggestions, replacements, learned])
     }
 
     private func englishShift(for context: HostContext) -> Bool {
