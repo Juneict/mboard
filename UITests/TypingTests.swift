@@ -869,7 +869,11 @@ final class TypingTests: XCTestCase {
         app.navigationBars["Background Color"].buttons["BackButton"].tap()
         XCTAssertEqual(String(format: "#%02X%02X%02X", rgba[0], rgba[1], rgba[2]), background.value as? String)
         XCTAssertNotEqual(background.value as? String, oldColor)
+        let chosenColor = background.value as? String
         app.buttons["Dark"].tap()
+        app.buttons["Clear"].tap()
+        XCTAssertFalse(background.exists)
+        XCTAssertTrue(app.buttons["Dark"].isSelected)
         let caps = app.switches["Show keycaps"].firstMatch
         caps.tap()
         XCTAssertFalse(app.buttons["Dark"].exists)
@@ -897,6 +901,7 @@ final class TypingTests: XCTestCase {
         let field = app.textViews["practice"]
         for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
         field.tap()
+        XCTAssertTrue(app.buttons["MBoard Menu"].waitForExistence(timeout: 12))
         menuChoice("Themes", in: app).tap()
         XCTAssertTrue(visibleMenuItem(title, in: app).isSelected)
         visibleMenuItem("System", in: app).tap()
@@ -912,8 +917,12 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.cells[id].isSelected)
         app.cells[id].buttons.firstMatch.tap()
         XCTAssertEqual(caps.value as? String, "0")
+        XCTAssertTrue(app.buttons["Clear"].isSelected)
         caps.tap()
         XCTAssertTrue(app.buttons["Dark"].isSelected)
+        captureComposition(app, "Clear background with dark keycaps")
+        app.buttons["Color"].tap()
+        XCTAssertEqual(background.value as? String, chosenColor)
         app.navigationBars.buttons["Save"].tap()
         XCTAssertTrue(app.cells[id].isSelected)
     }

@@ -116,7 +116,7 @@ final class ThemePreviewView: UIView {
         let palette = theme.palette
         accessibilityLabel = theme.title + " keyboard preview"
         keys.overrideUserInterfaceStyle = theme.style
-        keys.backgroundColor = theme == .system ? .systemGray4 : palette.canvas
+        backgroundColor = theme.usesSystemBackdrop ? .systemGray4 : palette.canvas
         let inset = theme.extraVerticalInset
         keys.directionalLayoutMargins = .init(top: 5 + inset, leading: 5, bottom: 6 + inset, trailing: 5)
         let ink = palette.customInk ?? .label

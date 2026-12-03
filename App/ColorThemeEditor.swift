@@ -5,6 +5,7 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
     private var draft: CustomColorTheme
     private let isEditingTheme: Bool
     private let nameField = UITextField()
+    private let backgrounds = UISegmentedControl(items: ["Color", "Clear"])
     private let swatch = UIView(frame: CGRect(x: 0, y: 0, width: 32, height: 26))
     private let capSwitch = UISwitch()
     private let styles = UISegmentedControl(items: ["Auto", "Light", "Dark"])
@@ -35,7 +36,9 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
         swatch.layer.borderWidth = 1
         swatch.layer.borderColor = UIColor.systemGray3.cgColor
         swatch.isUserInteractionEnabled = false
-        swatch.backgroundColor = draft.palette.canvas
+        backgrounds.accessibilityLabel = "Background"
+        backgrounds.selectedSegmentIndex = draft.clearBackground ? 1 : 0
+        backgrounds.addTarget(self, action: #selector(backgroundChanged), for: .valueChanged)
         capSwitch.isOn = draft.showsKeycaps
         capSwitch.accessibilityLabel = "Show keycaps"
         capSwitch.addTarget(self, action: #selector(keycapsChanged), for: .valueChanged)
@@ -51,6 +54,7 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
 
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Section(rawValue: section) {
+        case .background: return draft.clearBackground ? 1 : 2
         case .style: return draft.showsKeycaps ? 1 : 0
         case .delete: return isEditingTheme ? 1 : 0
         default: return 1
@@ -58,7 +62,11 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        Section(rawValue: section) == .style && draft.showsKeycaps ? "Key style" : nil
+        switch Section(rawValue: section) {
+        case .background: return "Background"
+        case .style where draft.showsKeycaps: return "Key style"
+        default: return nil
+        }
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -67,8 +75,20 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
         var content = cell.defaultContentConfiguration()
         switch Section(rawValue: indexPath.section)! {
         case .preview: return ThemePreviewCell(theme: .custom(draft))
-        case .name, .style:
-            let control: UIView = indexPath.section == Section.name.rawValue ? nameField : styles
+        case .background where indexPath.row == 1:
+            content.text = "Choose color"
+            swatch.backgroundColor = draft.palette.canvas
+            cell.accessoryView = swatch
+            cell.accessibilityIdentifier = "themeBackground"
+            cell.accessibilityTraits.insert(.button)
+            cell.accessibilityValue = String(format: "#%06X", draft.rgb)
+        case .name, .style, .background:
+            let control: UIView
+            switch Section(rawValue: indexPath.section) {
+            case .name: control = nameField
+            case .background: control = backgrounds
+            default: control = styles
+            }
             control.translatesAutoresizingMaskIntoConstraints = false
             cell.contentView.addSubview(control)
             let margins = cell.contentView.layoutMarginsGuide
@@ -80,12 +100,6 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
                 control.heightAnchor.constraint(greaterThanOrEqualToConstant: 32)
             ])
             return cell
-        case .background:
-            content.text = "Background color"
-            cell.accessoryView = swatch
-            cell.accessibilityIdentifier = "themeBackground"
-            cell.accessibilityTraits.insert(.button)
-            cell.accessibilityValue = String(format: "#%06X", draft.rgb)
         case .keycaps:
             content.text = "Show keycaps"
             cell.accessoryView = capSwitch
@@ -102,7 +116,7 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         switch Section(rawValue: indexPath.section) {
-        case .background:
+        case .background where indexPath.row == 1:
             view.endEditing(true)
             let chooser = ThemeColorChooser(theme: draft) { [weak self] rgb in
                 guard let self else { return }
@@ -120,6 +134,14 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
             present(alert, animated: true)
         default: break
         }
+    }
+
+    @objc private func backgroundChanged() {
+        draft.clearBackground = backgrounds.selectedSegmentIndex == 1
+        let colorRow = IndexPath(row: 1, section: Section.background.rawValue)
+        if draft.clearBackground { tableView.deleteRows(at: [colorRow], with: .fade) }
+        else { tableView.insertRows(at: [colorRow], with: .fade) }
+        refreshPreview()
     }
 
     @objc private func keycapsChanged() {

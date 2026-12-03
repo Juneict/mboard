@@ -117,6 +117,23 @@ final class KeyAppearanceTests: XCTestCase {
         }
     }
 
+    func testClearBackgroundKeepsKeycapsAndAppearanceIndependent() {
+        var theme = CustomColorTheme(clearBackground: true)
+        for style in CustomColorTheme.KeyStyle.allCases {
+            theme.keyStyle = style
+            theme.showsKeycaps = true
+            XCTAssertEqual(theme.palette.canvas, .clear)
+            XCTAssertNotEqual(theme.palette.characterFill, .clear)
+            let expected: UIUserInterfaceStyle = style == .auto ? .unspecified : (style == .light ? .light : .dark)
+            XCTAssertEqual(KeyboardTheme.custom(theme).style, expected)
+            theme.showsKeycaps = false
+            XCTAssertEqual(theme.palette.characterFill, .clear)
+            XCTAssertNotEqual(theme.palette.pressed, .clear)
+            XCTAssertNotEqual(theme.palette.modifier, .clear)
+            XCTAssertEqual(KeyboardTheme.custom(theme).style, .unspecified)
+        }
+    }
+
     func testTransparentCommandsKeepAnAccessibleShape() throws {
         try withButtonShapes { setEnabled in
             setEnabled(false)

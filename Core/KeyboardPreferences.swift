@@ -11,12 +11,15 @@ struct CustomColorTheme: Codable, Equatable, Identifiable {
     var id = UUID()
     var name = ""
     var rgb: UInt32 = 0x586D99
+    var clearBackground = false
     var showsKeycaps = true
     var keyStyle = KeyStyle.auto
 
     var title: String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? String(format: "Color #%06X", rgb) : trimmed
+        if !trimmed.isEmpty { return trimmed }
+        if clearBackground { return showsKeycaps ? "Clear" : "Clear Borderless" }
+        return String(format: "Color #%06X", rgb)
     }
 
     private static var file: URL? {
@@ -45,6 +48,18 @@ struct CustomColorTheme: Codable, Equatable, Identifiable {
     }
 }
 
+extension CustomColorTheme {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        rgb = try values.decode(UInt32.self, forKey: .rgb)
+        clearBackground = try values.decodeIfPresent(Bool.self, forKey: .clearBackground) ?? false
+        showsKeycaps = try values.decode(Bool.self, forKey: .showsKeycaps)
+        keyStyle = try values.decode(KeyStyle.self, forKey: .keyStyle)
+    }
+}
+
 enum KeyboardTheme: Equatable {
     case builtIn(BuiltInTheme), custom(CustomColorTheme)
     static let system = Self.builtIn(.system)
@@ -62,6 +77,11 @@ enum KeyboardTheme: Equatable {
         case .builtIn(let preset): return preset.rawValue.capitalized
         case .custom(let theme): return theme.title
         }
+    }
+
+    var usesSystemBackdrop: Bool {
+        if case .custom(let theme) = self { return theme.clearBackground }
+        return self == .system
     }
 
     var extraVerticalInset: CGFloat { self == .system ? 0 : 4 }
