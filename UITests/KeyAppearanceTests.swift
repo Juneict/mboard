@@ -1,3 +1,4 @@
+import CoreImage
 import UIKit
 import XCTest
 
@@ -38,6 +39,45 @@ final class KeyAppearanceTests: XCTestCase {
             key.layer.render(in: context.cgContext)
         }
         return try XCTUnwrap(image.cgImage?.dataProvider?.data) as Data
+    }
+
+    func testThemedSurfaceClipsOnlyItsTopCorners() throws {
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 180, height: 100))
+        let backdrop = ThemePhotoBackdrop(frame: host.bounds)
+        host.addSubview(backdrop)
+        let guide = UILayoutGuide()
+        host.addLayoutGuide(guide)
+        guide.topAnchor.constraint(equalTo: host.topAnchor, constant: 35).isActive = true
+        backdrop.constrainToolbarShade(bottom: guide.topAnchor)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(bounds: host.bounds, format: format)
+        let photo = renderer.image { context in
+            UIColor.blue.setFill()
+            context.fill(host.bounds)
+        }
+        let theme = KeyboardTheme.custom(CustomColorTheme(photo: ThemePhoto(averageRGB: 0x0000FF)))
+        let context = CIContext()
+        for includesToolbar in [false, true] {
+            backdrop.display(theme, draftImage: photo, includesToolbar: includesToolbar)
+            host.layoutIfNeeded()
+            let output = renderer.image { host.layer.render(in: $0.cgContext) }
+            let rendered = CIImage(cgImage: try XCTUnwrap(output.cgImage))
+            func alpha(_ x: Int, _ y: Int) -> UInt8 {
+                var pixel = [UInt8](repeating: 0, count: 4)
+                context.render(rendered, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: x, y: y, width: 1, height: 1),
+                               format: .RGBA8, colorSpace: nil)
+                return pixel[3]
+            }
+            // Core Image measures y from the bottom.
+            XCTAssertEqual(alpha(1, 98), 0)
+            XCTAssertEqual(alpha(178, 98), 0)
+            XCTAssertEqual(alpha(90, 98), 255)
+            XCTAssertEqual(alpha(1, 1), 255)
+            XCTAssertEqual(alpha(178, 1), 255)
+        }
     }
 
     func testButtonShapesPreserveKeycapRendering() throws {

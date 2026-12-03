@@ -119,7 +119,6 @@ final class KeyboardViewController: UIInputViewController {
     private weak var highlightedSuggestion: UIButton?
     private var theme = KeyboardTheme.current
     private let typingBackdrop = ThemePhotoBackdrop()
-    private let toolbarShade = UIView()
     private let menuChevron = UIImageView(image: UIImage(systemName: "chevron.down",
         withConfiguration: UIImage.SymbolConfiguration(pointSize: 6, weight: .medium)))
     private var themeBehindToolbar = false
@@ -265,10 +264,8 @@ final class KeyboardViewController: UIInputViewController {
         typingBackdrop.isUserInteractionEnabled = false
         typingBackdrop.translatesAutoresizingMaskIntoConstraints = false
         board.addSubview(typingBackdrop)
-        toolbarShade.isUserInteractionEnabled = false
-        toolbarShade.translatesAutoresizingMaskIntoConstraints = false
-        board.addSubview(toolbarShade)
         board.addSubview(keyArea)
+        typingBackdrop.constrainToolbarShade(bottom: typingRows.topAnchor, offset: -KeyButton.rowSpacing / 2)
         let top = keyArea.topAnchor.constraint(equalTo: board.topAnchor, constant: contentTopInset)
         keyAreaTop = top
         // Allow the vertical stack to collapse the toolbar during emoji search.
@@ -279,10 +276,6 @@ final class KeyboardViewController: UIInputViewController {
             typingBackdrop.leadingAnchor.constraint(equalTo: board.leadingAnchor),
             typingBackdrop.trailingAnchor.constraint(equalTo: board.trailingAnchor),
             backdropAtKeys,
-            toolbarShade.leadingAnchor.constraint(equalTo: typingBackdrop.leadingAnchor),
-            toolbarShade.trailingAnchor.constraint(equalTo: typingBackdrop.trailingAnchor),
-            toolbarShade.topAnchor.constraint(equalTo: board.topAnchor),
-            toolbarShade.bottomAnchor.constraint(equalTo: typingRows.topAnchor, constant: -KeyButton.rowSpacing / 2),
             typingBackdrop.bottomAnchor.constraint(equalTo: board.safeAreaLayoutGuide.bottomAnchor),
             keyArea.leadingAnchor.constraint(equalTo: board.safeAreaLayoutGuide.leadingAnchor, constant: 4),
             keyArea.trailingAnchor.constraint(equalTo: board.safeAreaLayoutGuide.trailingAnchor, constant: -4),
@@ -1095,13 +1088,11 @@ final class KeyboardViewController: UIInputViewController {
                 backdropAtKeys.isActive = true
             }
         }
-        toolbarShade.backgroundColor = extendsToToolbar ? theme.toolbarShade : .clear
-        toolbarShade.isHidden = emojiPicker != nil
         let ink = extendsToToolbar ? theme.toolbarInk : KeyColors.ink
         hideButton.tintColor = ink
         candidates.tintColor = ink
         menuChevron.tintColor = extendsToToolbar ? ink : .secondaryLabel
-        typingBackdrop.display(theme)
+        typingBackdrop.display(theme, includesToolbar: extendsToToolbar)
         rows.overrideUserInterfaceStyle = theme.style
         bottom.overrideUserInterfaceStyle = theme.style
         for key in keyArea.keys { key.palette = palette }
@@ -1186,7 +1177,6 @@ final class KeyboardViewController: UIInputViewController {
         updateSuggestions()
         keyArea.isHidden = true
         typingBackdrop.isHidden = true
-        toolbarShade.isHidden = true
     }
 
     private func updateEmojiLayout() {
@@ -1227,7 +1217,6 @@ final class KeyboardViewController: UIInputViewController {
         emojiSearchContext = nil
         if primaryLanguage != language.rawValue { primaryLanguage = language.rawValue }
         typingBackdrop.isHidden = false
-        toolbarShade.isHidden = false
         keyArea.isHidden = false
         if wasSearching {
             capsLockDocument = nil

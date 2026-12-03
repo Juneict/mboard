@@ -35,6 +35,7 @@ extension ThemePhoto {
 
 final class ThemePhotoBackdrop: UIView {
     private let shade = UIView()
+    private let toolbarShade = UIView()
     private var photo: ThemePhoto?
     private var image: UIImage?
 
@@ -42,14 +43,26 @@ final class ThemePhotoBackdrop: UIView {
         super.init(frame: frame)
         clipsToBounds = true
         isUserInteractionEnabled = false
+        layer.cornerCurve = .continuous
         shade.frame = bounds
         shade.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(shade)
+        toolbarShade.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(toolbarShade)
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
-    func display(_ theme: KeyboardTheme, draftImage: UIImage? = nil) {
+    func constrainToolbarShade(bottom: NSLayoutYAxisAnchor, offset: CGFloat = 0) {
+        NSLayoutConstraint.activate([
+            toolbarShade.leadingAnchor.constraint(equalTo: leadingAnchor),
+            toolbarShade.trailingAnchor.constraint(equalTo: trailingAnchor),
+            toolbarShade.topAnchor.constraint(equalTo: topAnchor),
+            toolbarShade.bottomAnchor.constraint(equalTo: bottom, constant: offset)
+        ])
+    }
+
+    func display(_ theme: KeyboardTheme, draftImage: UIImage? = nil, includesToolbar: Bool = false) {
         let custom: CustomColorTheme?
         if case .custom(let value) = theme { custom = value } else { custom = nil }
         let next = custom?.photo
@@ -60,6 +73,16 @@ final class ThemePhotoBackdrop: UIView {
         photo = next
         backgroundColor = theme.palette.canvas
         shade.backgroundColor = custom?.photoShade
+        toolbarShade.backgroundColor = includesToolbar ? theme.toolbarShade : .clear
+        // Below a native toolbar the first row sits close to the top edge.
+        let radius: CGFloat = includesToolbar ? 20 : 12
+        if #available(iOS 26.0, *) {
+            let top: UICornerRadius = includesToolbar ? .containerConcentric(minimum: radius) : .fixed(radius)
+            cornerConfiguration = .uniformEdges(topRadius: top, bottomRadius: 0)
+        } else {
+            layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+            layer.cornerRadius = radius
+        }
         setNeedsLayout()
     }
 

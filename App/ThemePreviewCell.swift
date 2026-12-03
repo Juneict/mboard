@@ -105,6 +105,7 @@ final class ThemePreviewView: UIView {
         stack.accessibilityElementsHidden = true
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        backdrop.constrainToolbarShade(bottom: keys.topAnchor)
         NSLayoutConstraint.activate([
             backdrop.leadingAnchor.constraint(equalTo: leadingAnchor),
             backdrop.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -126,9 +127,9 @@ final class ThemePreviewView: UIView {
         keys.overrideUserInterfaceStyle = theme.style
         let themedToolbar = themeBehindToolbar && theme != .system
         hide.tintColor = themedToolbar ? theme.toolbarInk : .secondaryLabel
-        toolbar.backgroundColor = themedToolbar ? theme.toolbarShade : .secondarySystemGroupedBackground
+        toolbar.backgroundColor = themedToolbar ? .clear : .secondarySystemGroupedBackground
         keys.backgroundColor = theme == .system ? .systemGray4 : .clear
-        backdrop.display(theme, draftImage: draftImage)
+        backdrop.display(theme, draftImage: draftImage, includesToolbar: themedToolbar)
         let inset = theme.extraVerticalInset
         keys.directionalLayoutMargins = .init(top: 5 + inset, leading: 5, bottom: 6 + inset, trailing: 5)
         let ink = palette.customInk ?? .label
