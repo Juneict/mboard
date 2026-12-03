@@ -4,9 +4,25 @@ import XCTest
 final class KeyboardSizingTests: XCTestCase {
     private func sizing(pad: Bool = true, width: CGFloat = 1032, height: CGFloat = 1376,
                         compact: Bool = false, language: Language = .burmese, numbers: Bool = false,
-                        style: KeyboardHeight = .default) -> KeyboardSizing {
+                        style: KeyboardHeight = .default, theme: KeyboardTheme = .system) -> KeyboardSizing {
         KeyboardSizing(isPad: pad, width: width, availableHeight: height, compact: compact,
-                       language: language, numberRow: numbers, heightStyle: style)
+                       language: language, numberRow: numbers, heightStyle: style, theme: theme)
+    }
+
+    func testThemePaddingUsesOnlySpareHeight() {
+        let system = sizing()
+        XCTAssertEqual(system.verticalThemeInset, 0)
+        for theme in KeyboardTheme.allCases where theme != .system {
+            let colored = sizing(theme: theme)
+            XCTAssertEqual(colored.verticalThemeInset, 4)
+            XCTAssertEqual(colored.typingHeight, system.typingHeight)
+            XCTAssertEqual(colored.keyScale, system.keyScale)
+        }
+        let short = sizing(pad: false, width: 375, height: 667, language: .english,
+                           numbers: true, style: .taller, theme: .jade)
+        XCTAssertEqual(short.verticalThemeInset, 0)
+        let compact = sizing(pad: false, width: 844, height: 390, compact: true, theme: .jade)
+        XCTAssertEqual(compact.verticalThemeInset, 2)
     }
 
     func testHeightPreferenceDefaultsAndReloadsSavedChoices() throws {

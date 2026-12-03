@@ -114,7 +114,8 @@ final class ThemesController: UIViewController, UITableViewDataSource, UITableVi
         keys.axis = .vertical
         keys.spacing = 5
         keys.isLayoutMarginsRelativeArrangement = true
-        keys.directionalLayoutMargins = .init(top: 5, leading: 5, bottom: 6, trailing: 5)
+        let inset = selected.extraVerticalInset
+        keys.directionalLayoutMargins = .init(top: 5 + inset, leading: 5, bottom: 6 + inset, trailing: 5)
         keys.overrideUserInterfaceStyle = selected.style
         keys.backgroundColor = selected == .system ? .systemGray4 : palette.canvas
 

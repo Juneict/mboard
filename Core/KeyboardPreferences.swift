@@ -2,9 +2,10 @@ import Foundation
 import Security
 
 enum KeyboardTheme: String, CaseIterable {
-    case system, light, dark, jade, rosewood, dusk
+    case system, light, dark, jade, rosewood, dusk, harbor
 
     var title: String { rawValue.capitalized }
+    var extraVerticalInset: CGFloat { self == .system ? 0 : 4 }
 
     // Both processes can update this device-local item with Full Access off.
     private static let service = "com.eimg.mboard.keyboard-theme"

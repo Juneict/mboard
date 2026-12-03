@@ -111,6 +111,7 @@ final class KeyboardViewController: UIInputViewController {
     private let keyArea = TypingKeyArea()
     private let toolbar = UIStackView()
     private lazy var toolbarHeight = toolbar.heightAnchor.constraint(equalToConstant: KeyboardSizing.toolbarHeight)
+    private let typingRows = UIStackView()
     private let rows = UIStackView()
     private let bottom = UIStackView()
     private var bottomHeight: NSLayoutConstraint?
@@ -241,8 +242,14 @@ final class KeyboardViewController: UIInputViewController {
         board.clipsToBounds = true
         view.addSubview(board)
         keyArea.addArrangedSubview(toolbar)
-        keyArea.addArrangedSubview(rows)
-        keyArea.addArrangedSubview(bottom)
+        typingRows.axis = .vertical
+        typingRows.spacing = KeyButton.rowSpacing
+        typingRows.isLayoutMarginsRelativeArrangement = true
+        typingRows.insetsLayoutMarginsFromSafeArea = false
+        typingRows.directionalLayoutMargins = .zero
+        typingRows.addArrangedSubview(rows)
+        typingRows.addArrangedSubview(bottom)
+        keyArea.addArrangedSubview(typingRows)
         bottom.spacing = KeyButton.columnSpacing
         // The remote keyboard surface forwards touches only on painted pixels.
         keyArea.backgroundColor = UIColor(white: 0.5, alpha: 0.015)
@@ -262,7 +269,7 @@ final class KeyboardViewController: UIInputViewController {
             board.topAnchor.constraint(equalTo: view.topAnchor), board.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             typingBackdrop.leadingAnchor.constraint(equalTo: board.leadingAnchor),
             typingBackdrop.trailingAnchor.constraint(equalTo: board.trailingAnchor),
-            typingBackdrop.topAnchor.constraint(equalTo: rows.topAnchor, constant: -KeyButton.rowSpacing / 2),
+            typingBackdrop.topAnchor.constraint(equalTo: typingRows.topAnchor, constant: -KeyButton.rowSpacing / 2),
             typingBackdrop.bottomAnchor.constraint(equalTo: board.safeAreaLayoutGuide.bottomAnchor),
             keyArea.leadingAnchor.constraint(equalTo: board.safeAreaLayoutGuide.leadingAnchor, constant: 4),
             keyArea.trailingAnchor.constraint(equalTo: board.safeAreaLayoutGuide.trailingAnchor, constant: -4),
@@ -307,7 +314,7 @@ final class KeyboardViewController: UIInputViewController {
             candidates.leadingAnchor.constraint(equalTo: suggestionSlot.leadingAnchor),
             candidates.trailingAnchor.constraint(equalTo: suggestionSlot.trailingAnchor),
             candidates.topAnchor.constraint(equalTo: toolbar.topAnchor, constant: -contentTopInset),
-            candidates.bottomAnchor.constraint(equalTo: rows.topAnchor),
+            candidates.bottomAnchor.constraint(equalTo: typingRows.topAnchor),
             menuButton.widthAnchor.constraint(equalToConstant: 36),
             mark.leadingAnchor.constraint(equalTo: menuButton.leadingAnchor, constant: 1),
             mark.centerYAnchor.constraint(equalTo: menuButton.centerYAnchor),
@@ -444,15 +451,19 @@ final class KeyboardViewController: UIInputViewController {
                                     width: view.bounds.width, availableHeight: availableHeight,
                                     compact: compact, language: language,
                                     numberRow: numberRow && (emojiPicker == nil || isSearchingEmoji),
-                                    heightStyle: keyboardHeight)
+                                    heightStyle: keyboardHeight, theme: theme)
         for key in keyArea.keys { key.updateSizing(scale: sizing.keyScale) }
-        var contentHeight = sizing.typingHeight
+        let inset = sizing.verticalThemeInset
+        if typingRows.directionalLayoutMargins.top != inset {
+            typingRows.directionalLayoutMargins = .init(top: inset, leading: 0, bottom: inset, trailing: 0)
+        }
+        var contentHeight = sizing.typingHeight + 2 * inset
         var panelHeight: CGFloat = 0
         if let emojiPicker, emojiPicker.isSearching {
             contentHeight -= toolbarHeight.constant + keyArea.spacing
             // Keep the first query result from moving the keys between taps.
             let reserveResults = alternateGesture == .doubleTap || emojiPicker.showsResults
-            panelHeight = reserveResults ? (compact ? 92 : KeyboardSizing.emojiSearchResultsHeight) : 42
+            panelHeight = reserveResults ? (compact ? KeyboardSizing.compactEmojiSearchResultsHeight : KeyboardSizing.emojiSearchResultsHeight) : 42
             panelHeight += keyArea.spacing
         }
         let requestedHeight = contentTopInset + contentHeight + panelHeight
@@ -534,6 +545,7 @@ final class KeyboardViewController: UIInputViewController {
                 }
                 theme = choice
                 applyTheme()
+                updateKeyboardHeight()
                 configureSettingsMenu()
             }
         }

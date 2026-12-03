@@ -785,7 +785,7 @@ final class TypingTests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Themes"].waitForExistence(timeout: 3))
         }
         openThemes()
-        let names = ["system", "light", "dark", "jade", "rosewood", "dusk"]
+        let names = KeyboardTheme.allCases.map(\.rawValue)
         let original = names.first { app.cells["theme." + $0].isSelected }
         XCTAssertNotNil(original)
         defer {
@@ -807,6 +807,17 @@ final class TypingTests: XCTestCase {
         field.tap()
         let space = app.buttons["Space"]
         XCTAssertTrue(space.waitForExistence(timeout: 5))
+        let jadeFrame = space.frame
+        let logo = app.buttons["MBoard Menu"]
+        let jadeOffset = jadeFrame.minY - logo.frame.maxY
+        menuChoice("Themes", in: app).tap()
+        visibleMenuItem("System", in: app).tap()
+        XCTAssertEqual(space.frame.height, jadeFrame.height, accuracy: 1)
+        XCTAssertEqual(space.frame.width, jadeFrame.width, accuracy: 1)
+        XCTAssertEqual(space.frame.minX, jadeFrame.minX, accuracy: 1)
+        XCTAssertEqual(jadeOffset - (space.frame.minY - logo.frame.maxY), 4, accuracy: 1)
+        menuChoice("Themes", in: app).tap()
+        visibleMenuItem("Jade", in: app).tap()
         captureComposition(app, "Jade typing keyboard")
         app.buttons["Show symbols"].tap()
         app.buttons["key.@"].tap()
@@ -814,18 +825,18 @@ final class TypingTests: XCTestCase {
         let jadeSpace = space.screenshot().pngRepresentation
         menuChoice("Themes", in: app).tap()
         XCTAssertTrue(visibleMenuItem("Jade", in: app).isSelected)
-        visibleMenuItem("Dusk", in: app).tap()
+        visibleMenuItem("Harbor", in: app).tap()
         XCTAssertTrue(app.buttons["Show letters"].exists)
         XCTAssertEqual(field.value as? String, "@")
         XCTAssertEqual(space.frame, previousFrame)
         XCTAssertNotEqual(space.screenshot().pngRepresentation, jadeSpace)
-        captureComposition(app, "Dusk typing keyboard")
+        captureComposition(app, "Harbor typing keyboard")
         app.buttons["key.#"].tap()
         XCTAssertEqual(field.value as? String, "@#")
         app.terminate()
         app.launch()
         openThemes()
-        XCTAssertTrue(app.cells["theme.dusk"].isSelected)
+        XCTAssertTrue(app.cells["theme.harbor"].isSelected)
     }
 
     func testFlatLogoMenuAndHideKeyboard() {

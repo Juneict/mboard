@@ -43,7 +43,7 @@ extension KeyboardTheme {
     var style: UIUserInterfaceStyle {
         switch self {
         case .system: return .unspecified
-        case .dark, .dusk: return .dark
+        case .dark, .dusk, .harbor: return .dark
         case .light, .jade, .rosewood: return .light
         }
     }
@@ -56,6 +56,7 @@ extension KeyboardTheme {
         case .jade: return KeyboardPalette(0xB9D0C5, 0xEFF7EF, 0xD2E3D5, 0x94C4AE)
         case .rosewood: return KeyboardPalette(0xD7BBB6, 0xFFF1E9, 0xEACFC7, 0xDEA99F)
         case .dusk: return KeyboardPalette(0x302C40, 0x504A63, 0x40394F, 0x655071)
+        case .harbor: return KeyboardPalette(0x152B34, 0x304C59, 0x233D48, 0x32645F)
         }
     }
 
