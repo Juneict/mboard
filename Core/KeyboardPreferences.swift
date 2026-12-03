@@ -189,6 +189,7 @@ struct KeyboardPreferences: Codable, Equatable {
     static let defaultCapitalization: CapitalizationStyle = .everyEnglishWord
     struct Choices {
         var capitalization = KeyboardPreferences.defaultCapitalization
+        var correctsAA = true
         var alternateGesture = AlternateGesture.longPress
         var keyAlternatives = false
         var numberRow = false
@@ -205,6 +206,7 @@ struct KeyboardPreferences: Codable, Equatable {
     }
 
     var capitalization: CapitalizationStyle?
+    var correctsAA: Bool?
     var alternateGesture: AlternateGesture?
     var keyAlternatives: Bool?
     var numberRow: Bool?
@@ -226,6 +228,7 @@ struct KeyboardPreferences: Codable, Equatable {
 
     func activeChoices(legacy: Self?) -> Choices {
         Choices(capitalization: capitalization ?? legacy?.capitalization ?? Self.defaultCapitalization,
+                correctsAA: correctsAA ?? true,
                 alternateGesture: alternateGesture ?? .longPress,
                 keyAlternatives: keyAlternatives ?? legacy?.keyAlternatives ?? false,
                 numberRow: numberRow ?? legacy?.numberRow ?? false,

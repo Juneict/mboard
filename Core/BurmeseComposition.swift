@@ -5,6 +5,12 @@ import Foundation
 struct BurmeseComposition {
     private static let unboundE = "\u{200C}ေ"
     private(set) var text = ""
+    // Read-only spelling context when the user resumes typing at an existing caret.
+    private let precedingText: String
+
+    init(precedingText: String = "") {
+        self.precedingText = precedingText
+    }
 
     var isEmpty: Bool { text.isEmpty }
     var isSingleBase: Bool {
@@ -24,11 +30,11 @@ struct BurmeseComposition {
             && !text.unicodeScalars.suffix(4).elementsEqual("င်္ေ".unicodeScalars)
     }
 
-    private static func isBase(_ scalar: Unicode.Scalar) -> Bool {
+    fileprivate static func isBase(_ scalar: Unicode.Scalar) -> Bool {
         return (0x1000...0x102A).contains(scalar.value) || scalar.value == 0x103F
     }
 
-    mutating func append(_ key: String) {
+    mutating func append(_ key: String, correctingAA: Bool = true) {
         if key == "ေ" {
             text += Self.unboundE
             return
@@ -45,6 +51,43 @@ struct BurmeseComposition {
         }
         for scalar in key.unicodeScalars {
             append(scalar)
+            guard correctingAA else { continue }
+            if scalar == "ါ" || scalar == "ာ" {
+                correctAA(at: text.unicodeScalars.index(before: text.unicodeScalars.endIndex))
+            } else if (0x103B...0x103E).contains(scalar.value) {
+                // A late medial can move before the vowel and change its spelling.
+                let tail = text.unicodeScalars
+                if let vowel = tail.lastIndex(where: { $0 != "့" && $0 != "း" && $0 != "်" }),
+                   tail[vowel] == "ါ" || tail[vowel] == "ာ" {
+                    correctAA(at: vowel)
+                }
+            }
+        }
+    }
+
+    private mutating func correctAA(at vowel: String.Index) {
+        let prefix = text.unicodeScalars[..<vowel]
+        // Only consult the host when the owned segment starts with vowel signs or medials.
+        let left = prefix.first.map(Self.isBase) == true ? String(prefix) : precedingText + String(prefix)
+        var scalars = left.unicodeScalars.reversed().makeIterator()
+        var current = scalars.next()
+        if current == "ေ" { current = scalars.next() }
+        var medials = [Unicode.Scalar]()
+        while let medial = current, (0x103B...0x103E).contains(medial.value) {
+            medials.append(medial)
+            current = scalars.next()
+        }
+        // ဩ also takes aa in the existing spelling sequence for ဪ.
+        guard var base = current,
+              (0x1000...0x1021).contains(base.value) || base == "ဿ" || base == "ဩ" else { return }
+        // The upper consonant governs a stack. Kinzi precedes the consonant it modifies.
+        while scalars.next() == "္", let upper = scalars.next(), Self.isBase(upper) {
+            base = upper
+        }
+        let tall = medials.isEmpty ? "ခဂငဒပဝ".unicodeScalars.contains(base) : base == "ဒ" && medials == ["ွ"]
+        let form: Unicode.Scalar = tall ? "ါ" : "ာ"
+        if text.unicodeScalars[vowel] != form {
+            text.unicodeScalars.replaceSubrange(vowel...vowel, with: [form])
         }
     }
 
@@ -658,40 +701,50 @@ struct BurmeseHostEditor {
         // next ownership check verifies this prediction before any more edits.
     }
 
-    mutating func type(_ key: String, in host: BurmeseEditHost) {
+    mutating func type(_ key: String, correctingAA: Bool = true, in host: BurmeseEditHost) {
         intermediateContexts.removeAll()
         check(host.context, in: host)
         if pending.startsNewSegment(key) { finish(in: host) }
         var next = pending
-        next.append(key)
-        apply(next, for: key, in: host)
+        // A newly typed base supplies its own context. Only detached marks need a proxy read.
+        if pending.isEmpty, correctingAA, key.unicodeScalars.first.map(BurmeseComposition.isBase) == false {
+            next = Self.newSegment(at: host.context)
+        }
+        next.append(key, correctingAA: correctingAA)
+        apply(next, for: key, correctingAA: correctingAA, in: host)
+    }
+
+    private static func newSegment(at context: HostContext) -> BurmeseComposition {
+        BurmeseComposition(precedingText: context.selection?.isEmpty == false ? "" : context.before ?? "")
     }
 
     func segmentBeforeTap(_ key: String, at context: HostContext) -> BurmeseComposition {
-        owns(context) && !pending.startsNewSegment(key) ? pending : BurmeseComposition()
+        owns(context) && !pending.isEmpty && !pending.startsNewSegment(key) ? pending : Self.newSegment(at: context)
     }
 
     /// Apply the alternate to the composition as it stood before the first tap.
     /// A key can add multiple scalars or reorder earlier marks, so a Backspace
     /// cannot reliably undo that key.
-    mutating func reviseTap(_ key: String, following previous: BurmeseComposition, in host: BurmeseEditHost) -> Bool {
+    mutating func reviseTap(_ key: String, following previous: BurmeseComposition,
+                            correctingAA: Bool = true, in host: BurmeseEditHost) -> Bool {
         let context = host.context
         guard owns(context), context.selection?.isEmpty != false,
               isMarked || endsWith(context.before, plainText) && plainAnchor != nil else { return false }
         if previous.startsNewSegment(key) {
-            apply(previous, for: key, in: host)
+            apply(previous, for: key, correctingAA: correctingAA, in: host)
             guard pending.text == previous.text, owns(host.context) else { return true }
-            type(key, in: host)
+            type(key, correctingAA: correctingAA, in: host)
         } else {
             var next = previous
-            next.append(key)
-            apply(next, for: key, in: host)
+            next.append(key, correctingAA: correctingAA)
+            apply(next, for: key, correctingAA: correctingAA, in: host)
         }
         if !BurmeseComposition.canCompose(key) { finish(in: host) }
         return true
     }
 
-    private mutating func apply(_ composition: BurmeseComposition, for key: String, in host: BurmeseEditHost) {
+    private mutating func apply(_ composition: BurmeseComposition, for key: String,
+                                correctingAA: Bool, in host: BurmeseEditHost) {
         let context = host.context
         guard context.document != nil else { host.insert(key); return }
         var next = composition
@@ -736,8 +789,8 @@ struct BurmeseHostEditor {
         if !isMarked && !pending.isEmpty {
             // The proxy lost its anchor. This tap can only own a new range.
             finish(in: host)
-            next = BurmeseComposition()
-            next.append(key)
+            next = Self.newSegment(at: host.context)
+            next.append(key, correctingAA: correctingAA)
         }
         if pending.isEmpty {
             markBoundary = context.before

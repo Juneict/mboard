@@ -172,6 +172,7 @@ final class KeyboardViewController: UIInputViewController {
     private var editor = BurmeseHostEditor()
     private var editHost: ProxyEditHost { ProxyEditHost(proxy: textDocumentProxy) }
     private var hapticMode = HapticMode.everyKeypress
+    private var correctsAA = true
     private var alternateGesture = AlternateGesture.longPress
     private enum TapTarget {
         case composition(BurmeseComposition)
@@ -338,6 +339,7 @@ final class KeyboardViewController: UIInputViewController {
         let choices = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile)
             .activeChoices(legacy: KeyboardPreferences.legacyChoices(defaults: .standard))
         longPressDelay = choices.longPressDelay
+        correctsAA = choices.correctsAA
         alternateGesture = choices.alternateGesture
         hapticMode = choices.haptics
         numberRow = choices.numberRow
@@ -365,6 +367,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         let choices = preferences.activeChoices(legacy: legacy)
         capitalizationStyle = choices.capitalization
+        correctsAA = choices.correctsAA
         alternateGesture = choices.alternateGesture
         hapticMode = choices.haptics
         let savedHeight = choices.keyboardHeight
@@ -788,7 +791,7 @@ final class KeyboardViewController: UIInputViewController {
             picker.restoreQuery(snapshot)
             insert(alternate)
         case .composition(let segment):
-            guard !isSearchingEmoji, editor.reviseTap(alternate, following: segment, in: editHost) else { return false }
+            guard !isSearchingEmoji, editor.reviseTap(alternate, following: segment, correctingAA: correctsAA, in: editHost) else { return false }
             playKeyFeedback()
             didType()
         case .literal:
@@ -1377,7 +1380,7 @@ final class KeyboardViewController: UIInputViewController {
         if symbolPage != nil { typedOnSymbols = true }
         let composes = language == .burmese && symbolPage == nil && BurmeseComposition.canCompose(value)
         if isSearchingEmoji {
-            emojiPicker?.appendToQuery(value, composingBurmese: composes)
+            emojiPicker?.appendToQuery(value, composingBurmese: composes, correctingAA: correctsAA)
             didType()
             return
         }
@@ -1391,7 +1394,7 @@ final class KeyboardViewController: UIInputViewController {
             _ = capitalizePronoun(before: " ", at: editHost.context)
             editHost.insert(" ")
         }
-        editor.type(value, in: editHost)
+        editor.type(value, correctingAA: correctsAA, in: editHost)
         didType()
     }
 

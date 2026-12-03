@@ -116,7 +116,7 @@ final class HostEditingTests: XCTestCase {
                     ([], "က", "ဥ"), (["က"], "ိ", "ီ"), (["က", "ေ"], "ျ", "ှ"),
                     ([], "ေ", "ဗ"), (["ေ"], "က", "ဥ"), (["က"], "ုံ", "င်္"),
                     (["က"], "်", "္"), (["က"], "့", "ံ"), (["က"], "ြ", "ဲ"),
-                    (["က"], "ာ", "ဦ"), ([], "ဝ", "ကျပ်")
+                    (["က"], "ာ", "ဦ"), (["ပ"], "ော", "ေါ"), (["က"], "ော", "ေါ"), ([], "ဝ", "ကျပ်")
                 ] {
                     let actual = EditingHost("x ", right: " end"), expected = EditingHost("x ", right: " end")
                     actual.excludesMark = excludesMark
@@ -647,6 +647,58 @@ final class HostEditingTests: XCTestCase {
         }
     }
 
+    @MainActor func testEitherAAKeyUsesTheSyllableSpelling() {
+        for key in ["ါ", "ာ"] {
+            for (prefix, expected) in [
+                (["ခ"], "ခါ"), (["ဂ"], "ဂါ"), (["င"], "ငါ"), (["ဒ"], "ဒါ"),
+                (["ပ"], "ပါ"), (["ဝ"], "ဝါ"), (["က"], "ကာ"), (["ဓ"], "ဓာ"),
+                (["ေ", "ပ"], "ပေါ"), (["ပ", "ြ"], "ပြာ"), (["ဒ", "ွ"], "ဒွါ"),
+                (["က္ခ"], "က္ခာ"), (["ဒ", "္", "ဓ"], "ဒ္ဓါ"), (["င်္", "ဂ"], "င်္ဂါ"),
+                ([], key)
+            ] {
+                let host = EditingHost("A ", right: " Z")
+                var editor = BurmeseHostEditor()
+                for tap in prefix + [key] { editor.type(tap, in: host) }
+                editor.finish(in: host)
+                XCTAssertEqual(host.text, "A " + expected + " Z", (prefix + [key]).description)
+            }
+        }
+    }
+
+    @MainActor func testAACompoundLateMedialDeletionAndLiteralInput() {
+        for enabled in [true, false] {
+            for excludesMark in [true, false] {
+                let host = EditingHost("A ", right: " Z")
+                host.excludesMark = excludesMark
+                var editor = BurmeseHostEditor()
+                func type(_ key: String) { editor.type(key, correctingAA: enabled, in: host) }
+                type("ပ")
+                type("ော")
+                XCTAssertEqual(host.text, enabled ? "A ပေါ Z" : "A ပော Z")
+                editor.backspace(in: host)
+                type("ါ")
+                type("ြ")
+                XCTAssertEqual(host.text, enabled ? "A ပြော Z" : "A ပြေါ Z")
+                type("က")
+                type("ေါ")
+                editor.finish(in: host)
+                XCTAssertEqual(host.text, enabled ? "A ပြောကော Z" : "A ပြေါကေါ Z")
+            }
+        }
+    }
+
+    @MainActor func testAACorrectionUsesOnlyVisibleCaretContextWhenResuming() {
+        for (left, key, expected) in [("old ခ", "ာ", "ါ"), ("old ကေ", "ါ", "ာ"),
+                                     ("old ဤ", "ါ", "ါ"), ("old ခ ", "ာ", "ာ"), ("old ခ၊", "ာ", "ာ")] {
+            let host = EditingHost(left, right: " Z")
+            var editor = BurmeseHostEditor()
+            editor.type(key, in: host)
+            editor.finish(in: host)
+            XCTAssertEqual(host.text, left + expected + " Z")
+            XCTAssertEqual(host.deletions, 0)
+        }
+    }
+
     @MainActor func testRecordedGboardTapsThroughHostEditor() async throws {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "GboardBurmese", withExtension: "tsv"))
         let cases = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").filter { !$0.hasPrefix("#") }
@@ -666,7 +718,7 @@ final class HostEditingTests: XCTestCase {
                         var editor = BurmeseHostEditor()
                         for tap in taps {
                             if tap == "⌫" { editor.backspace(in: host) }
-                            else { editor.type(tap, in: host) }
+                            else { editor.type(tap, correctingAA: false, in: host) }
                         }
                         editor.finish(in: host)
                         XCTAssertEqual(host.text.unicodeScalars.map(\.value),

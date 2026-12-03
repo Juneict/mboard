@@ -2476,6 +2476,41 @@ final class TypingTests: XCTestCase {
         }
         XCTAssertEqual(preferenceChoice("longPressDelay.long", in: app).label, "ရှည်")
         captureComposition(app, "Burmese touch and feedback choices")
+        XCTAssertEqual(preferenceChoice("aaCorrection.on", in: app).label, "ပြင်ပါ")
+        XCTAssertEqual(preferenceChoice("aaCorrection.off", in: app).label, "မပြင်ပါနှင့်")
+        let header = table.descendants(matching: .any)["keyboardPreferences.header.7"]
+        XCTAssertEqual(header.label, "ရေးချ (ာ) နှင့် မေါက်ချ (ါ) ကို အလိုအလျှောက်")
+        captureComposition(app, "Burmese vowel correction")
+    }
+
+    func testBurmeseAACorrectionPreferenceInPracticeField() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        openKeyboardPreferences(in: app)
+        let original = preferenceChoice("aaCorrection.on", in: app).isSelected
+        defer {
+            openKeyboardPreferences(in: app)
+            preferenceChoice(original ? "aaCorrection.on" : "aaCorrection.off", in: app).tap()
+        }
+
+        let field = app.textViews["practice"]
+        for enabled in [true, false] {
+            if !enabled { openKeyboardPreferences(in: app) }
+            preferenceChoice(enabled ? "aaCorrection.on" : "aaCorrection.off", in: app).tap()
+            returnToPractice(in: app, language: "Burmese")
+            for key in ["ခ", "ာ", "က", "ါ"] { app.buttons["key." + key].tap() }
+            let expected = enabled ? "ခါကာ" : "ခါကာခာကါ"
+            XCTAssertEqual(field.value as? String, expected)
+
+            openEmoji(in: app)
+            let query = app.buttons["emoji.search.query"]
+            query.tap()
+            for key in ["ပ", "ော"] { app.buttons["key." + key].tap() }
+            XCTAssertEqual(query.value as? String, enabled ? "ပေါ" : "ပော")
+            app.buttons["emoji.search.done"].tap()
+            XCTAssertEqual(field.value as? String, expected)
+        }
     }
 
     func testAppCapitalizationPreferenceChangesShiftWhenKeyboardReopens() {
