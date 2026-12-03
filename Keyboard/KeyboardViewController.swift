@@ -107,6 +107,7 @@ private final class SuggestionButton: UIButton {
 
 final class KeyboardViewController: UIInputViewController {
     private let board = UIView()
+    private let touchSurface = UIView()
     private let contentTopInset = KeyboardSizing.topInset
     private let keyArea = TypingKeyArea()
     private let toolbar = UIStackView()
@@ -259,8 +260,12 @@ final class KeyboardViewController: UIInputViewController {
         typingRows.addArrangedSubview(bottom)
         keyArea.addArrangedSubview(typingRows)
         bottom.spacing = KeyButton.columnSpacing
-        // The remote keyboard surface forwards touches only on painted pixels.
-        keyArea.backgroundColor = UIColor(white: 0.5, alpha: 0.015)
+        // iOS needs painted pixels to forward taps in key gaps and at the edges
+        // of suggestions. Paint once beneath the whole keyboard and its theme.
+        touchSurface.isUserInteractionEnabled = false
+        touchSurface.backgroundColor = UIColor.systemGray5.withAlphaComponent(0.015)
+        touchSurface.translatesAutoresizingMaskIntoConstraints = false
+        board.addSubview(touchSurface)
         keyArea.axis = .vertical
         keyArea.spacing = KeyButton.rowSpacing
         keyArea.translatesAutoresizingMaskIntoConstraints = false
@@ -276,6 +281,10 @@ final class KeyboardViewController: UIInputViewController {
         NSLayoutConstraint.activate([
             board.leadingAnchor.constraint(equalTo: view.leadingAnchor), board.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             board.topAnchor.constraint(equalTo: view.topAnchor), board.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            touchSurface.leadingAnchor.constraint(equalTo: board.leadingAnchor),
+            touchSurface.trailingAnchor.constraint(equalTo: board.trailingAnchor),
+            touchSurface.topAnchor.constraint(equalTo: keyArea.topAnchor, constant: -contentTopInset),
+            touchSurface.bottomAnchor.constraint(equalTo: board.safeAreaLayoutGuide.bottomAnchor),
             typingBackdrop.leadingAnchor.constraint(equalTo: board.leadingAnchor),
             typingBackdrop.trailingAnchor.constraint(equalTo: board.trailingAnchor),
             backdropAtKeys,
@@ -1180,8 +1189,13 @@ final class KeyboardViewController: UIInputViewController {
         pickerBottom = bottom
         emojiPicker = picker
         updateSuggestions()
-        keyArea.isHidden = true
-        typingBackdrop.isHidden = true
+        setTypingHidden(true)
+    }
+
+    private func setTypingHidden(_ hidden: Bool) {
+        keyArea.isHidden = hidden
+        typingBackdrop.isHidden = hidden
+        touchSurface.isHidden = hidden
     }
 
     private func updateEmojiLayout() {
@@ -1200,8 +1214,7 @@ final class KeyboardViewController: UIInputViewController {
             let constraint = picker.bottomAnchor.constraint(equalTo: bottom, constant: isSearchingEmoji ? -keyArea.spacing : 0)
             constraint.isActive = true
             pickerBottom = constraint
-            typingBackdrop.isHidden = !isSearchingEmoji
-            keyArea.isHidden = !isSearchingEmoji
+            setTypingHidden(!isSearchingEmoji)
             manualShiftContext = nil
             symbolPage = nil
             shift = language == .english && englishShift(for: HostContext(textDocumentProxy))
@@ -1221,8 +1234,7 @@ final class KeyboardViewController: UIInputViewController {
         isSearchingEmoji = false
         emojiSearchContext = nil
         if primaryLanguage != language.rawValue { primaryLanguage = language.rawValue }
-        typingBackdrop.isHidden = false
-        keyArea.isHidden = false
+        setTypingHidden(false)
         if wasSearching {
             capsLockDocument = nil
             manualShiftContext = nil
@@ -1887,9 +1899,6 @@ final class KeyboardViewController: UIInputViewController {
             ($0 as? UIButton)?.accessibilityIdentifier == "completion." + candidate.title
         }) else { return }
         let button = SuggestionButton(type: .system)
-        // Fully transparent pixels can pass through the
-        // remote keyboard surface before UIKit hit-tests this button.
-        button.backgroundColor = UIColor(white: 0.5, alpha: 0.015)
         button.visualInsets = UIEdgeInsets(top: contentTopInset, left: 0, bottom: keyArea.spacing, right: 0)
         button.accessibilityIdentifier = "completion." + candidate.title
         button.setTitle(candidate.keepsSpelling ? "“" + candidate.title + "”" : candidate.title, for: .normal)

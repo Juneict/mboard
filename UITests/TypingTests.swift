@@ -833,6 +833,7 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(space.frame.width, jadeFrame.width, accuracy: 1)
         XCTAssertEqual(space.frame.minX, jadeFrame.minX, accuracy: 1)
         XCTAssertEqual(jadeOffset - (space.frame.minY - logo.frame.maxY), 4, accuracy: 1)
+        captureComposition(app, "System toolbar and typing background")
         menuChoice("Themes", in: app).tap()
         visibleMenuItem("Jade", in: app).tap()
         captureComposition(app, "Jade typing keyboard")
@@ -2411,7 +2412,8 @@ final class TypingTests: XCTestCase {
             type("thankyo")
             let phrase = app.buttons.matching(NSPredicate(format: "identifier =[c] %@", "completion.thank you")).firstMatch
             XCTAssertTrue(phrase.waitForExistence(timeout: 3))
-            phrase.tap()
+            // The blank corner above the title is part of the remote tap target.
+            phrase.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.06)).tap()
         }
         pickThankYou()
         XCTAssertEqual((field.value as? String)?.lowercased(), "thank you")
