@@ -132,7 +132,6 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
 
     var onInsert: ((String) -> Void)?
     var onClose: (() -> Void)?
-    var onDelete: (() -> Void)?
     var onSearchLayoutChange: (() -> Void)?
     private var recents = EmojiRecents()
     private var displayedRecents = [EmojiItem]()
@@ -166,7 +165,7 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     private let stack = UIStackView()
     private let header = UIStackView()
     private let backButton = KeyButton(title: "Back", symbol: "arrow.left")
-    private let deleteButton = KeyButton(title: "Delete", symbol: "delete.left")
+    private let deleteButton: KeyButton
     private let doneButton = KeyButton(title: "Done", modifier: true)
     private let searchField = UIStackView()
     private let queryButton = EmojiQueryButton()
@@ -189,8 +188,9 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
         didSet { variantHold.minimumPressDuration = longPressDelay.duration(relativeTo: 0.5) }
     }
 
-    init(topInset: CGFloat, longPressDelay: LongPressDelay) {
+    init(topInset: CGFloat, longPressDelay: LongPressDelay, deleteButton: KeyButton) {
         self.longPressDelay = longPressDelay
+        self.deleteButton = deleteButton
         super.init(frame: .zero)
         stack.axis = .vertical
         stack.spacing = 2
@@ -204,7 +204,7 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
         header.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 7, bottom: 0, trailing: 7)
         header.spacing = 4
         configureHeaderButton(backButton) { [weak self] in self?.goBack() }
-        configureHeaderButton(deleteButton) { [weak self] in self?.onDelete?() }
+        configureHeaderButton(deleteButton)
         configureHeaderButton(doneButton, width: 50) { [weak self] in self?.onClose?() }
         doneButton.accessibilityIdentifier = "emoji.search.done"
         doneButton.accessibilityHint = "Closes emoji search and returns to typing."
@@ -369,12 +369,12 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
         searchField.addArrangedSubview(clearQuery)
     }
 
-    private func configureHeaderButton(_ button: KeyButton, width: CGFloat = 38, action: @escaping () -> Void) {
+    private func configureHeaderButton(_ button: KeyButton, width: CGFloat = 38, action: (() -> Void)? = nil) {
         button.surface = .transparent
         let constraint = button.widthAnchor.constraint(equalToConstant: width)
         constraint.priority = .defaultHigh
         constraint.isActive = true
-        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        if let action { button.addAction(UIAction { _ in action() }, for: .touchUpInside) }
     }
 
     private func beginSearch() {

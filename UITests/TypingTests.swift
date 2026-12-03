@@ -1308,6 +1308,22 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 5))
     }
 
+    func testEmojiGridBackspaceDeletesOnceOnTapAndRepeatsOnHold() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("Burmese", in: app)
+        for key in ["က", "မ", "လ", "က"] { app.buttons["key." + key].tap() }
+        openEmoji(in: app)
+        let delete = app.buttons["Delete"]
+        delete.tap()
+        XCTAssertEqual(field.value as? String, "ကမလ")
+        delete.press(forDuration: 1.3)
+        XCTAssertEqual(field.value as? String, "")
+    }
+
     func testLongPressDelayStagesAndPersistence() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

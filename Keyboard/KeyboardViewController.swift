@@ -1161,13 +1161,8 @@ final class KeyboardViewController: UIInputViewController {
         cancelGestures()
         guard emojiPicker == nil else { return }
         playKeyFeedback()
-        let picker = EmojiPicker(topInset: contentTopInset, longPressDelay: longPressDelay)
+        let picker = EmojiPicker(topInset: contentTopInset, longPressDelay: longPressDelay, deleteButton: deleteKey())
         picker.onInsert = { [weak self] in self?.insertEmoji($0) }
-        picker.onDelete = { [weak self] in
-            self?.clearRecentTap()
-            self?.playKeyFeedback()
-            self?.deleteFromHost()
-        }
         picker.onClose = { [weak self] in self?.closeEmoji() }
         picker.onSearchLayoutChange = { [weak self] in self?.updateEmojiLayout() }
         picker.translatesAutoresizingMaskIntoConstraints = false
