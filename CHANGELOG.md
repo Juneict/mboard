@@ -2,7 +2,7 @@
 
 ## 0.1.5 (build 18, unreleased)
 
-- Choose a custom color or the clear iOS keyboard backdrop in **Themes**. Choose light or dark keys, or turn **Show keycaps** off for borderless typing. Saved themes appear in the keyboard’s logo menu.
+- Create a custom background color in **Themes**. Choose light or dark keys, or turn **Show keycaps** off for borderless typing. Saved themes appear in the keyboard’s logo menu.
 - Choose System, Light, Dark, Jade, Rosewood, Dusk or Harbor in **Themes** on the app’s main screen or from the keyboard’s MBoard menu.
 - Emoji stay in their familiar places across sessions. Recently Used shows the latest emoji on the left. Its eight slots stay steady while you tap the row and show the updated order when you return. Tap a category icon to jump through the catalog.
 

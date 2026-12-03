@@ -71,11 +71,6 @@ extension CustomColorTheme {
     }
 
     var palette: KeyboardPalette {
-        if clearBackground {
-            var palette = KeyboardPalette.system
-            palette.hidesCharacterCaps = !showsKeycaps
-            return palette
-        }
         let light = usesLightKeys
         let canvas = tint(toward: 0, by: 0)
         let letter = tint(toward: light ? 0xFFFDFC : 0x303239, by: showsKeycaps ? 0.70 : 0.82)
@@ -101,9 +96,7 @@ extension KeyboardTheme {
     var style: UIUserInterfaceStyle {
         switch self {
         case .builtIn(.system): return .unspecified
-        case .custom(let theme):
-            if theme.clearBackground && (!theme.showsKeycaps || theme.keyStyle == .auto) { return .unspecified }
-            return theme.usesLightKeys ? .light : .dark
+        case .custom(let theme): return theme.usesLightKeys ? .light : .dark
         case .builtIn(.dark), .builtIn(.dusk), .builtIn(.harbor): return .dark
         case .builtIn(.light), .builtIn(.jade), .builtIn(.rosewood): return .light
         }
@@ -124,14 +117,13 @@ extension KeyboardTheme {
 
     func swatch(in traits: UITraitCollection) -> UIImage {
         let colors = palette
-        let keyTraits = style == .unspecified ? traits : UITraitCollection(traitsFrom: [traits, .init(userInterfaceStyle: style)])
         let size = CGSize(width: 42, height: 28)
         return UIGraphicsImageRenderer(size: size).image { _ in
             func tile(_ color: UIColor, _ rect: CGRect, radius: CGFloat) {
-                color.resolvedColor(with: keyTraits).setFill()
+                color.resolvedColor(with: traits).setFill()
                 UIBezierPath(roundedRect: rect, cornerRadius: radius).fill()
             }
-            let canvas = usesSystemBackdrop ? UIColor.systemGray3.resolvedColor(with: traits) : colors.canvas
+            let canvas = self == .system ? UIColor.systemGray3 : colors.canvas
             tile(canvas, CGRect(origin: .zero, size: size), radius: 6)
             for row in 0..<2 {
                 for column in 0..<3 {

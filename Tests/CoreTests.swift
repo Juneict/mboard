@@ -328,18 +328,14 @@ final class CoreTests: XCTestCase {
         }
     }
 
-    func testExistingColorThemeCanRoundTripWithClearBackground() throws {
-        let oldTheme = #"{"id":"62956469-2DC1-49DB-978B-FF842573A143","name":"","rgb":255,"showsKeycaps":true,"keyStyle":"dark"}"#
-        var theme = try JSONDecoder().decode(CustomColorTheme.self, from: Data(oldTheme.utf8))
-        XCTAssertFalse(theme.clearBackground)
-        XCTAssertEqual(theme.title, "Color #0000FF")
-        theme.clearBackground = true
-        XCTAssertEqual(theme.title, "Clear")
-        theme.showsKeycaps = false
-        XCTAssertEqual(theme.title, "Clear Borderless")
-        XCTAssertEqual(KeyboardTheme.custom(theme).extraVerticalInset, KeyboardTheme.custom(CustomColorTheme()).extraVerticalInset)
-        let data = try JSONEncoder().encode(theme)
-        XCTAssertEqual(try JSONDecoder().decode(CustomColorTheme.self, from: data), theme)
+    func testSavedClearThemeUsesItsStoredColorAndKeycaps() throws {
+        let saved = #"{"id":"62956469-2DC1-49DB-978B-FF842573A143","name":"Night","rgb":255,"clearBackground":true,"showsKeycaps":false,"keyStyle":"dark"}"#
+        let theme = try JSONDecoder().decode(CustomColorTheme.self, from: Data(saved.utf8))
+        XCTAssertEqual(KeyboardTheme.custom(theme).id, "62956469-2DC1-49DB-978B-FF842573A143")
+        XCTAssertEqual(theme.title, "Night")
+        XCTAssertEqual(theme.rgb, 0x0000FF)
+        XCTAssertFalse(theme.showsKeycaps)
+        XCTAssertEqual(theme.keyStyle, .dark)
     }
 
     func testAppKeyboardPreferencesOverrideOnlyExplicitChoices() throws {
