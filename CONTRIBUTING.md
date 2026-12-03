@@ -42,6 +42,14 @@ For app Keyboard Preferences changes, run `testAppCapitalizationPreferenceChange
 
 For Burmese settings copy, run `testSettingsOptionsUseBurmeseCopy` and inspect the captured preference choices for line wrapping.
 
+## Maintain the Burmese word list
+
+Record a verified ICU typo in [corrections.tsv](Dictionary/corrections.tsv) with the original spelling, a tab and the corrected spelling. Put reviewed missing words in [additions.txt](Dictionary/additions.txt), one per line. Include the spelling evidence in the change description.
+
+Run `python3 Scripts/generate_burmese_words.py` and commit the reviewed entries together with the regenerated [word list](Core/Resources/BurmeseWords.txt). The script checks the ICU download against its pinned SHA-256, removes duplicates and sorts the output by UTF-8 bytes for prefix lookup. Use `--source /path/to/burmesedict.txt` to rebuild offline from a local copy. Add `--check` to verify the committed output without writing it.
+
+When upgrading ICU, update the source URL, checksum and [notices](THIRD_PARTY_NOTICES.md). Review any correction whose original spelling disappeared upstream, and verify that the intended spelling is still present before retiring the correction.
+
 ## Report a typing issue
 
 Include the iOS version, host app, keyboard language, and shortest sequence of taps that reproduces the issue. For editing bugs, mark the caret or selection and include the expected and actual text. A made-up example such as `သူကျော|` is enough. For layout issues, identify the key, layer, and whether you tapped or held it.

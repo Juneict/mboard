@@ -352,6 +352,17 @@ final class CompletionTests: XCTestCase {
         XCTAssertEqual(Completions.matches(before: "H", language: .english, learned: ["hello"], allCaps: true).first?.title, "HELLO")
     }
 
+    func testBurmeseDictionaryPlacesAsatBeforeVisarga() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let url = root.appendingPathComponent("Core/Resources/BurmeseWords.txt")
+        let dictionary = try String(contentsOf: url, encoding: .utf8)
+        let reversedMarks = "\u{1038}\u{103A}"
+        XCTAssertNil(dictionary.range(of: reversedMarks, options: .literal))
+
+        let matches = Completions.matches(before: "ထမင်းစားပ", language: .burmese)
+        XCTAssertTrue(matches.contains(Completion(title: "ထမင်းစားပွဲ", suffix: "ွဲ")))
+    }
+
     func testBundledICUAndConversationalBurmese() {
         XCTAssertTrue(Completions.matches(before: "ကီလိုဂရ", language: .burmese).contains(Completion(title: "ကီလိုဂရမ်", suffix: "မ်")))
         let phrases = Completions.matches(before: "အဆင်ပြေ", language: .burmese)
