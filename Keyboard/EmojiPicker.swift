@@ -13,7 +13,7 @@ private final class EmojiGrid: UICollectionView {
     required init?(coder: NSCoder) { fatalError("Programmatic grid") }
 
     override func layoutSubviews() {
-        let size = CGSize(width: max(1, floor(bounds.width / 8)), height: 40)
+        let size = CGSize(width: max(1, floor(bounds.width / CGFloat(EmojiRecents.capacity))), height: 40)
         if flow.itemSize != size { flow.itemSize = size }
         super.layoutSubviews()
     }
@@ -36,6 +36,22 @@ private final class EmojiCell: UICollectionViewCell {
         selectedBackgroundView = selected
     }
     required init?(coder: NSCoder) { fatalError("Programmatic cell") }
+}
+
+private final class EmojiSectionHeader: UICollectionReusableView {
+    let title = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        title.font = .systemFont(ofSize: 13, weight: .semibold)
+        title.textColor = .secondaryLabel
+        title.accessibilityTraits = .header
+        title.frame = bounds.insetBy(dx: 8, dy: 0)
+        title.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(title)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Programmatic header") }
 }
 
 private final class EmojiQueryButton: UIButton {
@@ -100,7 +116,7 @@ private final class EmojiQueryButton: UIButton {
     }
 }
 
-final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDelegate {
+final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
     private static let catalogTask = Task.detached(priority: .userInitiated) {
         // Keep unsupported sequences out of browsing, search, recents and variants.
         let maximumVersion: Double
@@ -118,13 +134,13 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     var onClose: (() -> Void)?
     var onDelete: (() -> Void)?
     var onSearchLayoutChange: (() -> Void)?
-    private(set) var recent: [EmojiItem]
+    private var recents = EmojiRecents()
     private(set) var isSearching = false
     var showsResults: Bool { isSearching && (!searchTerm.isEmpty || variants != nil) }
 
     private var catalog: EmojiCatalog?
     private var searchTask: Task<Void, Never>?
-    private var allEmoji = [EmojiItem]()
+    private var browsing: Bool { !isSearching && variants == nil }
     private var shown = [EmojiItem]()
     private var allEmojiOffset = CGPoint.zero
     private var committedQuery = ""
@@ -156,14 +172,23 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     private let clearQuery = UIButton(type: .system)
     private let heading = UILabel()
     private let grid = EmojiGrid()
+    private let categoryBar = UIScrollView()
+    private let categoryButtons = UIStackView()
+    private var activeSection: Int?
+
+    private static let categorySymbols = [
+        "Smileys & Emotion": "face.smiling", "People & Body": "hand.raised",
+        "Animals & Nature": "leaf", "Food & Drink": "fork.knife",
+        "Travel & Places": "car", "Activities": "sportscourt",
+        "Objects": "lightbulb", "Symbols": "number", "Flags": "flag"
+    ]
 
     private lazy var variantHold = UILongPressGestureRecognizer(target: self, action: #selector(hold(_:)))
     var longPressDelay: LongPressDelay {
         didSet { variantHold.minimumPressDuration = longPressDelay.duration(relativeTo: 0.5) }
     }
 
-    init(recent: [EmojiItem], topInset: CGFloat, longPressDelay: LongPressDelay) {
-        self.recent = recent
+    init(topInset: CGFloat, longPressDelay: LongPressDelay) {
         self.longPressDelay = longPressDelay
         super.init(frame: .zero)
         stack.axis = .vertical
@@ -202,18 +227,21 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
             grid.rightEdgeEffect.isHidden = true
         }
         grid.register(EmojiCell.self, forCellWithReuseIdentifier: "emoji")
+        grid.register(EmojiSectionHeader.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
+                      withReuseIdentifier: "section")
         grid.dataSource = self
         grid.delegate = self
         variantHold.minimumPressDuration = longPressDelay.duration(relativeTo: 0.5)
         grid.addGestureRecognizer(variantHold)
         stack.addArrangedSubview(grid)
+        configureCategoryBar()
         refresh()
         Task { [weak self] in
             let catalog = await Self.catalogTask.value
             guard let self else { return }
             self.catalog = catalog
-            self.recent = catalog.recent(glyphs: UserDefaults.standard.stringArray(forKey: "recentEmoji") ?? recent.map(\.glyph))
-            self.allEmoji = catalog.browse(recent: self.recent)
+            self.recents = savedRecents(in: catalog)
+            addCategoryButtons(catalog.categories)
             refresh()
         }
     }
@@ -221,6 +249,86 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     deinit { searchTask?.cancel() }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    private func savedRecents(in catalog: EmojiCatalog) -> EmojiRecents {
+        let defaults = UserDefaults.standard
+        let saved = defaults.dictionary(forKey: "recentEmoji")
+        let glyphs = saved?["slots"] as? [String] ?? defaults.stringArray(forKey: "recentEmoji") ?? []
+        let latest = saved?["newestFirst"] as? [String] ?? []
+        return EmojiRecents(slots: catalog.recent(glyphs: glyphs),
+                           newestFirst: catalog.recent(glyphs: latest).map(\.glyph))
+    }
+
+    private func configureCategoryBar() {
+        categoryBar.showsHorizontalScrollIndicator = false
+        categoryButtons.distribution = .fillEqually
+        categoryButtons.translatesAutoresizingMaskIntoConstraints = false
+        categoryBar.addSubview(categoryButtons)
+        stack.addArrangedSubview(categoryBar)
+        let content = categoryBar.contentLayoutGuide
+        let frame = categoryBar.frameLayoutGuide
+        let fit = categoryButtons.widthAnchor.constraint(equalTo: frame.widthAnchor)
+        fit.priority = .defaultHigh
+        let height = categoryBar.heightAnchor.constraint(equalToConstant: 40)
+        height.priority = UILayoutPriority(999)  // The stack collapses the bar in search and variations.
+        NSLayoutConstraint.activate([
+            height,
+            categoryButtons.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            categoryButtons.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            categoryButtons.topAnchor.constraint(equalTo: content.topAnchor),
+            categoryButtons.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            categoryButtons.heightAnchor.constraint(equalTo: frame.heightAnchor),
+            categoryButtons.widthAnchor.constraint(greaterThanOrEqualTo: frame.widthAnchor), fit
+        ])
+    }
+
+    private func addCategoryButtons(_ categories: [EmojiCatalog.Category]) {
+        for (section, title) in (["Recently Used"] + categories.map(\.name)).enumerated() {
+            let button = UIButton(type: .system)
+            let symbol = section == 0 ? "clock" : Self.categorySymbols[title] ?? "square.grid.2x2"
+            button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 16)), for: .normal)
+            button.accessibilityLabel = title
+            button.accessibilityIdentifier = "emoji.category." + title
+            button.layer.cornerRadius = 8
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
+            button.addAction(UIAction { [weak self] _ in self?.jump(to: section) }, for: .touchUpInside)
+            categoryButtons.addArrangedSubview(button)
+        }
+    }
+
+    private func jump(to section: Int) {
+        grid.layoutIfNeeded()
+        guard let header = grid.layoutAttributesForSupplementaryElement(ofKind: UICollectionView.elementKindSectionHeader,
+                        at: IndexPath(item: 0, section: section)) else { return }
+        let bottom = max(0, grid.contentSize.height - grid.bounds.height)
+        grid.setContentOffset(CGPoint(x: 0, y: min(header.frame.minY, bottom)), animated: false)
+        UIAccessibility.post(notification: .layoutChanged,
+                             argument: (grid.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader,
+                                                               at: header.indexPath) as? EmojiSectionHeader)?.title)
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        if scrollView === grid { updateActiveSection() }
+    }
+
+    private func updateActiveSection() {
+        guard browsing, catalog != nil, grid.numberOfSections > 0 else { return }
+        let section = (0..<grid.numberOfSections).reversed().first {
+            let path = IndexPath(item: 0, section: $0)
+            let header = grid.layoutAttributesForSupplementaryElement(ofKind: UICollectionView.elementKindSectionHeader, at: path)
+            return (header?.frame.minY ?? .infinity) <= grid.contentOffset.y + 1
+        } ?? 0
+        guard section != activeSection else { return }
+        activeSection = section
+        for (index, view) in categoryButtons.arrangedSubviews.enumerated() {
+            guard let button = view as? UIButton else { continue }
+            let selected = index == section
+            button.tintColor = selected ? .systemBlue : .secondaryLabel
+            button.backgroundColor = selected ? UIColor.systemBlue.withAlphaComponent(0.12) : .clear
+            button.accessibilityTraits = selected ? [.button, .selected] : .button
+            if selected { categoryBar.scrollRectToVisible(button.frame, animated: false) }
+        }
+    }
 
     private func configureSearchField() {
         searchField.backgroundColor = .tertiarySystemFill
@@ -276,7 +384,6 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     }
 
     private func setSearchActive(_ active: Bool) {
-        if !active, let catalog { allEmoji = catalog.browse(recent: recent) }
         isSearching = active
         committedQuery = ""
         queryComposition = BurmeseComposition()
@@ -325,7 +432,7 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
         let search = searchTerm
         searchTask?.cancel()
         let needsSearch = isSearching && variants == nil && !search.isEmpty
-        shown = variants ?? (isSearching ? [] : allEmoji)
+        shown = variants ?? []
         if needsSearch, let catalog {
             searchTask = Task.detached(priority: .userInitiated) { [weak self] in
                 let matches = catalog.matches(search)
@@ -346,6 +453,7 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
         } else {
             backButton.accessibilityLabel = "Back to emoji list"
         }
+        categoryBar.isHidden = !showingAllEmoji
         deleteButton.isHidden = !showingAllEmoji
         doneButton.isHidden = !isSearching
         queryButton.display(query, editing: isSearching)
@@ -355,12 +463,14 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
         grid.reloadData()
         if showingAllEmoji && allEmojiOffset != .zero { grid.layoutIfNeeded() }
         grid.setContentOffset(showingAllEmoji ? allEmojiOffset : .zero, animated: false)
+        updateActiveSection()
         onSearchLayoutChange?()
     }
 
     @objc private func hold(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began, let path = grid.indexPathForItem(at: gesture.location(in: grid)) else { return }
-        let choices = catalog?.variants(for: shown[path.item]) ?? []
+        guard let item = item(at: path) else { return }
+        let choices = catalog?.variants(for: item) ?? []
         if choices.count > 1 {
             if !isSearching && variants == nil { allEmojiOffset = grid.contentOffset }
             variants = choices
@@ -368,23 +478,61 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
         }
     }
 
-    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int { shown.count }
+    func numberOfSections(in collectionView: UICollectionView) -> Int {
+        browsing ? 1 + (catalog?.categories.count ?? 0) : 1
+    }
+
+    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+        guard browsing else { return shown.count }
+        if section == 0 { return EmojiRecents.capacity }
+        return catalog?.categories[section - 1].items.count ?? 0
+    }
+
+    private func item(at path: IndexPath) -> EmojiItem? {
+        guard browsing else { return shown[path.item] }
+        if path.section == 0 { return path.item < recents.slots.count ? recents.slots[path.item] : nil }
+        return catalog?.categories[path.section - 1].items[path.item]
+    }
+
+    func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout,
+                        referenceSizeForHeaderInSection section: Int) -> CGSize {
+        browsing ? CGSize(width: collectionView.bounds.width, height: 24) : .zero
+    }
+
+    func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String,
+                        at indexPath: IndexPath) -> UICollectionReusableView {
+        let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: "section",
+                                                                     for: indexPath) as! EmojiSectionHeader
+        header.title.text = indexPath.section == 0 ? "Recently Used" : catalog?.categories[indexPath.section - 1].name
+        return header
+    }
+
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "emoji", for: indexPath) as! EmojiCell
-        let item = shown[indexPath.item]
-        cell.label.text = item.glyph
-        cell.accessibilityLabel = item.name
-        cell.accessibilityIdentifier = "emoji.item." + item.glyph
+        let item = item(at: indexPath)
+        cell.label.text = item?.glyph ?? "·"
+        cell.label.textColor = item == nil ? .quaternaryLabel : .label
+        cell.isAccessibilityElement = item != nil
+        cell.accessibilityElementsHidden = item == nil
+        cell.accessibilityLabel = item?.name
+        let prefix = browsing && indexPath.section == 0 ? "emoji.recent." : "emoji.item."
+        cell.accessibilityIdentifier = item.map { prefix + $0.glyph }
         return cell
     }
+
+    func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
+        item(at: indexPath) != nil
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        let item = shown[indexPath.item]
+        guard let item = item(at: indexPath) else { return }
         onInsert?(item.glyph)
-        recent.removeAll { $0 == item }
-        recent.insert(item, at: 0)
-        recent = Array(recent.prefix(32))
-        UserDefaults.standard.set(recent.map(\.glyph), forKey: "recentEmoji")
+        let changedSlot = recents.record(item)
+        UserDefaults.standard.set(["slots": recents.slots.map(\.glyph), "newestFirst": recents.newestFirst], forKey: "recentEmoji")
         collectionView.deselectItem(at: indexPath, animated: false)
+        if browsing, let changedSlot {
+            UIView.performWithoutAnimation { grid.reloadItems(at: [IndexPath(item: changedSlot, section: 0)]) }
+        }
         if variants != nil {
             variants = nil
             refresh()

@@ -25,14 +25,17 @@ final class EmojiCatalogTests: XCTestCase {
         XCTAssertTrue(catalog.matches("hand").allSatisfy { !$0.hasSkinTone })
     }
 
-    func testCommonFirstOrderingStillContainsTheFullList() throws {
+    func testCategoriesHaveFixedOrderAndContainEveryBaseEmojiOnce() throws {
         let catalog = try catalog()
-        XCTAssertEqual(catalog.items.count, 3944)
-        XCTAssertEqual(EmojiCatalog.everydayGlyphs.count, 144)
-        XCTAssertEqual(catalog.browseItems.prefix(144).map(\.glyph), EmojiCatalog.everydayGlyphs)
-        XCTAssertEqual(Set(catalog.browseItems.map(\.glyph)), Set(catalog.items.filter { !$0.hasSkinTone }.map(\.glyph)))
-        XCTAssertEqual(Set(catalog.browseItems.map(\.glyph)).count, catalog.browseItems.count)
-        XCTAssertTrue(catalog.browseItems.contains { $0.glyph == "🇲🇲" })
+        XCTAssertEqual(catalog.categories.map(\.name), ["Smileys & Emotion", "People & Body", "Animals & Nature",
+                       "Food & Drink", "Travel & Places", "Activities", "Objects", "Symbols", "Flags"])
+        let glyphs = catalog.categories.flatMap { $0.items.map(\.glyph) }
+        XCTAssertEqual(Set(glyphs), Set(catalog.items.filter { !$0.hasSkinTone }.map(\.glyph)))
+        XCTAssertEqual(Set(glyphs).count, glyphs.count)
+        for category in catalog.categories {
+            let common = EmojiCatalog.everydayGlyphs.filter(Set(category.items.map(\.glyph)).contains)
+            XCTAssertEqual(category.items.prefix(common.count).map(\.glyph), common)
+        }
     }
 
     func testVersionFilteringAppliesToSearchRecentsAndToneVariants() throws {
@@ -51,9 +54,22 @@ final class EmojiCatalogTests: XCTestCase {
         let catalog = try catalog()
         let saved = catalog.recent(glyphs: ["invalid", "👍🏽", "❤️", "👍🏽", "😂"])
         XCTAssertEqual(saved.map(\.glyph), ["👍🏽", "❤️", "😂"])
-        let browse = catalog.browse(recent: saved)
-        XCTAssertEqual(browse.prefix(3).map(\.glyph), saved.map(\.glyph))
-        XCTAssertEqual(browse.filter { $0.glyph == "❤️" }.count, 1)
-        XCTAssertEqual(catalog.recent(glyphs: catalog.items.prefix(50).map(\.glyph)).count, 32)
+        XCTAssertEqual(catalog.recent(glyphs: catalog.items.prefix(50).map(\.glyph)).count, EmojiRecents.capacity)
+    }
+
+    func testRecentsRetainSlotsAcrossReuseEvictionAndReopen() throws {
+        let catalog = try catalog()
+        let picks = catalog.recent(glyphs: Array(EmojiCatalog.everydayGlyphs.prefix(8)))
+        var recents = EmojiRecents()
+        for (slot, item) in picks.enumerated() { XCTAssertEqual(recents.record(item), slot) }
+        XCTAssertNil(recents.record(picks[0]))
+        var reopened = EmojiRecents(slots: recents.slots, newestFirst: recents.newestFirst)
+        let next = try XCTUnwrap(catalog.recent(glyphs: ["👍🏽"]).first)
+        XCTAssertEqual(reopened.record(next), 1)
+        var expected = picks
+        expected[1] = next
+        XCTAssertEqual(reopened.slots, expected)
+        XCTAssertNil(reopened.record(next))
+        XCTAssertEqual(reopened.newestFirst.count, EmojiRecents.capacity)
     }
 }

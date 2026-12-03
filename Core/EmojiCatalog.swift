@@ -1,6 +1,7 @@
 import Foundation
 
 struct EmojiItem: Equatable, Sendable {
+    let category: String
     let glyph: String
     let name: String
     let keywords: String
@@ -22,9 +23,46 @@ struct EmojiItem: Equatable, Sendable {
     ]
 }
 
+/// Slot order is spatial memory. Use order only decides which slot to replace.
+struct EmojiRecents {
+    static let capacity = 8
+    private(set) var slots: [EmojiItem]
+    private(set) var newestFirst: [String]
+
+    init(slots: [EmojiItem] = [], newestFirst: [String] = []) {
+        self.slots = slots
+        let glyphs = slots.map(\.glyph)
+        self.newestFirst = newestFirst.filter(glyphs.contains) + glyphs.filter { !newestFirst.contains($0) }
+    }
+
+    @discardableResult
+    mutating func record(_ item: EmojiItem) -> Int? {
+        let index: Int?
+        if slots.contains(item) {
+            index = nil
+        } else if slots.count < Self.capacity {
+            index = slots.count
+            slots.append(item)
+        } else if let oldest = newestFirst.last, let slot = slots.firstIndex(where: { $0.glyph == oldest }) {
+            index = slot
+            slots[slot] = item
+            newestFirst.removeLast()
+        } else {
+            return nil
+        }
+        newestFirst.removeAll { $0 == item.glyph }
+        newestFirst.insert(item.glyph, at: 0)
+        return index
+    }
+}
+
 struct EmojiCatalog: Sendable {
     let items: [EmojiItem]
-    let browseItems: [EmojiItem]
+    struct Category: Sendable {
+        let name: String
+        let items: [EmojiItem]
+    }
+    let categories: [Category]
     private let groups: [String: [EmojiItem]]
     private let byGlyph: [String: EmojiItem]
     private let searchEntries: [SearchEntry]
@@ -53,7 +91,7 @@ struct EmojiCatalog: Sendable {
         let parsed: [EmojiItem] = tsv.split(separator: "\n").compactMap { line in
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
             guard fields.count == 5, let version = Double(fields[4]), version <= maximumVersion else { return nil }
-            return EmojiItem(glyph: String(fields[1]), name: String(fields[2]), keywords: String(fields[3]), version: version)
+            return EmojiItem(category: String(fields[0]), glyph: String(fields[1]), name: String(fields[2]), keywords: String(fields[3]), version: version)
         }
         items = parsed
         let index = Dictionary(parsed.map { ($0.glyph, $0) }, uniquingKeysWith: { first, _ in first })
@@ -62,7 +100,12 @@ struct EmojiCatalog: Sendable {
         let common = Self.everydayGlyphs.compactMap { index[$0] }
         let commonGlyphs = Set(common.map(\.glyph))
         let browse = common + parsed.filter { !$0.hasSkinTone && !commonGlyphs.contains($0.glyph) }
-        browseItems = browse
+        let categorized = Dictionary(grouping: browse, by: \.category)
+        var seen = Set<String>()
+        categories = parsed.compactMap { item in
+            guard seen.insert(item.category).inserted, let items = categorized[item.category] else { return nil }
+            return Category(name: item.category, items: items)
+        }
         searchEntries = browse.map { item in
             let name = Self.normalized(item.name)
             let terms = Set((item.keywords + " | " + item.name).components(separatedBy: " | ").map(Self.normalized))
@@ -71,17 +114,12 @@ struct EmojiCatalog: Sendable {
         }
     }
 
-    func browse(recent: [EmojiItem]) -> [EmojiItem] {
-        let recentGlyphs = Set(recent.map(\.glyph))
-        return recent + browseItems.filter { !recentGlyphs.contains($0.glyph) }
-    }
-
     func recent(glyphs: [String]) -> [EmojiItem] {
         var seen = Set<String>()
         return Array(glyphs.compactMap { glyph in
             guard seen.insert(glyph).inserted else { return nil }
             return byGlyph[glyph]
-        }.prefix(32))
+        }.prefix(EmojiRecents.capacity))
     }
 
     func variants(for item: EmojiItem) -> [EmojiItem] { groups[item.base] ?? [] }

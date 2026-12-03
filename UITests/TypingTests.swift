@@ -2466,25 +2466,27 @@ final class TypingTests: XCTestCase {
         openEmoji(in: app)
 
         let grid = app.collectionViews["emoji.grid"]
-        let cell = grid.cells.element(boundBy: 2)
+        let glyph = "😂"
+        let cell = grid.cells["emoji.item." + glyph]
         XCTAssertTrue(cell.waitForExistence(timeout: 3))
-        let identifier = cell.identifier
-        let glyph = String(identifier.dropFirst("emoji.item.".count))
-        XCTAssertFalse(glyph.isEmpty)
         // Resolve the screen position once, just as a user would tap the same spot.
         let point = cell.frame
         let spot = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: point.midX - app.frame.minX, dy: point.midY - app.frame.minY))
         for _ in 0..<3 { spot.tap() }
         XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 3))
-        XCTAssertEqual(cell.identifier, identifier)
+        XCTAssertEqual(cell.frame, point)
+        let recent = grid.cells["emoji.recent." + glyph]
+        XCTAssertTrue(recent.isHittable)
+        let recentPosition = recent.frame
+        recent.tap()
+        XCTAssertEqual(recent.frame, recentPosition)
+        XCTAssertEqual(cell.frame, point)
 
-        // Choosing a skin tone also returns to the same browsing positions.
+        app.buttons["emoji.category.Flags"].tap()
+        XCTAssertTrue(grid.staticTexts["Flags"].isHittable)
+        app.buttons["emoji.category.People & Body"].tap()
         let hand = grid.cells["emoji.item.👍"]
-        for _ in 0..<4 where !hand.isHittable {
-            let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -80)))
-        }
         XCTAssertTrue(hand.isHittable)
         let handPosition = hand.frame
         hand.press(forDuration: 1)
@@ -2493,16 +2495,16 @@ final class TypingTests: XCTestCase {
         tone.tap()
         XCTAssertTrue(hand.waitForExistence(timeout: 3))
         XCTAssertEqual(hand.frame, handPosition)
-        XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 3) + "👍🏽")
+        XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 4) + "👍🏽")
 
         app.buttons["Back to Keyboard"].tap()
         openEmoji(in: app)
-        let first = grid.cells.element(boundBy: 0)
-        XCTAssertTrue(first.waitForExistence(timeout: 3))
-        XCTAssertEqual(first.identifier, "emoji.item.👍🏽")
-        if identifier != first.identifier {
-            XCTAssertEqual(grid.cells.element(boundBy: 1).identifier, identifier)
-        }
+        XCTAssertTrue(cell.waitForExistence(timeout: 3))
+        XCTAssertEqual(cell.frame, point)
+        XCTAssertEqual(recent.frame, recentPosition)
+        XCTAssertTrue(grid.cells["emoji.recent.👍🏽"].isHittable)
+        spot.tap()
+        XCTAssertEqual(field.value as? String, String(repeating: glyph, count: 4) + "👍🏽" + glyph)
     }
 
     func testEmojiCommonSearchAndPersistentRecents() {
@@ -2541,12 +2543,12 @@ final class TypingTests: XCTestCase {
             app.buttons["Clear emoji search"].tap()
             if query == "love" {
                 app.buttons["Back to emoji list"].tap()
-                XCTAssertEqual(app.collectionViews["emoji.grid"].cells.element(boundBy: 0).identifier, "emoji.item.❤️")
+                XCTAssertTrue(app.collectionViews["emoji.grid"].cells["emoji.recent.❤️"].isHittable)
                 search.tap()
             }
         }
         app.buttons["Back to emoji list"].tap()
-        XCTAssertEqual(app.collectionViews["emoji.grid"].cells.element(boundBy: 0).identifier, "emoji.item.🩷")
+        XCTAssertTrue(app.collectionViews["emoji.grid"].cells["emoji.recent.🩷"].isHittable)
         app.buttons["Back to Keyboard"].tap()
         app.terminate()
         app.launch()
@@ -2554,8 +2556,8 @@ final class TypingTests: XCTestCase {
         selectKeyboard("English", in: app)
         openEmoji(in: app)
         let grid = app.collectionViews["emoji.grid"]
-        XCTAssertTrue(grid.cells["emoji.item.🩷"].waitForExistence(timeout: 3))
-        XCTAssertEqual(grid.cells.element(boundBy: 0).identifier, "emoji.item.🩷")
+        XCTAssertTrue(grid.cells["emoji.recent.🩷"].waitForExistence(timeout: 3))
+        XCTAssertTrue(grid.cells["emoji.recent.❤️"].isHittable)
         XCTAssertTrue(grid.cells["emoji.item.😂"].isHittable, "Common emoji remain near the front of the full list.")
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Common emoji in the full scrollable list"
@@ -2697,7 +2699,16 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.label, "စာရိုက်စမ်းရန်")
         field.tap()
 
-        // Enable MBoard in simulator Settings and select it from the globe before the run.
+        selectKeyboard("English", in: app)
+        let previousCapitalization = setCapitalization("everyEnglishWord", in: app)
+        let previousSuggestions = setMenuChoice("Word Suggestions", enabled: true, in: app)
+        addTeardownBlock {
+            app.activate()
+            field.tap()
+            self.setMenuChoice("Word Suggestions", enabled: previousSuggestions, in: app)
+            self.setCapitalization(previousCapitalization, in: app)
+        }
+
         let englishSwitch = app.buttons["Switch to English"]
         selectKeyboard("Burmese", in: app)
         XCTAssertTrue(englishSwitch.waitForExistence(timeout: 5), "Select the enabled MBoard keyboard in this simulator.")

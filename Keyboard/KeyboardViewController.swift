@@ -189,7 +189,6 @@ final class KeyboardViewController: UIInputViewController {
     private var englishLetters = [KeyButton]()
     private weak var englishShiftButton: KeyButton?
     private var emojiPicker: EmojiPicker?
-    private var recentEmoji = [EmojiItem]()
     private let keyPopup = KeyPopup()
     private var repeatingDelete: Timer?
     private struct SuggestionRequest: Equatable {
@@ -1067,7 +1066,7 @@ final class KeyboardViewController: UIInputViewController {
         cancelGestures()
         guard emojiPicker == nil else { return }
         playKeyFeedback()
-        let picker = EmojiPicker(recent: recentEmoji, topInset: contentTopInset, longPressDelay: longPressDelay)
+        let picker = EmojiPicker(topInset: contentTopInset, longPressDelay: longPressDelay)
         picker.onInsert = { [weak self] in self?.insertEmoji($0) }
         picker.onDelete = { [weak self] in
             self?.clearRecentTap()
@@ -1116,7 +1115,6 @@ final class KeyboardViewController: UIInputViewController {
         guard let picker = emojiPicker else { return }
         cancelGestures()
         let wasSearching = isSearchingEmoji
-        recentEmoji = picker.recent
         picker.removeFromSuperview()
         emojiPicker = nil
         pickerBottom = nil
