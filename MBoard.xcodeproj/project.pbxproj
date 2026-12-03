@@ -32,6 +32,8 @@
 		B13000000000000000000000 /* PRIVACY.md in Resources */ = {isa = PBXBuildFile; fileRef = B12000000000000000000000 /* PRIVACY.md */; };
 		EAB000000000000000000001 /* TypingTipsController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB000000000000000000002 /* TypingTipsController.swift */; };
 		EAC000000000000000000001 /* ThemesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC000000000000000000002 /* ThemesController.swift */; };
+		EAD000000000000000000001 /* ColorThemeEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD000000000000000000002 /* ColorThemeEditor.swift */; };
+		EAE000000000000000000001 /* ThemePreviewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAE000000000000000000002 /* ThemePreviewCell.swift */; };
         EAA000000000000000000001 /* EmojiCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAA000000000000000000002 /* EmojiCatalog.swift */; };
 		B11000000000000000000001 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000000 /* Brand.xcassets */; };
 		B11000000000000000000000 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000000 /* Brand.xcassets */; };
@@ -103,6 +105,8 @@
 		B12000000000000000000000 /* PRIVACY.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = PRIVACY.md; sourceTree = "<group>"; };
 		EAB000000000000000000002 /* TypingTipsController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypingTipsController.swift; sourceTree = "<group>"; };
 		EAC000000000000000000002 /* ThemesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemesController.swift; sourceTree = "<group>"; };
+		EAD000000000000000000002 /* ColorThemeEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorThemeEditor.swift; sourceTree = "<group>"; };
+		EAE000000000000000000002 /* ThemePreviewCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemePreviewCell.swift; sourceTree = "<group>"; };
         EAA000000000000000000002 /* EmojiCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiCatalog.swift; sourceTree = "<group>"; };
 		B10000000000000000000000 /* Brand.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Brand.xcassets; path = Shared/Brand.xcassets; sourceTree = "<group>"; };
 		B01000000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -227,6 +231,8 @@
 				4B17619A53D78C60CBEDDF17 /* AppDelegate.swift */,
 				EAB000000000000000000002 /* TypingTipsController.swift */,
 				EAC000000000000000000002 /* ThemesController.swift */,
+				EAD000000000000000000002 /* ColorThemeEditor.swift */,
+				EAE000000000000000000002 /* ThemePreviewCell.swift */,
 				B19000000000000000000004 /* KeyboardPreferencesController.swift */,
 				B19000000000000000000007 /* SupportController.swift */,
 				B19000000000000000000009 /* GuideTextView.swift */,
@@ -419,6 +425,8 @@
 				0882EE9AAD1815D53061CCDE /* AppDelegate.swift in Sources */,
 				EAB000000000000000000001 /* TypingTipsController.swift in Sources */,
 				EAC000000000000000000001 /* ThemesController.swift in Sources */,
+				EAD000000000000000000001 /* ColorThemeEditor.swift in Sources */,
+				EAE000000000000000000001 /* ThemePreviewCell.swift in Sources */,
 				B19000000000000000000005 /* KeyboardPreferencesController.swift in Sources */,
 				B19000000000000000000008 /* SupportController.swift in Sources */,
 				B1900000000000000000000A /* GuideTextView.swift in Sources */,

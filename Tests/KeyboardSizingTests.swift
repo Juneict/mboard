@@ -12,16 +12,16 @@ final class KeyboardSizingTests: XCTestCase {
     func testThemePaddingUsesOnlySpareHeight() {
         let system = sizing()
         XCTAssertEqual(system.verticalThemeInset, 0)
-        for theme in KeyboardTheme.allCases where theme != .system {
+        for theme in KeyboardTheme.builtIns where theme != .system {
             let colored = sizing(theme: theme)
             XCTAssertEqual(colored.verticalThemeInset, 4)
             XCTAssertEqual(colored.typingHeight, system.typingHeight)
             XCTAssertEqual(colored.keyScale, system.keyScale)
         }
         let short = sizing(pad: false, width: 375, height: 667, language: .english,
-                           numbers: true, style: .taller, theme: .jade)
+                           numbers: true, style: .taller, theme: .builtIn(.jade))
         XCTAssertEqual(short.verticalThemeInset, 0)
-        let compact = sizing(pad: false, width: 844, height: 390, compact: true, theme: .jade)
+        let compact = sizing(pad: false, width: 844, height: 390, compact: true, theme: .builtIn(.jade))
         XCTAssertEqual(compact.verticalThemeInset, 2)
     }
 

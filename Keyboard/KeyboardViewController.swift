@@ -533,7 +533,8 @@ final class KeyboardViewController: UIInputViewController {
             self?.updateSuggestions(force: true)
         }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
-        let themeChoices = KeyboardTheme.allCases.map { choice in
+        let customThemes = (try? CustomColorTheme.load()) ?? []
+        let themeChoices = (customThemes.map(KeyboardTheme.custom) + KeyboardTheme.builtIns).map { choice in
             UIAction(title: choice.title, image: choice.swatch(in: traitCollection),
                      state: theme == choice ? .on : .off) { [weak self] _ in
                 guard let self, choice != theme else { return }
@@ -1034,7 +1035,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         let space = command(isSearchingEmoji ? "Emoji search" : language.title) { [weak self] in self?.tapSpace() }
         space.accessibilityLabel = "Space"
-        space.surface = .letter
+        space.surface = .space
         if isSearchingEmoji { space.accessibilityHint = "Adds a space to the emoji search." }
         if !isSearchingEmoji {
             space.accessibilityHint = "Hold and drag left or right to move the cursor."

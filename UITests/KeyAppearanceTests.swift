@@ -64,6 +64,59 @@ final class KeyAppearanceTests: XCTestCase {
         }
     }
 
+    func testBorderlessColorsPreserveCommandsContrastAndButtonShapes() throws {
+        func contrast(_ fill: UIColor, _ ink: UIColor?) -> CGFloat {
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            XCTAssertTrue(fill.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+            func linear(_ value: CGFloat) -> CGFloat {
+                value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            let luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+            return ink == .black ? (luminance + 0.05) / 0.05 : 1.05 / (luminance + 0.05)
+        }
+        let key = KeyButton(title: "က")
+        key.setAlternativeHint("ဥ")
+        try withButtonShapes { setEnabled in
+            for rgb: UInt32 in [0x000000, 0xFFFFFF, 0xFF0000, 0x0000FF, 0x757575, 0x767676] {
+                var theme = CustomColorTheme(rgb: rgb, showsKeycaps: false, keyStyle: .light)
+                let palette = theme.palette
+                for surface in [palette.canvas, palette.modifier, palette.accent, palette.pressed] {
+                    XCTAssertGreaterThanOrEqual(contrast(surface, palette.customInk), 4.5)
+                }
+                key.palette = palette
+                key.overrideUserInterfaceStyle = theme.usesLightKeys ? .light : .dark
+                setEnabled(false)
+                key.surface = .letter
+                XCTAssertEqual(key.backgroundColor, .clear)
+                XCTAssertEqual(key.layer.shadowOpacity, 0)
+                XCTAssertTrue(key.subviews.compactMap { $0 as? UILabel }.allSatisfy { $0.textColor == palette.customInk })
+                XCTAssertEqual(key.accessibilityValue, "Hold for ဥ")
+                setEnabled(true)
+                XCTAssertEqual(key.layer.borderWidth, 1)
+                key.isHighlighted = true
+                XCTAssertEqual(key.backgroundColor, palette.pressed)
+                key.isHighlighted = false
+                for role in [KeyButton.Surface.space, .accent, .modifier] {
+                    key.surface = role
+                    XCTAssertNotEqual(key.backgroundColor, .clear)
+                }
+                theme.showsKeycaps = true
+                for style in CustomColorTheme.KeyStyle.allCases {
+                    theme.keyStyle = style
+                    let capped = theme.palette
+                    for surface in [capped.letter, capped.modifier, capped.accent, capped.pressed] {
+                        XCTAssertGreaterThanOrEqual(contrast(surface, capped.customInk), 4.5)
+                    }
+                    key.palette = capped
+                    key.surface = .letter
+                    XCTAssertEqual(key.backgroundColor, capped.letter)
+                    if style == .light { XCTAssertEqual(capped.customInk, .black) }
+                    if style == .dark { XCTAssertEqual(capped.customInk, .white) }
+                }
+            }
+        }
+    }
+
     func testTransparentCommandsKeepAnAccessibleShape() throws {
         try withButtonShapes { setEnabled in
             setEnabled(false)

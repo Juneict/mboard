@@ -1,23 +1,83 @@
 import Foundation
 import Security
 
-enum KeyboardTheme: String, CaseIterable {
+enum BuiltInTheme: String, CaseIterable {
     case system, light, dark, jade, rosewood, dusk, harbor
+}
 
-    var title: String { rawValue.capitalized }
+struct CustomColorTheme: Codable, Equatable, Identifiable {
+    enum KeyStyle: String, Codable, CaseIterable { case auto, light, dark }
+
+    var id = UUID()
+    var name = ""
+    var rgb: UInt32 = 0x586D99
+    var showsKeycaps = true
+    var keyStyle = KeyStyle.auto
+
+    var title: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? String(format: "Color #%06X", rgb) : trimmed
+    }
+
+    private static var file: URL? {
+        KeyboardPreferences.sharedFile?.deletingLastPathComponent().appendingPathComponent("color-themes.json")
+    }
+
+    // Only the containing app edits this library. The keyboard reads it without Full Access.
+    static func load() throws -> [Self] {
+        guard let file else { throw CocoaError(.fileNoSuchFile) }
+        do {
+            return try JSONDecoder().decode([Self].self, from: Data(contentsOf: file))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return []
+        }
+    }
+
+    func write(deleting: Bool = false) throws {
+        guard let file = Self.file else { throw CocoaError(.fileNoSuchFile) }
+        var themes = try Self.load()
+        if let index = themes.firstIndex(where: { $0.id == id }) {
+            if deleting { themes.remove(at: index) } else { themes[index] = self }
+        } else if !deleting {
+            themes.append(self)
+        }
+        try JSONEncoder().encode(themes).write(to: file, options: .atomic)
+    }
+}
+
+enum KeyboardTheme: Equatable {
+    case builtIn(BuiltInTheme), custom(CustomColorTheme)
+    static let system = Self.builtIn(.system)
+    static let builtIns = BuiltInTheme.allCases.map(Self.builtIn)
+
+    var id: String {
+        switch self {
+        case .builtIn(let preset): return preset.rawValue
+        case .custom(let theme): return theme.id.uuidString
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .builtIn(let preset): return preset.rawValue.capitalized
+        case .custom(let theme): return theme.title
+        }
+    }
+
     var extraVerticalInset: CGFloat { self == .system ? 0 : 4 }
 
-    // Both processes can update this device-local item with Full Access off.
     private static let service = "com.eimg.mboard.keyboard-theme"
 
     static var current: Self {
         guard let data = KeyboardPreferences.read(service: service, file: KeyboardPreferences.sharedFile),
-              let name = String(data: data, encoding: .utf8) else { return .system }
-        return Self(rawValue: name) ?? .system
+              let id = String(data: data, encoding: .utf8) else { return .system }
+        if let preset = BuiltInTheme(rawValue: id) { return .builtIn(preset) }
+        guard let theme = try? CustomColorTheme.load().first(where: { $0.id.uuidString == id }) else { return .system }
+        return .custom(theme)
     }
 
     func save() -> Bool {
-        KeyboardPreferences.store(Data(rawValue.utf8), service: Self.service, file: KeyboardPreferences.sharedFile)
+        KeyboardPreferences.store(Data(id.utf8), service: Self.service, file: KeyboardPreferences.sharedFile)
     }
 }
 

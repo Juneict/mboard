@@ -22,6 +22,11 @@ enum KeyColors {
 struct KeyboardPalette {
     let canvas, letter, modifier, accent, pressed, alternate, selection: UIColor
 
+    var hidesCharacterCaps = false
+    var customInk: UIColor?
+
+    var characterFill: UIColor { hidesCharacterCaps ? .clear : letter }
+
     static let system = Self(canvas: .clear, letter: KeyColors.letter, modifier: KeyColors.modifier,
                              accent: KeyColors.languageSwitch, pressed: KeyColors.pressed,
                              alternate: KeyColors.alternateSurface, selection: KeyColors.alternateSelection)
@@ -39,24 +44,73 @@ private extension KeyboardPalette {
     }
 }
 
+extension CustomColorTheme {
+    private func component(_ rgb: UInt32, shift: Int) -> CGFloat {
+        CGFloat((rgb >> shift) & 255) / 255
+    }
+
+    private var luminance: CGFloat {
+        func linear(_ shift: Int) -> CGFloat {
+            let c = component(rgb, shift: shift)
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+    }
+
+    var usesLightKeys: Bool {
+        if showsKeycaps && keyStyle != .auto { return keyStyle == .light }
+        // Crossover where black and white have equal contrast with the canvas.
+        return luminance >= 0.17913
+    }
+
+    private func tint(toward target: UInt32, by fraction: CGFloat) -> UIColor {
+        func blend(_ shift: Int) -> CGFloat {
+            component(rgb, shift: shift) * (1 - fraction) + component(target, shift: shift) * fraction
+        }
+        return UIColor(red: blend(16), green: blend(8), blue: blend(0), alpha: 1)
+    }
+
+    var palette: KeyboardPalette {
+        let light = usesLightKeys
+        let canvas = tint(toward: 0, by: 0)
+        let letter = tint(toward: light ? 0xFFFDFC : 0x303239, by: 0.82)
+        let modifier = tint(toward: light ? 0xD0CDD1 : 0x21232A, by: 0.83)
+        let accent = tint(toward: light ? 0xD4E6EF : 0x444D61, by: 0.78)
+        let pressColor: UInt32
+        if showsKeycaps {
+            pressColor = light ? 0xAAAEB8 : 0x515B69
+        } else if light {
+            pressColor = luminance < 0.5 ? 0xFFFFFF : 0xA7AAAF
+        } else {
+            pressColor = luminance < 0.065 ? 0x515B69 : 0x17191B
+        }
+        let pressed = tint(toward: pressColor, by: 0.88)
+        return KeyboardPalette(canvas: canvas, letter: letter, modifier: modifier, accent: accent,
+                               pressed: pressed, alternate: letter, selection: accent,
+                               hidesCharacterCaps: !showsKeycaps, customInk: light ? .black : .white)
+    }
+}
+
 extension KeyboardTheme {
     var style: UIUserInterfaceStyle {
         switch self {
-        case .system: return .unspecified
-        case .dark, .dusk, .harbor: return .dark
-        case .light, .jade, .rosewood: return .light
+        case .builtIn(.system): return .unspecified
+        case .custom(let theme): return theme.usesLightKeys ? .light : .dark
+        case .builtIn(.dark), .builtIn(.dusk), .builtIn(.harbor): return .dark
+        case .builtIn(.light), .builtIn(.jade), .builtIn(.rosewood): return .light
         }
     }
 
     var palette: KeyboardPalette {
         switch self {
-        case .system: return .system
-        case .light: return KeyboardPalette(0xDDDDE0, 0xFFFFFF, 0xC6C8CE, 0xBFD7F3)
-        case .dark: return KeyboardPalette(0x242528, 0x494B50, 0x35363B, 0x344D68)
-        case .jade: return KeyboardPalette(0xB9D0C5, 0xEFF7EF, 0xD2E3D5, 0x94C4AE)
-        case .rosewood: return KeyboardPalette(0xD7BBB6, 0xFFF1E9, 0xEACFC7, 0xDEA99F)
-        case .dusk: return KeyboardPalette(0x302C40, 0x504A63, 0x40394F, 0x655071)
-        case .harbor: return KeyboardPalette(0x152B34, 0x304C59, 0x233D48, 0x32645F)
+        case .custom(let theme): return theme.palette
+        case .builtIn(.system): return .system
+        case .builtIn(.light): return KeyboardPalette(0xDDDDE0, 0xFFFFFF, 0xC6C8CE, 0xBFD7F3)
+        case .builtIn(.dark): return KeyboardPalette(0x242528, 0x494B50, 0x35363B, 0x344D68)
+        case .builtIn(.jade): return KeyboardPalette(0xB9D0C5, 0xEFF7EF, 0xD2E3D5, 0x94C4AE)
+        case .builtIn(.rosewood): return KeyboardPalette(0xD7BBB6, 0xFFF1E9, 0xEACFC7, 0xDEA99F)
+        case .builtIn(.dusk): return KeyboardPalette(0x302C40, 0x504A63, 0x40394F, 0x655071)
+        case .builtIn(.harbor): return KeyboardPalette(0x152B34, 0x304C59, 0x233D48, 0x32645F)
         }
     }
 
@@ -72,6 +126,10 @@ extension KeyboardTheme {
             tile(canvas, CGRect(origin: .zero, size: size), radius: 6)
             for row in 0..<2 {
                 for column in 0..<3 {
+                    if row == 0 && colors.hidesCharacterCaps {
+                        tile(colors.customInk ?? .label, CGRect(x: 7 + column * 12, y: 7, width: 4, height: 3), radius: 1)
+                        continue
+                    }
                     let color = row == 0 ? colors.letter : (column == 0 ? colors.accent : colors.modifier)
                     tile(color, CGRect(x: 4 + column * 12, y: 4 + row * 11, width: 10, height: 9), radius: 2)
                 }

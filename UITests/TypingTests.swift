@@ -773,29 +773,29 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "a@b.c  ")
     }
 
+    private func openThemes(in app: XCUIApplication) {
+        let table = app.tables.firstMatch
+        let themes = table.cells["openThemes"]
+        for _ in 0..<4 where !themes.isHittable { table.swipeUp() }
+        themes.tap()
+        XCTAssertTrue(app.navigationBars["Themes"].waitForExistence(timeout: 3))
+    }
+
     func testThemesSyncBetweenAppAndKeyboard() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
-        func openThemes() {
-            let table = app.tables.firstMatch
-            let themes = table.cells["openThemes"]
-            for _ in 0..<4 where !themes.isHittable { table.swipeUp() }
-            themes.tap()
-            XCTAssertTrue(app.navigationBars["Themes"].waitForExistence(timeout: 3))
-        }
-        openThemes()
-        let names = KeyboardTheme.allCases.map(\.rawValue)
-        let original = names.first { app.cells["theme." + $0].isSelected }
+        openThemes(in: app)
+        let original = app.cells.allElementsBoundByIndex.first { $0.identifier.hasPrefix("theme.") && $0.isSelected }?.identifier
         XCTAssertNotNil(original)
         defer {
             if let original {
                 if !app.navigationBars["Themes"].exists {
                     app.terminate()
                     app.launch()
-                    openThemes()
+                    openThemes(in: app)
                 }
-                app.cells["theme." + original].tap()
+                app.cells[original].tap()
             }
         }
         app.cells["theme.jade"].tap()
@@ -835,8 +835,75 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "@#")
         app.terminate()
         app.launch()
-        openThemes()
+        openThemes(in: app)
         XCTAssertTrue(app.cells["theme.harbor"].isSelected)
+    }
+
+    func testCreateEditAndSwitchBorderlessColorTheme() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        openThemes(in: app)
+        let original = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
+            $0.identifier.hasPrefix("theme.") && $0.isSelected
+        }?.identifier)
+        app.buttons["Create Color Theme"].tap()
+        let background = app.cells["themeBackground"]
+        let oldColor = background.value as? String
+        background.tap()
+        let grid = app.buttons["Grid"]
+        XCTAssertTrue(grid.waitForExistence(timeout: 5))
+        grid.tap()
+        app.otherElements["light purple 84"].tap()
+        app.navigationBars["Colors"].buttons.matching(NSPredicate(format: "label ==[c] 'close'")).firstMatch.tap()
+        XCTAssertNotEqual(background.value as? String, oldColor)
+        app.buttons["Dark"].tap()
+        let caps = app.switches["Show keycaps"].firstMatch
+        caps.tap()
+        XCTAssertFalse(app.buttons["Dark"].exists)
+        captureComposition(app, "Custom color editor")
+        app.navigationBars.buttons["Save"].tap()
+        let saved = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
+            $0.identifier.hasPrefix("theme.") && $0.isSelected
+        })
+        let id = saved.identifier
+        let title = try XCTUnwrap(saved.staticTexts.allElementsBoundByIndex.first?.label)
+        defer {
+            if !app.navigationBars["Themes"].exists {
+                app.terminate()
+                app.launch()
+                openThemes(in: app)
+            }
+            app.cells[id].buttons.firstMatch.tap()
+            app.cells.containing(.staticText, identifier: "Delete Theme").firstMatch.tap()
+            app.alerts.buttons["Delete"].tap()
+            let restore = app.cells[original]
+            for _ in 0..<4 where !restore.isHittable { app.tables.firstMatch.swipeUp() }
+            restore.tap()
+        }
+        app.navigationBars["Themes"].buttons.firstMatch.tap()
+        let field = app.textViews["practice"]
+        for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
+        field.tap()
+        menuChoice("Themes", in: app).tap()
+        XCTAssertTrue(visibleMenuItem(title, in: app).isSelected)
+        visibleMenuItem("System", in: app).tap()
+        menuChoice("Themes", in: app).tap()
+        visibleMenuItem(title, in: app).tap()
+        captureComposition(app, "Borderless typing keyboard")
+        app.buttons["Show symbols"].tap()
+        app.buttons["key.@"].tap()
+        XCTAssertEqual(field.value as? String, "@")
+        app.terminate()
+        app.launch()
+        openThemes(in: app)
+        XCTAssertTrue(app.cells[id].isSelected)
+        app.cells[id].buttons.firstMatch.tap()
+        XCTAssertEqual(caps.value as? String, "0")
+        caps.tap()
+        XCTAssertTrue(app.buttons["Dark"].isSelected)
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssertTrue(app.cells[id].isSelected)
     }
 
     func testFlatLogoMenuAndHideKeyboard() {

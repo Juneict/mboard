@@ -79,9 +79,16 @@ final class KeyButton: UIButton {
             offset = ink.midY - (font.ascender + font.descender) / 2
         }
     }
-    enum Surface { case letter, modifier, accent, transparent }
+    enum Surface { case letter, space, modifier, accent, transparent }
     var surface: Surface { didSet { updateFill() } }
-    var palette = KeyboardTheme.system.palette { didSet { updateFill() } }
+    var palette = KeyboardTheme.system.palette {
+        didSet {
+            keyLabel.textColor = palette.customInk ?? KeyColors.ink
+            tintColor = keyLabel.textColor
+            alternativeHint?.textColor = palette.customInk ?? .secondaryLabel
+            updateFill()
+        }
+    }
     override var isHighlighted: Bool { didSet { updateFill() } }
     override var isEnabled: Bool {
         didSet {
@@ -92,7 +99,8 @@ final class KeyButton: UIButton {
     @objc private func updateFill() {
         let fill: UIColor
         switch surface {
-        case .letter: fill = palette.letter
+        case .letter: fill = palette.characterFill
+        case .space: fill = palette.letter
         case .modifier: fill = palette.modifier
         case .accent: fill = palette.accent
         case .transparent: fill = .clear
@@ -191,7 +199,7 @@ final class KeyButton: UIButton {
         let hint = alternativeHint ?? UILabel()
         hint.text = LetterKey.label(for: value)
         hint.font = .systemFont(ofSize: 10 * keyScale)
-        hint.textColor = .secondaryLabel
+        hint.textColor = palette.customInk ?? .secondaryLabel
         hint.isUserInteractionEnabled = false
         hint.isAccessibilityElement = false
         if alternativeHint == nil { addSubview(hint) }
