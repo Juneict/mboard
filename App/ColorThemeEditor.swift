@@ -1,6 +1,6 @@
 import UIKit
 
-final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, UIColorPickerViewControllerDelegate {
+final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
     private enum Section: Int, CaseIterable { case preview, name, background, keycaps, style, delete }
     private var draft: CustomColorTheme
     private let isEditingTheme: Bool
@@ -104,14 +104,14 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, UIColo
         switch Section(rawValue: indexPath.section) {
         case .background:
             view.endEditing(true)
-            let picker = UIColorPickerViewController()
-            picker.modalPresentationStyle = .pageSheet
-            picker.sheetPresentationController?.detents = [.medium(), .large()]
-            picker.sheetPresentationController?.prefersGrabberVisible = true
-            picker.delegate = self
-            picker.supportsAlpha = false
-            picker.selectedColor = draft.palette.canvas
-            present(picker, animated: true)
+            let chooser = ThemeColorChooser(theme: draft) { [weak self] rgb in
+                guard let self else { return }
+                draft.rgb = rgb
+                swatch.backgroundColor = draft.palette.canvas
+                tableView.cellForRow(at: indexPath)?.accessibilityValue = String(format: "#%06X", rgb)
+                refreshPreview()
+            }
+            navigationController?.pushViewController(chooser, animated: true)
         case .name: nameField.becomeFirstResponder()
         case .delete:
             let alert = UIAlertController(title: "Delete this theme?", message: draft.title, preferredStyle: .alert)
@@ -120,18 +120,6 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, UIColo
             present(alert, animated: true)
         default: break
         }
-    }
-
-    func colorPickerViewController(_ viewController: UIColorPickerViewController, didSelect color: UIColor, continuously: Bool) {
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let cg = color.cgColor.converted(to: space, intent: .relativeColorimetric, options: nil),
-              let values = cg.components, values.count >= 3 else { return }
-        func byte(_ value: CGFloat) -> UInt32 { UInt32((max(0, min(1, value)) * 255).rounded()) }
-        draft.rgb = byte(values[0]) << 16 | byte(values[1]) << 8 | byte(values[2])
-        swatch.backgroundColor = draft.palette.canvas
-        let row = IndexPath(row: 0, section: Section.background.rawValue)
-        tableView.cellForRow(at: row)?.accessibilityValue = String(format: "#%06X", draft.rgb)
-        refreshPreview()
     }
 
     @objc private func keycapsChanged() {
@@ -170,5 +158,82 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, UIColo
         let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         present(alert, animated: true)
+    }
+}
+
+/// Put the native picker and the live sample on the same surface so the picker
+/// cannot dim the sample or cover it when its controls expand.
+private final class ThemeColorChooser: UIViewController, UIColorPickerViewControllerDelegate {
+    private var theme: CustomColorTheme
+    private let onChange: (UInt32) -> Void
+    private let sample: ThemePreviewView
+    private let picker = UIColorPickerViewController()
+    private let stack = UIStackView()
+    private var landscapeConstraints: [NSLayoutConstraint] = []
+
+    init(theme: CustomColorTheme, onChange: @escaping (UInt32) -> Void) {
+        self.theme = theme
+        self.onChange = onChange
+        sample = ThemePreviewView(theme: .custom(theme))
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Background Color"
+        view.backgroundColor = .systemGroupedBackground
+        sample.accessibilityIdentifier = "liveColorPreview"
+        sample.layer.cornerRadius = 12
+        sample.layer.cornerCurve = .continuous
+        sample.clipsToBounds = true
+        picker.supportsAlpha = false
+        picker.selectedColor = theme.palette.canvas
+        picker.delegate = self
+        stack.axis = .vertical
+        stack.spacing = 12
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
+        stack.addArrangedSubview(sample)
+        addChild(picker)
+        stack.addArrangedSubview(picker.view)
+        picker.didMove(toParent: self)
+        let safe = view.safeAreaLayoutGuide
+        let width = stack.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -32)
+        width.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: safe.centerXAnchor), width,
+            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
+            stack.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(equalTo: safe.bottomAnchor)
+        ])
+        landscapeConstraints = [
+            sample.widthAnchor.constraint(equalTo: stack.widthAnchor, multiplier: 0.40),
+            picker.view.heightAnchor.constraint(equalTo: stack.heightAnchor)
+        ]
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        let beside = view.bounds.height < 500 && view.bounds.width > view.bounds.height
+        let axis: NSLayoutConstraint.Axis = beside ? .horizontal : .vertical
+        guard stack.axis != axis else { return }
+        NSLayoutConstraint.deactivate(landscapeConstraints)
+        stack.axis = axis
+        stack.alignment = beside ? .center : .fill
+        if beside { NSLayoutConstraint.activate(landscapeConstraints) }
+    }
+
+    func colorPickerViewController(_ viewController: UIColorPickerViewController, didSelect color: UIColor, continuously: Bool) {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let cg = color.cgColor.converted(to: space, intent: .relativeColorimetric, options: nil),
+              let values = cg.components, values.count >= 3 else { return }
+        func byte(_ value: CGFloat) -> UInt32 { UInt32((max(0, min(1, value)) * 255).rounded()) }
+        let rgb = byte(values[0]) << 16 | byte(values[1]) << 8 | byte(values[2])
+        guard theme.rgb != rgb else { return }
+        theme.rgb = rgb
+        sample.display(.custom(theme))
+        onChange(rgb)
     }
 }

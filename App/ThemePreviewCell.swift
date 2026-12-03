@@ -2,6 +2,33 @@ import UIKit
 
 /// Uses the same palette as the extension, leaving the toolbar on the app's native backdrop.
 final class ThemePreviewCell: UITableViewCell {
+    private let preview: ThemePreviewView
+
+    init(theme: KeyboardTheme) {
+        preview = ThemePreviewView(theme: theme)
+        super.init(style: .default, reuseIdentifier: nil)
+        selectionStyle = .none
+        isAccessibilityElement = true
+        preview.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(preview)
+        NSLayoutConstraint.activate([
+            preview.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            preview.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            preview.topAnchor.constraint(equalTo: contentView.topAnchor),
+            preview.bottomAnchor.constraint(equalTo: contentView.bottomAnchor)
+        ])
+        accessibilityLabel = preview.accessibilityLabel
+    }
+
+    required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    func display(_ theme: KeyboardTheme) {
+        preview.display(theme)
+        accessibilityLabel = preview.accessibilityLabel
+    }
+}
+
+final class ThemePreviewView: UIView {
     private let keys = UIStackView()
     private let letters = UIStackView()
     private let hint = UILabel()
@@ -11,8 +38,7 @@ final class ThemePreviewCell: UITableViewCell {
     private let enter = UILabel()
 
     init(theme: KeyboardTheme) {
-        super.init(style: .default, reuseIdentifier: nil)
-        selectionStyle = .none
+        super.init(frame: .zero)
         isAccessibilityElement = true
 
         let mark = UIImageView(image: UIImage(named: "MBoardMark"))
@@ -74,12 +100,12 @@ final class ThemePreviewCell: UITableViewCell {
         stack.axis = .vertical
         stack.accessibilityElementsHidden = true
         stack.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(stack)
+        addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: contentView.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor)
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
         display(theme)
     }

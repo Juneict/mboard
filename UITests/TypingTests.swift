@@ -1,3 +1,4 @@
+import CoreImage
 import Network
 import XCTest
 
@@ -855,7 +856,18 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(grid.waitForExistence(timeout: 5))
         grid.tap()
         app.otherElements["light purple 84"].tap()
-        app.navigationBars["Colors"].buttons.matching(NSPredicate(format: "label ==[c] 'close'")).firstMatch.tap()
+        let sample = app.otherElements["liveColorPreview"]
+        XCTAssertTrue(sample.exists)
+        XCTAssertLessThanOrEqual(sample.frame.maxY, grid.frame.minY)
+        captureComposition(app, "Live color preview")
+        // Sample the exposed canvas just inside the left edge, between the toolbar and bottom corners.
+        let previewImage = CIImage(cgImage: try XCTUnwrap(sample.screenshot().image.cgImage))
+        var rgba = [UInt8](repeating: 0, count: 4)
+        let samplePixel = CGRect(x: 2, y: floor(previewImage.extent.midY), width: 1, height: 1)
+        CIContext().render(previewImage, toBitmap: &rgba, rowBytes: 4, bounds: samplePixel,
+                           format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        app.navigationBars["Background Color"].buttons["BackButton"].tap()
+        XCTAssertEqual(String(format: "#%02X%02X%02X", rgba[0], rgba[1], rgba[2]), background.value as? String)
         XCTAssertNotEqual(background.value as? String, oldColor)
         app.buttons["Dark"].tap()
         let caps = app.switches["Show keycaps"].firstMatch

@@ -73,9 +73,10 @@ extension CustomColorTheme {
     var palette: KeyboardPalette {
         let light = usesLightKeys
         let canvas = tint(toward: 0, by: 0)
-        let letter = tint(toward: light ? 0xFFFDFC : 0x303239, by: 0.82)
-        let modifier = tint(toward: light ? 0xD0CDD1 : 0x21232A, by: 0.83)
-        let accent = tint(toward: light ? 0xD4E6EF : 0x444D61, by: 0.78)
+        let letter = tint(toward: light ? 0xFFFDFC : 0x303239, by: showsKeycaps ? 0.70 : 0.82)
+        let modifier = tint(toward: light ? 0xD0CDD1 : 0x21232A, by: showsKeycaps ? 0.71 : 0.83)
+        let darkAccent: UInt32 = showsKeycaps ? 0x363D4F : 0x444D61
+        let accent = tint(toward: light ? 0xD4E6EF : darkAccent, by: showsKeycaps ? 0.72 : 0.78)
         let pressColor: UInt32
         if showsKeycaps {
             pressColor = light ? 0xAAAEB8 : 0x515B69
