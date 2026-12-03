@@ -2,6 +2,7 @@
 
 ## 0.1.5 (build 18, unreleased)
 
+- Choose System, Light, Dark, Jade, Rosewood or Dusk in **Themes** on the app’s main screen or from the keyboard’s MBoard menu.
 - Emoji stay in their familiar places across sessions. Recently Used shows the latest emoji on the left. Its eight slots stay steady while you tap the row and show the updated order when you return. Tap a category icon to jump through the catalog.
 
 - Turn off **English Keyboard** in the logo menu for Burmese typing with a wider Space key. Emoji search keeps its language switch and remembers your choice the next time you search.

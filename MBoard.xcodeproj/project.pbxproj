@@ -8,8 +8,11 @@
 
 /* Begin PBXBuildFile section */
 		B19000000000000000000001 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
+		B20000000000000000000001 /* KeyboardThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* KeyboardThemePalette.swift */; };
 		B19000000000000000000002 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
+		B20000000000000000000002 /* KeyboardThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* KeyboardThemePalette.swift */; };
 		B19000000000000000000003 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000000 /* KeyboardPreferences.swift */; };
+		B20000000000000000000003 /* KeyboardThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* KeyboardThemePalette.swift */; };
 		B19000000000000000000005 /* KeyboardPreferencesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000004 /* KeyboardPreferencesController.swift */; };
 		B19000000000000000000008 /* SupportController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000007 /* SupportController.swift */; };
 		B1900000000000000000000A /* GuideTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19000000000000000000009 /* GuideTextView.swift */; };
@@ -28,6 +31,7 @@
 		B15000000000000000000010 /* KeyboardHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B15000000000000000000001 /* KeyboardHaptics.swift */; };
 		B13000000000000000000000 /* PRIVACY.md in Resources */ = {isa = PBXBuildFile; fileRef = B12000000000000000000000 /* PRIVACY.md */; };
 		EAB000000000000000000001 /* TypingTipsController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB000000000000000000002 /* TypingTipsController.swift */; };
+		EAC000000000000000000001 /* ThemesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC000000000000000000002 /* ThemesController.swift */; };
         EAA000000000000000000001 /* EmojiCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAA000000000000000000002 /* EmojiCatalog.swift */; };
 		B11000000000000000000001 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000000 /* Brand.xcassets */; };
 		B11000000000000000000000 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000000 /* Brand.xcassets */; };
@@ -86,6 +90,7 @@
 
 /* Begin PBXFileReference section */
 		B19000000000000000000000 /* KeyboardPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPreferences.swift; sourceTree = "<group>"; };
+		B20000000000000000000000 /* KeyboardThemePalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/KeyboardThemePalette.swift; sourceTree = "<group>"; };
 		B19000000000000000000004 /* KeyboardPreferencesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPreferencesController.swift; sourceTree = "<group>"; };
 		B19000000000000000000007 /* SupportController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportController.swift; sourceTree = "<group>"; };
 		B19000000000000000000009 /* GuideTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideTextView.swift; sourceTree = "<group>"; };
@@ -97,6 +102,7 @@
 		B15000000000000000000001 /* KeyboardHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/KeyboardHaptics.swift; sourceTree = "<group>"; };
 		B12000000000000000000000 /* PRIVACY.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = PRIVACY.md; sourceTree = "<group>"; };
 		EAB000000000000000000002 /* TypingTipsController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypingTipsController.swift; sourceTree = "<group>"; };
+		EAC000000000000000000002 /* ThemesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemesController.swift; sourceTree = "<group>"; };
         EAA000000000000000000002 /* EmojiCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiCatalog.swift; sourceTree = "<group>"; };
 		B10000000000000000000000 /* Brand.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Brand.xcassets; path = Shared/Brand.xcassets; sourceTree = "<group>"; };
 		B01000000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -181,6 +187,7 @@
 				B10000000000000000000000 /* Brand.xcassets */,
 				B12000000000000000000001 /* PrivacyPolicyTextView.swift */,
 				B15000000000000000000001 /* KeyboardHaptics.swift */,
+				B20000000000000000000000 /* KeyboardThemePalette.swift */,
 				B19000000000000000000006 /* MBoard.entitlements */,
 				B12000000000000000000000 /* PRIVACY.md */,
 				78ACAB5494550BF50ED46ED6 /* Core */,
@@ -219,6 +226,7 @@
 			children = (
 				4B17619A53D78C60CBEDDF17 /* AppDelegate.swift */,
 				EAB000000000000000000002 /* TypingTipsController.swift */,
+				EAC000000000000000000002 /* ThemesController.swift */,
 				B19000000000000000000004 /* KeyboardPreferencesController.swift */,
 				B19000000000000000000007 /* SupportController.swift */,
 				B19000000000000000000009 /* GuideTextView.swift */,
@@ -395,6 +403,7 @@
 				B16000000000000000000003 /* KeyButton.swift in Sources */,
 				B16000000000000000000004 /* KeyboardLayout.swift in Sources */,
 				B19000000000000000000003 /* KeyboardPreferences.swift in Sources */,
+				B20000000000000000000003 /* KeyboardThemePalette.swift in Sources */,
 				B16000000000000000000005 /* BurmeseComposition.swift in Sources */,
 				B16000000000000000000006 /* Completions.swift in Sources */,
 				B18000000000000000000003 /* TextReplacements.swift in Sources */,
@@ -409,10 +418,12 @@
 			files = (
 				0882EE9AAD1815D53061CCDE /* AppDelegate.swift in Sources */,
 				EAB000000000000000000001 /* TypingTipsController.swift in Sources */,
+				EAC000000000000000000001 /* ThemesController.swift in Sources */,
 				B19000000000000000000005 /* KeyboardPreferencesController.swift in Sources */,
 				B19000000000000000000008 /* SupportController.swift in Sources */,
 				B1900000000000000000000A /* GuideTextView.swift in Sources */,
 				B19000000000000000000001 /* KeyboardPreferences.swift in Sources */,
+				B20000000000000000000001 /* KeyboardThemePalette.swift in Sources */,
 				B13000000000000000000010 /* PrivacyPolicyTextView.swift in Sources */,
 				B15000000000000000000010 /* KeyboardHaptics.swift in Sources */,
 			);
@@ -431,6 +442,7 @@
 				EA290979DFA6445BB39DB7FE /* LearnedWords.swift in Sources */,
 				22A05C65DBFE3332C4F97F63 /* KeyboardLayout.swift in Sources */,
 				B19000000000000000000002 /* KeyboardPreferences.swift in Sources */,
+				B20000000000000000000002 /* KeyboardThemePalette.swift in Sources */,
 				911DA214BCC4CDCB3E15B544 /* EmojiPicker.swift in Sources */,
                 EAA000000000000000000001 /* EmojiCatalog.swift in Sources */,
 			);

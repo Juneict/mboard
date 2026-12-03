@@ -68,7 +68,7 @@ final class KeyAppearanceTests: XCTestCase {
         try withButtonShapes { setEnabled in
             setEnabled(false)
             let key = KeyButton(title: "Done", modifier: true)
-            key.fill = .clear
+            key.surface = .transparent
             XCTAssertEqual(key.layer.borderWidth, 0)
             setEnabled(true)
             XCTAssertEqual(key.layer.borderWidth, 1)
@@ -79,9 +79,9 @@ final class KeyAppearanceTests: XCTestCase {
             }
             key.isHighlighted = true
             XCTAssertEqual(key.layer.borderWidth, 1)
-            key.fill = KeyColors.letter
+            key.surface = .letter
             XCTAssertEqual(key.layer.borderWidth, 0)
-            key.fill = .clear
+            key.surface = .transparent
             XCTAssertEqual(key.layer.borderWidth, 1)
             setEnabled(false)
             XCTAssertEqual(key.layer.borderWidth, 0)

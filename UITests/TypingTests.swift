@@ -773,6 +773,61 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "a@b.c  ")
     }
 
+    func testThemesSyncBetweenAppAndKeyboard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        func openThemes() {
+            let table = app.tables.firstMatch
+            let themes = table.cells["openThemes"]
+            for _ in 0..<4 where !themes.isHittable { table.swipeUp() }
+            themes.tap()
+            XCTAssertTrue(app.navigationBars["Themes"].waitForExistence(timeout: 3))
+        }
+        openThemes()
+        let names = ["system", "light", "dark", "jade", "rosewood", "dusk"]
+        let original = names.first { app.cells["theme." + $0].isSelected }
+        XCTAssertNotNil(original)
+        defer {
+            if let original {
+                if !app.navigationBars["Themes"].exists {
+                    app.terminate()
+                    app.launch()
+                    openThemes()
+                }
+                app.cells["theme." + original].tap()
+            }
+        }
+        app.cells["theme.jade"].tap()
+        XCTAssertTrue(app.cells["theme.jade"].isSelected)
+        captureComposition(app, "Theme gallery")
+        app.navigationBars["Themes"].buttons.firstMatch.tap()
+        let field = app.textViews["practice"]
+        for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
+        field.tap()
+        let space = app.buttons["Space"]
+        XCTAssertTrue(space.waitForExistence(timeout: 5))
+        captureComposition(app, "Jade typing keyboard")
+        app.buttons["Show symbols"].tap()
+        app.buttons["key.@"].tap()
+        let previousFrame = space.frame
+        let jadeSpace = space.screenshot().pngRepresentation
+        menuChoice("Themes", in: app).tap()
+        XCTAssertTrue(visibleMenuItem("Jade", in: app).isSelected)
+        visibleMenuItem("Dusk", in: app).tap()
+        XCTAssertTrue(app.buttons["Show letters"].exists)
+        XCTAssertEqual(field.value as? String, "@")
+        XCTAssertEqual(space.frame, previousFrame)
+        XCTAssertNotEqual(space.screenshot().pngRepresentation, jadeSpace)
+        captureComposition(app, "Dusk typing keyboard")
+        app.buttons["key.#"].tap()
+        XCTAssertEqual(field.value as? String, "@#")
+        app.terminate()
+        app.launch()
+        openThemes()
+        XCTAssertTrue(app.cells["theme.dusk"].isSelected)
+    }
+
     func testFlatLogoMenuAndHideKeyboard() {
         continueAfterFailure = false
         let app = XCUIApplication()

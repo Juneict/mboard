@@ -49,7 +49,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         case practice
         case instruction(String)
         case openSettings
-        case typingTips
+        case themes, typingTips
         case privacy
         case support
     }
@@ -66,7 +66,7 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         return [
             ("စာရိုက်စမ်းရန်", [.practice]),
             ("Keyboard ထည့်ရန်", instructions),
-            (nil, [.typingTips, .privacy, .support])
+            (nil, [.themes, .typingTips, .privacy, .support])
         ]
     }()
 
@@ -83,6 +83,10 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         view.backgroundColor = .systemGroupedBackground
         tableView.backgroundColor = .clear
         tableView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshThemeRow),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshThemeRow),
+                                               name: UIResponder.keyboardDidHideNotification, object: nil)
         tableView.dataSource = self
         tableView.delegate = self
         tableView.translatesAutoresizingMaskIntoConstraints = false
@@ -135,6 +139,27 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         dismissTap.cancelsTouchesInView = false
         dismissTap.delegate = self
         view.addGestureRecognizer(dismissTap)
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        refreshThemeRow()
+    }
+
+    @objc private func refreshThemeRow() {
+        if let cell = tableView.visibleCells.first(where: { $0.accessibilityIdentifier == "openThemes" }) {
+            cell.contentConfiguration = themeRowContent(for: cell)
+        }
+    }
+
+    private func themeRowContent(for cell: UITableViewCell) -> UIListContentConfiguration {
+        var content = cell.defaultContentConfiguration()
+        let theme = KeyboardTheme.current
+        content.text = "Themes"
+        content.image = theme.swatch(in: traitCollection)
+        content.secondaryText = theme.title
+        content.secondaryTextProperties.color = .secondaryLabel
+        return content
     }
 
     override func viewDidLayoutSubviews() {
@@ -251,6 +276,9 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
             content.textProperties.font = .preferredFont(forTextStyle: .headline)
             content.textProperties.color = view.tintColor
             cell.accessibilityIdentifier = "openSettings"
+        case .themes:
+            content = themeRowContent(for: cell)
+            cell.accessibilityIdentifier = "openThemes"
         case .typingTips:
             content.text = "Typing Tips"
             cell.accessibilityIdentifier = "openTypingTips"
@@ -289,6 +317,9 @@ final class SetupController: UIViewController, UITableViewDataSource, UITableVie
         case .openSettings:
             endTyping()
             openMBoardSystemSettings()
+        case .themes:
+            endTyping()
+            navigationController?.pushViewController(ThemesController(), animated: true)
         case .typingTips:
             endTyping()
             navigationController?.pushViewController(TypingTipsController(), animated: true)

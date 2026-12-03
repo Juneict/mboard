@@ -1,6 +1,25 @@
 import Foundation
 import Security
 
+enum KeyboardTheme: String, CaseIterable {
+    case system, light, dark, jade, rosewood, dusk
+
+    var title: String { rawValue.capitalized }
+
+    // Both processes can update this device-local item with Full Access off.
+    private static let service = "com.eimg.mboard.keyboard-theme"
+
+    static var current: Self {
+        guard let data = KeyboardPreferences.read(service: service, file: KeyboardPreferences.sharedFile),
+              let name = String(data: data, encoding: .utf8) else { return .system }
+        return Self(rawValue: name) ?? .system
+    }
+
+    func save() -> Bool {
+        KeyboardPreferences.store(Data(rawValue.utf8), service: Self.service, file: KeyboardPreferences.sharedFile)
+    }
+}
+
 enum CapitalizationStyle: String, CaseIterable, Codable {
     case off, sentenceStarts, firstEnglishWord, everyEnglishWord
 }
@@ -120,7 +139,7 @@ struct KeyboardPreferences: Codable, Equatable {
         return (try? JSONDecoder().decode(Self.self, from: data)) ?? Self()
     }
 
-    private static func store(_ data: Data, service: String, file: URL?) -> Bool {
+    fileprivate static func store(_ data: Data, service: String, file: URL?) -> Bool {
         guard let query = query(service: service, file: file) else { return false }
         var item = query
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -133,7 +152,7 @@ struct KeyboardPreferences: Codable, Equatable {
         return status == errSecSuccess
     }
 
-    private static func read(service: String, file: URL?) -> Data? {
+    fileprivate static func read(service: String, file: URL?) -> Data? {
         guard var query = query(service: service, file: file) else { return nil }
         query[kSecReturnData as String] = true
         var item: CFTypeRef?

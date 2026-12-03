@@ -370,7 +370,7 @@ final class EmojiPicker: UIView, UICollectionViewDataSource, UICollectionViewDel
     }
 
     private func configureHeaderButton(_ button: KeyButton, width: CGFloat = 38, action: @escaping () -> Void) {
-        button.fill = .clear
+        button.surface = .transparent
         let constraint = button.widthAnchor.constraint(equalToConstant: width)
         constraint.priority = .defaultHigh
         constraint.isActive = true

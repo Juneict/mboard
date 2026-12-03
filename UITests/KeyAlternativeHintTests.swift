@@ -164,7 +164,7 @@ final class KeyAlternativeHintTests: XCTestCase {
                 let key = KeyButton(title: LetterKey.label(for: letter.text))
                 key.frame = CGRect(x: 0, y: 0, width: width, height: height)
                 key.overrideUserInterfaceStyle = .light
-                key.fill = .clear
+                key.surface = .transparent
                 key.layer.borderWidth = 0
                 key.layer.shadowOpacity = 0
                 key.updateSizing(scale: scale)
@@ -206,7 +206,7 @@ final class KeyAlternativeHintTests: XCTestCase {
         for (title, modifier) in samples {
             let key = KeyButton(title: title, modifier: modifier)
             key.frame = CGRect(x: 0, y: 0, width: 70, height: 24)
-            key.fill = .clear
+            key.surface = .transparent
             key.layer.borderWidth = 0
             key.layer.shadowOpacity = 0
             key.layoutIfNeeded()
@@ -233,7 +233,7 @@ final class KeyAlternativeHintTests: XCTestCase {
                 let key = KeyButton(title: title)
                 key.frame = CGRect(x: 0, y: 0, width: width, height: height)
                 key.updateSizing(scale: scale)
-                key.fill = .clear
+                key.surface = .transparent
                 key.layer.borderWidth = 0
                 key.layer.shadowOpacity = 0
                 key.layoutIfNeeded()

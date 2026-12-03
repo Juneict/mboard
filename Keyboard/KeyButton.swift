@@ -1,25 +1,6 @@
 import CoreText
 import UIKit
 
-enum KeyColors {
-    private static func adaptive(light: UIColor, dark: UIColor) -> UIColor {
-        UIColor { traits in
-            let color = traits.userInterfaceStyle == .dark ? dark : light
-            return color.resolvedColor(with: traits)
-        }
-    }
-    static let letter = adaptive(light: .white, dark: .systemGray3)
-    static let alternateSurface = adaptive(light: UIColor(white: 0.90, alpha: 1),
-                                           dark: UIColor(white: 0.39, alpha: 1))
-    static let alternateSelection = adaptive(light: UIColor(red: 0.70, green: 0.82, blue: 0.95, alpha: 1),
-                                             dark: UIColor(red: 0.22, green: 0.35, blue: 0.49, alpha: 1))
-    static let modifier = adaptive(light: .systemGray4, dark: .systemGray5)
-    static let languageSwitch = adaptive(light: UIColor(red: 0.75, green: 0.86, blue: 1, alpha: 1),
-                                         dark: UIColor(red: 0.13, green: 0.29, blue: 0.45, alpha: 1))
-    static let pressed = adaptive(light: .systemGray3, dark: .systemGray2)
-    static let ink = UIColor.label
-}
-
 /// Only the gaps between typing keys need additional hit testing. UIKit handles
 /// ordinary key hits, toolbar controls and gesture recognizers as usual.
 final class TypingKeyArea: UIStackView {
@@ -98,7 +79,9 @@ final class KeyButton: UIButton {
             offset = ink.midY - (font.ascender + font.descender) / 2
         }
     }
-    var fill: UIColor = KeyColors.letter { didSet { updateFill() } }
+    enum Surface { case letter, modifier, accent, transparent }
+    var surface: Surface { didSet { updateFill() } }
+    var palette = KeyboardTheme.system.palette { didSet { updateFill() } }
     override var isHighlighted: Bool { didSet { updateFill() } }
     override var isEnabled: Bool {
         didSet {
@@ -107,7 +90,14 @@ final class KeyButton: UIButton {
         }
     }
     @objc private func updateFill() {
-        backgroundColor = isHighlighted ? KeyColors.pressed : fill
+        let fill: UIColor
+        switch surface {
+        case .letter: fill = palette.letter
+        case .modifier: fill = palette.modifier
+        case .accent: fill = palette.accent
+        case .transparent: fill = .clear
+        }
+        backgroundColor = isHighlighted ? palette.pressed : fill
         layer.shadowOpacity = fill == .clear || isHighlighted ? 0 : 0.18
         // Transparent commands (such as emoji Done) have no keycap to convey
         // their shape, so provide an outline when Button Shapes is enabled.
@@ -116,9 +106,9 @@ final class KeyButton: UIButton {
     }
 
     init(title: String, symbol: String? = nil, modifier: Bool = false) {
+        surface = modifier ? .modifier : .letter
         self.modifier = modifier
         super.init(frame: .zero)
-        fill = modifier ? KeyColors.modifier : KeyColors.letter
         layer.cornerRadius = 8
         layer.cornerCurve = .continuous
         layer.shadowOffset = CGSize(width: 0, height: 1)
@@ -385,6 +375,7 @@ final class KeyPopup: UIView {
         let keyFrame = key.convert(key.bounds, to: board)
         let availableWidth = board.bounds.width - 4
         guard availableWidth > 0, values.indices.contains(defaultIndex) else { return }
+        overrideUserInterfaceStyle = key.traitCollection.userInterfaceStyle
         source = key
         sourceFrame = keyFrame
         boardBounds = board.bounds
@@ -392,7 +383,7 @@ final class KeyPopup: UIView {
         holdStart = start
         holdPoint = start
         let isCharacterHold = start != nil && symbol == nil
-        backgroundColor = isCharacterHold ? KeyColors.alternateSurface : KeyColors.letter
+        backgroundColor = isCharacterHold ? key.palette.alternate : key.palette.letter
         layer.shadowRadius = isCharacterHold ? 4 : 2
         layer.shadowOffset = CGSize(width: 0, height: isCharacterHold ? 3 : 1)
         self.defaultIndex = defaultIndex
@@ -435,7 +426,7 @@ final class KeyPopup: UIView {
                 label.text = LetterKey.label(for: value)
             }
             label.isHidden = false
-            label.backgroundColor = index == selected && values.count > 1 ? KeyColors.alternateSelection : .clear
+            label.backgroundColor = index == selected && values.count > 1 ? key.palette.selection : .clear
         }
         for label in labels.dropFirst(values.count) { label.isHidden = true }
         alpha = 1
@@ -469,7 +460,7 @@ final class KeyPopup: UIView {
         guard next != selected else { return }
         labels[selected].backgroundColor = .clear
         selected = next
-        labels[next].backgroundColor = KeyColors.alternateSelection
+        labels[next].backgroundColor = source?.palette.selection
     }
 
     func release(_ key: KeyButton) {

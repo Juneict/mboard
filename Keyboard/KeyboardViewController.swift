@@ -116,6 +116,8 @@ final class KeyboardViewController: UIInputViewController {
     private var bottomHeight: NSLayoutConstraint?
     private let candidates = UIStackView()
     private weak var highlightedSuggestion: UIButton?
+    private var theme = KeyboardTheme.current
+    private let typingBackdrop = UIView()
     private let menuButton = UIButton(type: .system)
     private let hideButton = UIButton(type: .system)
     private var height: NSLayoutConstraint?
@@ -247,6 +249,9 @@ final class KeyboardViewController: UIInputViewController {
         keyArea.axis = .vertical
         keyArea.spacing = KeyButton.rowSpacing
         keyArea.translatesAutoresizingMaskIntoConstraints = false
+        typingBackdrop.isUserInteractionEnabled = false
+        typingBackdrop.translatesAutoresizingMaskIntoConstraints = false
+        board.addSubview(typingBackdrop)
         board.addSubview(keyArea)
         let top = keyArea.topAnchor.constraint(equalTo: board.topAnchor, constant: contentTopInset)
         keyAreaTop = top
@@ -255,6 +260,10 @@ final class KeyboardViewController: UIInputViewController {
         NSLayoutConstraint.activate([
             board.leadingAnchor.constraint(equalTo: view.leadingAnchor), board.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             board.topAnchor.constraint(equalTo: view.topAnchor), board.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            typingBackdrop.leadingAnchor.constraint(equalTo: board.leadingAnchor),
+            typingBackdrop.trailingAnchor.constraint(equalTo: board.trailingAnchor),
+            typingBackdrop.topAnchor.constraint(equalTo: rows.topAnchor, constant: -KeyButton.rowSpacing / 2),
+            typingBackdrop.bottomAnchor.constraint(equalTo: board.safeAreaLayoutGuide.bottomAnchor),
             keyArea.leadingAnchor.constraint(equalTo: board.safeAreaLayoutGuide.leadingAnchor, constant: 4),
             keyArea.trailingAnchor.constraint(equalTo: board.safeAreaLayoutGuide.trailingAnchor, constant: -4),
             top,
@@ -331,6 +340,11 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         let file = KeyboardPreferences.sharedFile
+        let savedTheme = KeyboardTheme.current
+        if theme != savedTheme {
+            theme = savedTheme
+            applyTheme()
+        }
         let preferences = KeyboardPreferences.load(from: file)
         let legacy = KeyboardPreferences.legacyChoices(defaults: .standard)
         if !publishedLegacyPreferences, let legacy {
@@ -508,7 +522,23 @@ final class KeyboardViewController: UIInputViewController {
             self?.updateSuggestions(force: true)
         }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
-        menuButton.menu = UIMenu(children: [english, suggestions, replacements, learned])
+        let themeChoices = KeyboardTheme.allCases.map { choice in
+            UIAction(title: choice.title, image: choice.swatch(in: traitCollection),
+                     state: theme == choice ? .on : .off) { [weak self] _ in
+                guard let self, choice != theme else { return }
+                guard choice.save() else {
+                    let alert = UIAlertController(title: "Couldn’t save theme", message: nil, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "OK", style: .default))
+                    present(alert, animated: true)
+                    return
+                }
+                theme = choice
+                applyTheme()
+                configureSettingsMenu()
+            }
+        }
+        let themes = UIMenu(title: "Themes", image: UIImage(systemName: "paintpalette"), children: themeChoices)
+        menuButton.menu = UIMenu(children: [themes, english, suggestions, replacements, learned])
     }
 
     private func englishShift(for context: HostContext) -> Bool {
@@ -986,13 +1016,13 @@ final class KeyboardViewController: UIInputViewController {
             let languages = command(language == .burmese ? "abc" : "ကခ") { [weak self] in
                 self?.switchTypingLanguage()
             }
-            languages.fill = KeyColors.languageSwitch
+            languages.surface = .accent
             languages.accessibilityLabel = language == .burmese ? "Switch to English" : "Switch to Burmese"
             bottom.addArrangedSubview(languages)
         }
         let space = command(isSearchingEmoji ? "Emoji search" : language.title) { [weak self] in self?.tapSpace() }
         space.accessibilityLabel = "Space"
-        space.fill = KeyColors.letter
+        space.surface = .letter
         if isSearchingEmoji { space.accessibilityHint = "Adds a space to the emoji search." }
         if !isSearchingEmoji {
             space.accessibilityHint = "Hold and drag left or right to move the cursor."
@@ -1022,8 +1052,17 @@ final class KeyboardViewController: UIInputViewController {
             }
             button.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: fraction).isActive = true
         }
+        applyTheme()
         // Request the height of these rows as part of rebuilding them.
         updateKeyboardHeight()
+    }
+
+    private func applyTheme() {
+        let palette = theme.palette
+        typingBackdrop.backgroundColor = palette.canvas
+        rows.overrideUserInterfaceStyle = theme.style
+        bottom.overrideUserInterfaceStyle = theme.style
+        for key in keyArea.keys { key.palette = palette }
     }
 
     private var canReturn: Bool {
@@ -1104,6 +1143,7 @@ final class KeyboardViewController: UIInputViewController {
         emojiPicker = picker
         updateSuggestions()
         keyArea.isHidden = true
+        typingBackdrop.isHidden = true
     }
 
     private func updateEmojiLayout() {
@@ -1122,6 +1162,7 @@ final class KeyboardViewController: UIInputViewController {
             let constraint = picker.bottomAnchor.constraint(equalTo: bottom, constant: isSearchingEmoji ? -keyArea.spacing : 0)
             constraint.isActive = true
             pickerBottom = constraint
+            typingBackdrop.isHidden = !isSearchingEmoji
             keyArea.isHidden = !isSearchingEmoji
             manualShiftContext = nil
             symbolPage = nil
@@ -1142,6 +1183,7 @@ final class KeyboardViewController: UIInputViewController {
         isSearchingEmoji = false
         emojiSearchContext = nil
         if primaryLanguage != language.rawValue { primaryLanguage = language.rawValue }
+        typingBackdrop.isHidden = false
         keyArea.isHidden = false
         if wasSearching {
             capsLockDocument = nil
