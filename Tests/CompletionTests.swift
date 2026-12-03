@@ -3,6 +3,34 @@ import XCTest
 @testable import MBoardCore
 
 final class CompletionTests: XCTestCase {
+    func testQuotedSpellingLearnsExactCaseFromOnePickAndCanBeForgotten() throws {
+        for word in ["MBoard", "XQZ", "O’Zenn"] {
+            let token = try XCTUnwrap(EnglishToken(before: word, after: ""))
+            let suggestions = Completions.englishSuggestions(token, apple: [], guesses: [], learned: [], allCaps: false)
+            XCTAssertEqual(suggestions.count, 1)
+            let literal = try XCTUnwrap(suggestions.first)
+            XCTAssertEqual(literal.title, word)
+            XCTAssertTrue(literal.teachesSpelling)
+            let caret = HostContext(document: UUID(), before: word, after: "", selection: nil)
+            XCTAssertTrue(literal.confirmed(from: caret, to: caret))
+            var history = LearnedWords()
+            history.record(literal.title, language: .english, intentionalCase: true)
+            let ranked = history.ranking(for: .english)
+            let prefix = try XCTUnwrap(EnglishToken(before: Completions.key(String(word.prefix(2))), after: ""))
+            let first = Completions.englishSuggestions(prefix, apple: [], guesses: [], learned: ranked.words,
+                                                        allCaps: false, personalCase: ranked.personalCase).first
+            XCTAssertEqual(first?.title, word)
+            XCTAssertEqual(first?.learned, true)
+            history.forget(word, language: .english)
+            XCTAssertTrue(history.ranked(for: .english).isEmpty)
+        }
+        XCTAssertFalse(Completion(title: "abc", suffix: "", action: .keepShortcut("abc")).teachesSpelling)
+        for (left, right) in [("Zqx", "vv"), ("Zqx'", "")] {
+            let token = try XCTUnwrap(EnglishToken(before: left, after: right))
+            XCTAssertTrue(Completions.englishSuggestions(token, apple: [], guesses: [], learned: [], allCaps: false).isEmpty)
+        }
+    }
+
     func testEnglishCorrectionAndPhraseCandidates() throws {
         func titles(_ left: String, _ right: String, _ guesses: [String] = []) throws -> [String] {
             let token = try XCTUnwrap(EnglishToken(before: left, after: right))
@@ -74,6 +102,18 @@ final class CompletionTests: XCTestCase {
                                                      allCaps: false, personalCase: ["teh": "Teh"])
         XCTAssertEqual(results.prefix(2).map(\.title), ["the", "Teh"])
         XCTAssertTrue(results[1].learned)
+    }
+
+    func testSavedBrandCaseSurvivesSentenceCapitalization() throws {
+        func firstChoice(_ prefix: String, saved: String, allCaps: Bool = false) throws -> String? {
+            let token = try XCTUnwrap(EnglishToken(before: prefix, after: ""))
+            return Completions.englishSuggestions(token, apple: [], guesses: [], learned: [saved],
+                                                  allCaps: allCaps, personalCase: [Completions.key(saved): saved]).first?.title
+        }
+        XCTAssertEqual(try firstChoice("Iph", saved: "iPhone"), "iPhone")
+        XCTAssertEqual(try firstChoice("Mbo", saved: "MBoard"), "MBoard")
+        XCTAssertEqual(try firstChoice("Hel", saved: "hello"), "Hello")
+        XCTAssertEqual(try firstChoice("IPH", saved: "iPhone", allCaps: true), "IPHONE")
     }
 
     func testTokenInspectionBoundsAndClosingQuotes() throws {

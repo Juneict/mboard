@@ -22,6 +22,10 @@ struct Completion: Equatable {
         return false
     }
 
+    var teachesSpelling: Bool {
+        action == .keep && title.last.map(EnglishToken.isLetter) == true
+    }
+
     func confirmed(from original: HostContext, to result: HostContext) -> Bool {
         guard let visible = result.before, !visible.isEmpty, result != original || keepsSpelling else { return false }
         let before = original.before ?? "", after = original.after ?? ""
@@ -390,13 +394,19 @@ enum Completions {
         let known = learnedWord != nil
         let preferredCase = personalCase[literal]
         let sameSpelling = (preferredCase ?? learnedWord) == source
+        func canOfferPersonalCase(_ spelling: String) -> Bool {
+            guard !allCaps else { return false }
+            if source == source.lowercased() || spelling.hasPrefix(source) { return true }
+            // A sentence-initial capital can still complete a name like iPhone.
+            // Keep ordinary sentence capitalization and deliberately uppercase prefixes.
+            return spelling != spelling.lowercased() && (source.count == 1 || source != source.uppercased())
+        }
         let contraction = contractions[literal]
         let secondaryContraction = contraction != nil && (ambiguousContractions.contains(literal) || known)
         // Prefer an established correction over a speculative dictionary split.
         if !sameSpelling, let correction = commonTypos[literal] { offer(correction) }
         if let contraction, !secondaryContraction { offer(contraction) }
-        if known, !allCaps, source == source.lowercased(), let spelling = preferredCase,
-           spelling != source, spelling.caseInsensitiveCompare(source) == .orderedSame {
+        if known, let spelling = preferredCase, canOfferPersonalCase(spelling), spelling != source {
             choices.append(Completion(title: spelling, suffix: "", learned: true, action: .replace(token)))
         }
         // A spelling dictionary may itself propose a missed space. Accept only
@@ -412,9 +422,7 @@ enum Completions {
             let completions = matches(before: source, language: .english, apple: apple + extensionsOfPrefix,
                                       learned: learned, allCaps: allCaps).map {
                 candidate -> Completion in
-                guard candidate.learned, !allCaps, let spelling = personalCase[key(candidate.title)],
-                      source == source.lowercased() || spelling.hasPrefix(source),
-                      spelling.caseInsensitiveCompare(candidate.title) == .orderedSame,
+                guard candidate.learned, let spelling = personalCase[key(candidate.title)], canOfferPersonalCase(spelling),
                       spelling != candidate.title else { return candidate }
                 return Completion(title: spelling, suffix: "", learned: true, action: .replace(token))
             }
@@ -447,12 +455,14 @@ enum Completions {
             if case .replace = candidate.action { return true }
             return false
         }
-        if let correction,
+        if choices.isEmpty, token.right.isEmpty, source.last.map(EnglishToken.isLetter) == true {
+            choices.append(Completion(title: source, suffix: "", learned: known, action: .keep))
+        } else if let correction,
            !choices.contains(where: { $0.action == .keep }) {
             let first = choices[0]
             let second = first == correction ? choices.dropFirst().first : correction
             choices = [first, second].compactMap { $0 }
-            choices.append(Completion(title: source, suffix: "", action: .keep))
+            choices.append(Completion(title: source, suffix: "", learned: known, action: .keep))
         }
         return choices
     }

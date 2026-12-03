@@ -128,7 +128,15 @@ final class KeyboardViewController: UIInputViewController {
     }
     private var emojiSearchContext: HostContext?
     private var isInsertingEmoji = false
-    private var language = Language(rawValue: UserDefaults.standard.string(forKey: "language") ?? "") ?? .burmese
+    private enum LanguageChoice: String {
+        // Keep the saved values used by earlier bilingual keyboards.
+        case burmese = "my", english = "en", burmeseOnly
+
+        static var saved: Self { Self(rawValue: UserDefaults.standard.string(forKey: "language") ?? "") ?? .burmese }
+        var language: Language { self == .english ? .english : .burmese }
+    }
+    private var languageChoice = LanguageChoice.saved
+    private var language: Language { languageChoice.language }
     private var capitalizationStyle = CapitalizationStyle(defaults: .standard)
     private var wordSuggestions = UserDefaults.standard.object(forKey: "wordSuggestions") as? Bool ?? true
     private var autoTextReplacement = UserDefaults.standard.bool(forKey: TextReplacements.automaticPreferenceKey)
@@ -356,6 +364,7 @@ final class KeyboardViewController: UIInputViewController {
         let savedAlternatives = choices.keyAlternatives
         let alternativesChanged = showKeyAlternatives != savedAlternatives
         showKeyAlternatives = savedAlternatives
+        applyLanguageChoice(.saved)
         configureSettingsMenu()
         manualShiftContext = nil
         updateHostLayout(document: HostContext.identifier(textDocumentProxy), rebuildKeys: rebuildKeys)
@@ -468,6 +477,10 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func configureSettingsMenu() {
+        let english = UIAction(title: "English Keyboard", state: languageChoice == .burmeseOnly ? .off : .on) { [weak self] _ in
+            guard let self else { return }
+            chooseLanguage(languageChoice == .burmeseOnly ? .burmese : .burmeseOnly)
+        }
         let suggestions = UIAction(title: "Word Suggestions", state: wordSuggestions ? .on : .off) { [weak self] _ in
             guard let self else { return }
             wordSuggestions.toggle()
@@ -493,7 +506,7 @@ final class KeyboardViewController: UIInputViewController {
             self?.updateSuggestions(force: true)
         }
         let learned = UIMenu(title: "Clear Learned Words", children: [clear])
-        menuButton.menu = UIMenu(children: [suggestions, replacements, learned])
+        menuButton.menu = UIMenu(children: [english, suggestions, replacements, learned])
     }
 
     private func englishShift(for context: HostContext) -> Bool {
@@ -531,8 +544,20 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func switchLanguage() {
-        if deferDuringAutomaticUndo({ [weak self] in self?.switchLanguage() }) { return }
+    private func chooseLanguage(_ choice: LanguageChoice) {
+        if deferDuringAutomaticUndo({ [weak self] in self?.chooseLanguage(choice) }) { return }
+        UserDefaults.standard.set(choice.rawValue, forKey: "language")
+        applyLanguageChoice(choice)
+        configureSettingsMenu()
+    }
+
+    private func applyLanguageChoice(_ choice: LanguageChoice) {
+        guard choice != languageChoice else { return }
+        if language == choice.language {
+            languageChoice = choice
+            rebuild()
+            return
+        }
         cancelAutomaticUndo()
         finishTypingHistory()
         capsLockDocument = nil
@@ -541,11 +566,10 @@ final class KeyboardViewController: UIInputViewController {
         else { finishComposition() }
         doubleSpace = DoubleSpaceShortcut()
         typedOnSymbols = false
-        language = language == .burmese ? .english : .burmese
+        languageChoice = choice
         // Updating the system's input language emits an asynchronous host callback.
         // Search changes only our query keyboard; publish its language on exit.
         if !isSearchingEmoji { primaryLanguage = language.rawValue }
-        UserDefaults.standard.set(language.rawValue, forKey: "language")
         manualShiftContext = nil
         symbolPage = initialSymbolPage
         shift = language == .english && symbolPage == nil && englishShift(for: HostContext(textDocumentProxy))
@@ -911,10 +935,6 @@ final class KeyboardViewController: UIInputViewController {
             self.rebuild()
         }
         symbols.accessibilityLabel = symbolPage == nil ? "Show symbols" : "Show letters"
-        let destination = language == .burmese ? "abc" : "ကခ"
-        let languages = command(destination) { [weak self] in self?.switchLanguage() }
-        languages.fill = KeyColors.languageSwitch
-        languages.accessibilityLabel = language == .burmese ? "Switch to English" : "Switch to Burmese"
         bottom.addArrangedSubview(symbols)
         if needsInputModeSwitchKey {
             let globe = KeyButton(title: "Next keyboard", symbol: "globe", modifier: true)
@@ -944,7 +964,15 @@ final class KeyboardViewController: UIInputViewController {
             }]
         }
         bottom.addArrangedSubview(leadingKey)
-        bottom.addArrangedSubview(languages)
+        if languageChoice != .burmeseOnly {
+            let languages = command(language == .burmese ? "abc" : "ကခ") { [weak self] in
+                guard let self, languageChoice != .burmeseOnly else { return }
+                chooseLanguage(language == .burmese ? .english : .burmese)
+            }
+            languages.fill = KeyColors.languageSwitch
+            languages.accessibilityLabel = language == .burmese ? "Switch to English" : "Switch to Burmese"
+            bottom.addArrangedSubview(languages)
+        }
         let space = command(isSearchingEmoji ? "Emoji search" : language.title) { [weak self] in self?.tapSpace() }
         space.accessibilityLabel = "Space"
         space.fill = KeyColors.letter
@@ -1562,7 +1590,8 @@ final class KeyboardViewController: UIInputViewController {
             guard let self, let button else { return }
             accept(candidate, context: context, from: button)
         }) { return }
-        guard suggestionContext == context else { return }
+        guard wordSuggestions, emojiPicker == nil, textDocumentProxy.permitsPersonalSuggestions,
+              suggestionContext == context else { return }
         cancelAutomaticUndo()
         // Updating the editor can immediately remove the tapped button.
         let slot = button.convert(button.bounds, to: board)
@@ -1596,15 +1625,17 @@ final class KeyboardViewController: UIInputViewController {
         let result = HostContext(textDocumentProxy)
         let accepted = candidate.confirmed(from: context, to: result)
         if accepted {
+            playKeyFeedback()
             automaticReplacement.keep(at: result)
             caseChoice = nil
             if candidate.keepsSpelling {
                 caseChoice = EnglishCaseChoice(action: .keepSpelling, caret: result)
-                typingHistory = EnglishTypingHistory()
-                // Track the boundary so the next typed word can be learned normally.
-                // Keeping this spelling does not record a dictionary choice.
-                if candidate.action == .keep, learnsEnglish, (result.after ?? "").isEmpty {
-                    _ = typingHistory.accepted(candidate.title, from: context, to: result)
+                if candidate.teachesSpelling, learnsEnglish {
+                    let previous = typingHistory.accepted(candidate.title, from: context, to: result)
+                    LearnedWordStore.shared.record(candidate.title, language: .english,
+                                                   previous: previous, intentionalCase: true)
+                } else {
+                    typingHistory = EnglishTypingHistory()
                 }
             } else if candidate.isTextReplacement {
                 settleWord?.cancel()
@@ -1723,11 +1754,14 @@ final class KeyboardViewController: UIInputViewController {
                 $0 != immediate && ((immediate == nil && replacements.isEmpty) || !$0.keepsSpelling)
             }
             guard !additional.isEmpty else { return }
-            for candidate in additional { self.addSuggestion(candidate, context: context, language: mode) }
+            let onlyChoice = immediate == nil && replacements.isEmpty && additional.count == 1
+            for candidate in additional {
+                self.addSuggestion(candidate, context: context, language: mode, onlyChoice: onlyChoice)
+            }
         }
     }
 
-    private func addSuggestion(_ candidate: Completion, context: HostContext, language mode: Language) {
+    private func addSuggestion(_ candidate: Completion, context: HostContext, language mode: Language, onlyChoice: Bool = false) {
         guard !candidates.arrangedSubviews.flatMap(\.subviews).contains(where: {
             ($0 as? UIButton)?.accessibilityIdentifier == "completion." + candidate.title
         }) else { return }
@@ -1739,6 +1773,7 @@ final class KeyboardViewController: UIInputViewController {
         button.accessibilityIdentifier = "completion." + candidate.title
         button.setTitle(candidate.keepsSpelling ? "“" + candidate.title + "”" : candidate.title, for: .normal)
         if candidate.keepsSpelling { button.accessibilityLabel = "Keep " + candidate.title }
+        if candidate.teachesSpelling { button.accessibilityHint = "Remember this spelling for future suggestions." }
         if candidate.isTextReplacement { button.accessibilityHint = "Insert text replacement." }
         button.titleLabel?.font = .systemFont(ofSize: mode == .burmese ? 16 : 17)
         button.titleLabel?.adjustsFontSizeToFitWidth = true
@@ -1763,7 +1798,7 @@ final class KeyboardViewController: UIInputViewController {
             button.menu = UIMenu(children: [forget])
         }
         // A later result must never move the suggestion already under a finger.
-        let slots = candidate.keepsSpelling ? [2] : [1, 0, 2]
+        let slots = candidate.keepsSpelling && !onlyChoice ? [2] : [1, 0, 2]
         guard let slot = slots.map({ candidates.arrangedSubviews[$0] }).first(where: { $0.subviews.isEmpty })
         else { return }
         button.frame = slot.bounds

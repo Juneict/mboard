@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.4 (build 17, unreleased)
+## 0.1.5 (build 18, unreleased)
+
+- Turn off **English Keyboard** in the logo menu for a Burmese layout with a wider Space key, including in emoji search. Turn it back on to restore the language switch.
+- Tap a quoted English word to remember its exact spelling and capitalization for future suggestions. When there are no other suggestions, the word appears in quotes in the center. Keeping an iOS text replacement shortcut still skips that expansion for the current occurrence.
+- With **Every Keypress** and Full Access enabled on a supported iPhone, accepting a suggestion gives the same light tick as a typing key.
+
+## 0.1.4 (build 17, submitted for App Store review)
 
 - Type ံ and ု in either order after a Burmese consonant. Both orders now give ကုံ after က and ပုံ after ပ, including in ဓာတ်ပုံ.
 - Tap the same spot in the emoji grid to insert the same emoji repeatedly. Your choices still update Recents, and the new order appears when you reopen the picker or return from search.

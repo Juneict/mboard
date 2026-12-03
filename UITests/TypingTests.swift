@@ -806,6 +806,72 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.buttons["Clear for Both Languages"].waitForExistence(timeout: 3))
     }
 
+    func testEnglishKeyboardToggleAcrossLayersAndRelaunch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        let menu = app.buttons["MBoard Menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        let toEnglish = app.buttons["Switch to English"]
+        let toBurmese = app.buttons["Switch to Burmese"]
+        let wasEnglish = toBurmese.exists
+        let wasEnabled = wasEnglish || toEnglish.exists
+        let title = "English Keyboard"
+        defer {
+            if app.buttons["emoji.search.done"].exists { app.buttons["emoji.search.done"].tap() }
+            if !menu.exists { field.tap() }
+            if wasEnabled != (toEnglish.exists || toBurmese.exists) { menuChoice(title, in: app).tap() }
+            if wasEnabled { selectKeyboard(wasEnglish ? "English" : "Burmese", in: app) }
+        }
+        if !wasEnabled { menuChoice(title, in: app).tap() }
+        selectKeyboard("English", in: app)
+        app.buttons["Show symbols"].tap()
+        app.buttons["key.1"].tap()
+        let text = field.value as? String
+        XCTAssertEqual(text, "1")
+        menuChoice(title, in: app).tap()
+        let ka = app.buttons["key.က"]
+        XCTAssertTrue(ka.waitForExistence(timeout: 3))
+        XCTAssertFalse(toEnglish.exists)
+        XCTAssertFalse(toBurmese.exists)
+        XCTAssertEqual(field.value as? String, text)
+        let wideSpace = app.buttons["Space"].frame.width
+        app.buttons["Show symbols"].tap()
+        XCTAssertFalse(toEnglish.exists)
+        app.buttons["More symbols"].tap()
+        XCTAssertFalse(toEnglish.exists)
+        // Toggling while already in Burmese preserves the active symbol page.
+        menuChoice(title, in: app).tap()
+        XCTAssertTrue(toEnglish.isHittable)
+        XCTAssertTrue(app.buttons["First symbols"].isHittable)
+        XCTAssertLessThan(app.buttons["Space"].frame.width, wideSpace)
+        menuChoice(title, in: app).tap()
+        XCTAssertTrue(app.buttons["First symbols"].isHittable)
+        app.buttons["Show letters"].tap()
+        openEmoji(in: app)
+        app.buttons["emoji.search.query"].tap()
+        ka.tap()
+        XCTAssertFalse(toEnglish.exists)
+        app.buttons["Show symbols"].tap()
+        XCTAssertFalse(toEnglish.exists)
+        app.buttons["emoji.search.done"].tap()
+        XCTAssertTrue(ka.isHittable)
+        XCTAssertEqual(field.value as? String, text)
+        app.terminate()
+        app.launch()
+        field.tap()
+        XCTAssertTrue(ka.waitForExistence(timeout: 8))
+        XCTAssertFalse(toEnglish.exists)
+        let english = menuChoice(title, in: app)
+        XCTAssertFalse(english.isSelected)
+        english.tap()
+        XCTAssertTrue(ka.isHittable)
+        toEnglish.tap()
+        XCTAssertTrue(toBurmese.isHittable)
+    }
+
     func testTypingTipsShowsSharedShortcutsInBurmese() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -1877,6 +1943,39 @@ final class TypingTests: XCTestCase {
         let lastColumn = menuRight - cellWidth / 2 - gaKey.frame.midX
         ga.press(forDuration: 0.6, thenDragTo: ga.withOffset(CGVector(dx: lastColumn, dy: 0)))
         XCTAssertEqual(field.value as? String, "ဥ တက္ကန္နၔဂ္ဃ")
+    }
+
+    func testQuotedProductNameIsLearnedInOneTapAndCanBeForgotten() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        let name = "ZqxBoard"
+        func type(_ letters: String) {
+            for letter in letters {
+                let key = app.buttons["key." + String(letter)]
+                if !key.exists { app.buttons["Shift"].tap() }
+                key.tap()
+            }
+        }
+        type(name)
+        let quote = app.buttons["Keep " + name]
+        XCTAssertTrue(quote.waitForExistence(timeout: 4))
+        XCTAssertEqual(quote.frame.midX, field.frame.midX, accuracy: 3)
+        quote.tap()
+        XCTAssertEqual(field.value as? String, name)
+        type("zqx")
+        let learned = app.buttons["completion." + name]
+        XCTAssertTrue(learned.waitForExistence(timeout: 4))
+        learned.tap()
+        XCTAssertEqual(field.value as? String, name + " " + name)
+        type("zqx")
+        XCTAssertTrue(learned.waitForExistence(timeout: 4))
+        learned.press(forDuration: 1)
+        visibleMenuItem("Forget This Suggestion", in: app).tap()
+        XCTAssertFalse(learned.exists)
     }
 
     func testEnglishCorrectionsAndPersonalContextStayCentered() throws {
