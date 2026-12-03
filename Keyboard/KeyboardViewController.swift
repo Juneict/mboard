@@ -119,6 +119,12 @@ final class KeyboardViewController: UIInputViewController {
     private weak var highlightedSuggestion: UIButton?
     private var theme = KeyboardTheme.current
     private let typingBackdrop = ThemePhotoBackdrop()
+    private let toolbarShade = UIView()
+    private let menuChevron = UIImageView(image: UIImage(systemName: "chevron.down",
+        withConfiguration: UIImage.SymbolConfiguration(pointSize: 6, weight: .medium)))
+    private var themeBehindToolbar = false
+    private lazy var backdropAtKeys = typingBackdrop.topAnchor.constraint(equalTo: typingRows.topAnchor, constant: -KeyButton.rowSpacing / 2)
+    private lazy var backdropAtTop = typingBackdrop.topAnchor.constraint(equalTo: board.topAnchor)
     private let menuButton = UIButton(type: .system)
     private let hideButton = UIButton(type: .system)
     private var height: NSLayoutConstraint?
@@ -259,6 +265,9 @@ final class KeyboardViewController: UIInputViewController {
         typingBackdrop.isUserInteractionEnabled = false
         typingBackdrop.translatesAutoresizingMaskIntoConstraints = false
         board.addSubview(typingBackdrop)
+        toolbarShade.isUserInteractionEnabled = false
+        toolbarShade.translatesAutoresizingMaskIntoConstraints = false
+        board.addSubview(toolbarShade)
         board.addSubview(keyArea)
         let top = keyArea.topAnchor.constraint(equalTo: board.topAnchor, constant: contentTopInset)
         keyAreaTop = top
@@ -269,7 +278,11 @@ final class KeyboardViewController: UIInputViewController {
             board.topAnchor.constraint(equalTo: view.topAnchor), board.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             typingBackdrop.leadingAnchor.constraint(equalTo: board.leadingAnchor),
             typingBackdrop.trailingAnchor.constraint(equalTo: board.trailingAnchor),
-            typingBackdrop.topAnchor.constraint(equalTo: typingRows.topAnchor, constant: -KeyButton.rowSpacing / 2),
+            backdropAtKeys,
+            toolbarShade.leadingAnchor.constraint(equalTo: typingBackdrop.leadingAnchor),
+            toolbarShade.trailingAnchor.constraint(equalTo: typingBackdrop.trailingAnchor),
+            toolbarShade.topAnchor.constraint(equalTo: board.topAnchor),
+            toolbarShade.bottomAnchor.constraint(equalTo: typingRows.topAnchor, constant: -KeyButton.rowSpacing / 2),
             typingBackdrop.bottomAnchor.constraint(equalTo: board.safeAreaLayoutGuide.bottomAnchor),
             keyArea.leadingAnchor.constraint(equalTo: board.safeAreaLayoutGuide.leadingAnchor, constant: 4),
             keyArea.trailingAnchor.constraint(equalTo: board.safeAreaLayoutGuide.trailingAnchor, constant: -4),
@@ -295,11 +308,8 @@ final class KeyboardViewController: UIInputViewController {
         menuButton.accessibilityLabel = "MBoard Menu"
         menuButton.accessibilityHint = "Keyboard settings."
         menuButton.showsMenuAsPrimaryAction = true
-        let chevron = UIImageView(image: UIImage(systemName: "chevron.down",
-                                                withConfiguration: UIImage.SymbolConfiguration(pointSize: 6, weight: .medium)))
-        chevron.tintColor = .secondaryLabel
-        chevron.translatesAutoresizingMaskIntoConstraints = false
-        menuButton.addSubview(chevron)
+        menuChevron.translatesAutoresizingMaskIntoConstraints = false
+        menuButton.addSubview(menuChevron)
         toolbar.addArrangedSubview(menuButton)
         // The toolbar spacer fixes the label columns. The actual buttons include the
         // empty strips above and below the bar, up to the first row of typing keys.
@@ -320,8 +330,8 @@ final class KeyboardViewController: UIInputViewController {
             mark.centerYAnchor.constraint(equalTo: menuButton.centerYAnchor),
             mark.widthAnchor.constraint(equalToConstant: 25),
             mark.heightAnchor.constraint(equalTo: mark.widthAnchor),
-            chevron.trailingAnchor.constraint(equalTo: menuButton.trailingAnchor),
-            chevron.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
+            menuChevron.trailingAnchor.constraint(equalTo: menuButton.trailingAnchor),
+            menuChevron.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
             hideButton.widthAnchor.constraint(equalToConstant: 36)
         ])
         hideButton.setImage(UIImage(systemName: "keyboard.chevron.compact.down"), for: .normal)
@@ -339,6 +349,7 @@ final class KeyboardViewController: UIInputViewController {
         hapticMode = choices.haptics
         numberRow = choices.numberRow
         keyboardHeight = choices.keyboardHeight
+        themeBehindToolbar = choices.themeBehindToolbar
         primaryLanguage = language.rawValue
         configureSettingsMenu()
         rebuild()
@@ -348,11 +359,13 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         let file = KeyboardPreferences.sharedFile
         let savedTheme = KeyboardTheme.current
-        if theme != savedTheme {
+        let preferences = KeyboardPreferences.load(from: file)
+        let savedToolbar = preferences.themeBehindToolbar ?? false
+        if theme != savedTheme || themeBehindToolbar != savedToolbar {
             theme = savedTheme
+            themeBehindToolbar = savedToolbar
             applyTheme()
         }
-        let preferences = KeyboardPreferences.load(from: file)
         let legacy = KeyboardPreferences.legacyChoices(defaults: .standard)
         if !publishedLegacyPreferences, let legacy {
             publishedLegacyPreferences = legacy.publishLegacyChoices(for: file)
@@ -1072,6 +1085,22 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applyTheme() {
         let palette = theme.palette
+        let extendsToToolbar = themeBehindToolbar && theme != .system && !isSearchingEmoji
+        if extendsToToolbar != backdropAtTop.isActive {
+            if extendsToToolbar {
+                backdropAtKeys.isActive = false
+                backdropAtTop.isActive = true
+            } else {
+                backdropAtTop.isActive = false
+                backdropAtKeys.isActive = true
+            }
+        }
+        toolbarShade.backgroundColor = extendsToToolbar ? theme.toolbarShade : .clear
+        toolbarShade.isHidden = emojiPicker != nil
+        let ink = extendsToToolbar ? theme.toolbarInk : KeyColors.ink
+        hideButton.tintColor = ink
+        candidates.tintColor = ink
+        menuChevron.tintColor = extendsToToolbar ? ink : .secondaryLabel
         typingBackdrop.display(theme)
         rows.overrideUserInterfaceStyle = theme.style
         bottom.overrideUserInterfaceStyle = theme.style
@@ -1157,6 +1186,7 @@ final class KeyboardViewController: UIInputViewController {
         updateSuggestions()
         keyArea.isHidden = true
         typingBackdrop.isHidden = true
+        toolbarShade.isHidden = true
     }
 
     private func updateEmojiLayout() {
@@ -1197,6 +1227,7 @@ final class KeyboardViewController: UIInputViewController {
         emojiSearchContext = nil
         if primaryLanguage != language.rawValue { primaryLanguage = language.rawValue }
         typingBackdrop.isHidden = false
+        toolbarShade.isHidden = false
         keyArea.isHidden = false
         if wasSearching {
             capsLockDocument = nil
@@ -1741,6 +1772,7 @@ final class KeyboardViewController: UIInputViewController {
         button.translatesAutoresizingMaskIntoConstraints = true
         button.autoresizingMask = []
         button.frame = slot
+        button.tintColor = candidates.tintColor
         button.isUserInteractionEnabled = false
         button.isAccessibilityElement = false
         button.accessibilityElementsHidden = true
@@ -1858,7 +1890,6 @@ final class KeyboardViewController: UIInputViewController {
             button.titleLabel?.minimumScaleFactor = 0.85
             button.titleLabel?.lineBreakMode = .byTruncatingTail
         }
-        button.tintColor = KeyColors.ink
         button.addAction(UIAction { [weak self, weak button] _ in
             self?.clearRecentTap()
             guard let self, let button, self.wordSuggestions, self.emojiPicker == nil, self.language == mode,

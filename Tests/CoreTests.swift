@@ -376,6 +376,7 @@ final class CoreTests: XCTestCase {
         defaults.set(true, forKey: "showKeyAlternatives")
         let legacy = KeyboardPreferences.legacyChoices(defaults: defaults)
         let fresh = KeyboardPreferences().activeChoices(legacy: nil)
+        XCTAssertFalse(fresh.themeBehindToolbar)
         XCTAssertEqual(fresh.alternateGesture, .longPress)
         XCTAssertEqual(fresh.haptics, .everyKeypress)
         XCTAssertEqual(fresh.longPressDelay, .short)

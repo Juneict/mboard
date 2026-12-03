@@ -4,10 +4,13 @@ final class ThemesController: UIViewController, UITableViewDataSource, UITableVi
     private let table = UITableView(frame: .zero, style: .insetGrouped)
     private var selected = KeyboardTheme.current
     private var customs: [CustomColorTheme] = []
+    private let toolbarSwitch = UISwitch()
 
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Themes"
+        toolbarSwitch.accessibilityLabel = "Use Theme Behind Toolbar"
+        toolbarSwitch.addTarget(self, action: #selector(updateToolbarPreference), for: .valueChanged)
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(createTheme))
         navigationItem.rightBarButtonItem?.accessibilityLabel = "Create Theme"
         view.backgroundColor = .systemGroupedBackground
@@ -41,7 +44,23 @@ final class ThemesController: UIViewController, UITableViewDataSource, UITableVi
     @objc private func refresh() {
         customs = (try? CustomColorTheme.load()) ?? []
         selected = .current
+        toolbarSwitch.isOn = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile).themeBehindToolbar ?? false
         table.reloadData()
+    }
+
+    @objc private func updateToolbarPreference() {
+        let file = KeyboardPreferences.sharedFile
+        var preferences = KeyboardPreferences.load(from: file)
+        preferences.themeBehindToolbar = toolbarSwitch.isOn
+        do {
+            try preferences.save(to: file)
+            table.reloadRows(at: [IndexPath(row: 0, section: 0)], with: .none)
+        } catch {
+            refresh()
+            let alert = UIAlertController(title: "Couldn’t save toolbar setting", message: nil, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            present(alert, animated: true)
+        }
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -61,7 +80,7 @@ final class ThemesController: UIViewController, UITableViewDataSource, UITableVi
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        if section == 0 { return 1 }
+        if section == 0 { return 2 }
         return isCustomSection(section) ? customs.count : KeyboardTheme.builtIns.count
     }
 
@@ -70,8 +89,18 @@ final class ThemesController: UIViewController, UITableViewDataSource, UITableVi
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        if indexPath.section == 0 { return ThemePreviewCell(theme: selected) }
+        if indexPath.section == 0 && indexPath.row == 0 {
+            return ThemePreviewCell(theme: selected, themeBehindToolbar: toolbarSwitch.isOn)
+        }
         let cell = UITableViewCell()
+        if indexPath.section == 0 {
+            var content = cell.defaultContentConfiguration()
+            content.text = toolbarSwitch.accessibilityLabel
+            cell.contentConfiguration = content
+            cell.accessoryView = toolbarSwitch
+            cell.selectionStyle = .none
+            return cell
+        }
         let theme = theme(at: indexPath)
         var content = cell.defaultContentConfiguration()
         content.text = theme.title

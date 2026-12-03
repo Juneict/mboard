@@ -70,6 +70,10 @@ extension CustomColorTheme {
 
     var usesLightKeys: Bool {
         if showsKeycaps && keyStyle != .auto { return keyStyle == .light }
+        return usesDarkCanvasInk
+    }
+
+    fileprivate var usesDarkCanvasInk: Bool {
         // Crossover where black and white have equal contrast with the canvas.
         return luminance >= 0.17913
     }
@@ -105,6 +109,20 @@ extension CustomColorTheme {
 }
 
 extension KeyboardTheme {
+    var toolbarInk: UIColor {
+        switch self {
+        case .custom(let theme): return theme.usesDarkCanvasInk ? .black : .white
+        case .builtIn(.system): return .label
+        default: return style == .dark ? .white : .black
+        }
+    }
+
+    var toolbarShade: UIColor {
+        // Borderless photos already have a contrast overlay across the backdrop.
+        guard case .custom(let theme) = self, theme.photo != nil, theme.showsKeycaps else { return .clear }
+        return theme.usesDarkCanvasInk ? UIColor.white.withAlphaComponent(0.5) : UIColor.black.withAlphaComponent(0.57)
+    }
+
     var style: UIUserInterfaceStyle {
         switch self {
         case .builtIn(.system): return .unspecified

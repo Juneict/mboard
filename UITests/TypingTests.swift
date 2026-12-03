@@ -782,13 +782,15 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Themes"].waitForExistence(timeout: 3))
     }
 
-    func testThemesSyncBetweenAppAndKeyboard() {
+    func testThemesSyncBetweenAppAndKeyboard() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
         openThemes(in: app)
         let original = app.cells.allElementsBoundByIndex.first { $0.identifier.hasPrefix("theme.") && $0.isSelected }?.identifier
         XCTAssertNotNil(original)
+        let toolbarSwitch = app.switches["Use Theme Behind Toolbar"].firstMatch
+        let originalToolbar = try XCTUnwrap(toolbarSwitch.value as? String)
         defer {
             if let original {
                 if !app.navigationBars["Themes"].exists {
@@ -796,11 +798,17 @@ final class TypingTests: XCTestCase {
                     app.launch()
                     openThemes(in: app)
                 }
+                if toolbarSwitch.value as? String != originalToolbar { toolbarSwitch.tap() }
                 app.cells[original].tap()
             }
         }
         app.cells["theme.jade"].tap()
         XCTAssertTrue(app.cells["theme.jade"].isSelected)
+        if toolbarSwitch.value as? String == "1" { toolbarSwitch.tap() }
+        let preview = app.cells["Jade keyboard preview"]
+        let nativePreview = preview.screenshot().pngRepresentation
+        toolbarSwitch.tap()
+        XCTAssertNotEqual(preview.screenshot().pngRepresentation, nativePreview)
         captureComposition(app, "Theme gallery")
         app.navigationBars["Themes"].buttons.firstMatch.tap()
         let field = app.textViews["practice"]
@@ -810,6 +818,14 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(space.waitForExistence(timeout: 5))
         let jadeFrame = space.frame
         let logo = app.buttons["MBoard Menu"]
+        // A pixel in the empty corner of the hide button should show the Jade canvas.
+        let iconImage = CIImage(cgImage: try XCTUnwrap(app.buttons["Hide Keyboard"].screenshot().image.cgImage))
+        var toolbarPixel = [UInt8](repeating: 0, count: 4)
+        CIContext().render(iconImage, toBitmap: &toolbarPixel, rowBytes: 4, bounds: CGRect(x: 2, y: 2, width: 1, height: 1),
+                           format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        for (actual, expected) in zip(toolbarPixel, [0xB9, 0xD0, 0xC5]) {
+            XCTAssertLessThanOrEqual(abs(Int(actual) - expected), 4)
+        }
         let jadeOffset = jadeFrame.minY - logo.frame.maxY
         menuChoice("Themes", in: app).tap()
         visibleMenuItem("System", in: app).tap()
@@ -838,6 +854,7 @@ final class TypingTests: XCTestCase {
         app.launch()
         openThemes(in: app)
         XCTAssertTrue(app.cells["theme.harbor"].isSelected)
+        XCTAssertEqual(toolbarSwitch.value as? String, "1")
     }
 
     func testPhotoThemeFramingAndTyping() throws {
@@ -845,6 +862,16 @@ final class TypingTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         openThemes(in: app)
+        let toolbarSwitch = app.switches["Use Theme Behind Toolbar"].firstMatch
+        if toolbarSwitch.value as? String == "0" {
+            toolbarSwitch.tap()
+            addTeardownBlock {
+                app.terminate()
+                app.launch()
+                self.openThemes(in: app)
+                if toolbarSwitch.value as? String == "1" { toolbarSwitch.tap() }
+            }
+        }
         let original = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
             $0.identifier.hasPrefix("theme.") && $0.isSelected
         }?.identifier)

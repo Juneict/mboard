@@ -187,6 +187,7 @@ struct KeyboardPreferences: Codable, Equatable {
         var keyboardHeight = KeyboardHeight.default
         var haptics = HapticMode.everyKeypress
         var longPressDelay = LongPressDelay.short
+        var themeBehindToolbar = false
     }
     private static let appGroup = "group.com.eimg.mboard"
 
@@ -202,6 +203,7 @@ struct KeyboardPreferences: Codable, Equatable {
     var keyboardHeight: KeyboardHeight?
     var haptics: HapticMode?
     var longPressDelay: LongPressDelay?
+    var themeBehindToolbar: Bool?
 
     static func load(from file: URL?) -> Self {
         guard let file, let data = try? Data(contentsOf: file),
@@ -221,7 +223,8 @@ struct KeyboardPreferences: Codable, Equatable {
                 numberRow: numberRow ?? legacy?.numberRow ?? false,
                 keyboardHeight: keyboardHeight ?? legacy?.keyboardHeight ?? .default,
                 haptics: haptics ?? legacy?.haptics ?? .everyKeypress,
-                longPressDelay: longPressDelay ?? legacy?.longPressDelay ?? .short)
+                longPressDelay: longPressDelay ?? legacy?.longPressDelay ?? .short,
+                themeBehindToolbar: themeBehindToolbar ?? false)
     }
 
     func activeChoices(from file: URL?) -> Choices {

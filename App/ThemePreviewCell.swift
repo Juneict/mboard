@@ -1,11 +1,11 @@
 import UIKit
 
-/// Uses the same palette as the extension, leaving the toolbar on the app's native backdrop.
+/// Uses the same palette and toolbar setting as the extension.
 final class ThemePreviewCell: UITableViewCell {
     private let preview: ThemePreviewView
 
-    init(theme: KeyboardTheme) {
-        preview = ThemePreviewView(theme: theme)
+    init(theme: KeyboardTheme, themeBehindToolbar: Bool = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile).themeBehindToolbar ?? false) {
+        preview = ThemePreviewView(theme: theme, themeBehindToolbar: themeBehindToolbar)
         super.init(style: .default, reuseIdentifier: nil)
         selectionStyle = .none
         isAccessibilityElement = true
@@ -30,6 +30,9 @@ final class ThemePreviewCell: UITableViewCell {
 
 final class ThemePreviewView: UIView {
     private let backdrop = ThemePhotoBackdrop()
+    private let toolbar = UIStackView()
+    private let hide = UIImageView(image: UIImage(systemName: "keyboard.chevron.compact.down"))
+    private let themeBehindToolbar: Bool
     private let keys = UIStackView()
     private let letters = UIStackView()
     private let hint = UILabel()
@@ -38,7 +41,8 @@ final class ThemePreviewView: UIView {
     private let space = UILabel()
     private let enter = UILabel()
 
-    init(theme: KeyboardTheme) {
+    init(theme: KeyboardTheme, themeBehindToolbar: Bool = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile).themeBehindToolbar ?? false) {
+        self.themeBehindToolbar = themeBehindToolbar
         super.init(frame: .zero)
         isAccessibilityElement = true
 
@@ -46,14 +50,11 @@ final class ThemePreviewView: UIView {
         mark.layer.cornerRadius = 5
         mark.layer.cornerCurve = .continuous
         mark.clipsToBounds = true
-        let hide = UIImageView(image: UIImage(systemName: "keyboard.chevron.compact.down"))
         for icon in [mark, hide] {
             icon.contentMode = .scaleAspectFit
             icon.widthAnchor.constraint(equalToConstant: 24).isActive = true
         }
-        hide.tintColor = .secondaryLabel
-        let toolbar = UIStackView(arrangedSubviews: [mark, UIView(), hide])
-        toolbar.backgroundColor = .secondarySystemGroupedBackground
+        for item in [mark, UIView(), hide] { toolbar.addArrangedSubview(item) }
         toolbar.isLayoutMarginsRelativeArrangement = true
         toolbar.directionalLayoutMargins = .init(top: 8, leading: 14, bottom: 8, trailing: 14)
         toolbar.heightAnchor.constraint(equalToConstant: 39).isActive = true
@@ -97,20 +98,18 @@ final class ThemePreviewView: UIView {
             keys.addArrangedSubview(row)
             row.heightAnchor.constraint(equalToConstant: 38).isActive = true
         }
-        keys.insertSubview(backdrop, at: 0)
+        addSubview(backdrop)
         backdrop.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            backdrop.leadingAnchor.constraint(equalTo: keys.leadingAnchor),
-            backdrop.trailingAnchor.constraint(equalTo: keys.trailingAnchor),
-            backdrop.topAnchor.constraint(equalTo: keys.topAnchor),
-            backdrop.bottomAnchor.constraint(equalTo: keys.bottomAnchor)
-        ])
         let stack = UIStackView(arrangedSubviews: [toolbar, keys])
         stack.axis = .vertical
         stack.accessibilityElementsHidden = true
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
+            backdrop.leadingAnchor.constraint(equalTo: leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: trailingAnchor),
+            backdrop.topAnchor.constraint(equalTo: themeBehindToolbar ? toolbar.topAnchor : keys.topAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: keys.bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.topAnchor.constraint(equalTo: topAnchor),
@@ -125,7 +124,10 @@ final class ThemePreviewView: UIView {
         let palette = theme.palette
         accessibilityLabel = theme.title + " keyboard preview"
         keys.overrideUserInterfaceStyle = theme.style
-        keys.backgroundColor = theme == .system ? .systemGray4 : palette.canvas
+        let themedToolbar = themeBehindToolbar && theme != .system
+        hide.tintColor = themedToolbar ? theme.toolbarInk : .secondaryLabel
+        toolbar.backgroundColor = themedToolbar ? theme.toolbarShade : .secondarySystemGroupedBackground
+        keys.backgroundColor = theme == .system ? .systemGray4 : .clear
         backdrop.display(theme, draftImage: draftImage)
         let inset = theme.extraVerticalInset
         keys.directionalLayoutMargins = .init(top: 5 + inset, leading: 5, bottom: 6 + inset, trailing: 5)
