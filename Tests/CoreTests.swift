@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 @testable import MBoardCore
 
@@ -336,6 +337,18 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(theme.rgb, 0x0000FF)
         XCTAssertFalse(theme.showsKeycaps)
         XCTAssertEqual(theme.keyStyle, .dark)
+    }
+
+    func testPhotoCropFillsViewportAndRespectsPosition() {
+        var photo = ThemePhoto(averageRGB: 0x102030)
+        let portrait = CGSize(width: 100, height: 200)
+        let wide = CGSize(width: 200, height: 100)
+        XCTAssertEqual(photo.crop(image: portrait, viewport: wide), CGRect(x: 0, y: 0.375, width: 1, height: 0.25))
+        photo.y = 1
+        XCTAssertEqual(photo.crop(image: portrait, viewport: wide).maxY, 1)
+        photo.x = 0
+        XCTAssertEqual(photo.crop(image: wide, viewport: portrait), CGRect(x: 0, y: 0, width: 0.25, height: 1))
+        XCTAssertEqual(photo.crop(image: wide, viewport: wide), CGRect(x: 0, y: 0, width: 1, height: 1))
     }
 
     func testAppKeyboardPreferencesOverrideOnlyExplicitChoices() throws {

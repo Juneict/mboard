@@ -1,8 +1,33 @@
+import CoreGraphics
 import Foundation
 import Security
 
 enum BuiltInTheme: String, CaseIterable {
     case system, light, dark, jade, rosewood, dusk, harbor
+}
+
+struct ThemePhoto: Codable, Equatable {
+    var id = UUID()
+    var x: CGFloat = 0.5
+    var y: CGFloat = 0.5
+    let averageRGB: UInt32
+
+    var file: URL? {
+        KeyboardPreferences.sharedFile?.deletingLastPathComponent()
+            .appendingPathComponent("theme-photo-" + id.uuidString + ".jpg")
+    }
+
+    /// Visible portion of the source, in unit coordinates. The saved position
+    /// spans the full overflow on each axis as the keyboard changes shape.
+    func crop(image: CGSize, viewport: CGSize) -> CGRect {
+        guard image.width > 0, image.height > 0, viewport.width > 0, viewport.height > 0 else {
+            return CGRect(x: 0, y: 0, width: 1, height: 1)
+        }
+        let ratio = (viewport.width / viewport.height) / (image.width / image.height)
+        let width = min(1, ratio), height = min(1, 1 / ratio)
+        return CGRect(x: (1 - width) * min(1, max(0, x)), y: (1 - height) * min(1, max(0, y)),
+                      width: width, height: height)
+    }
 }
 
 struct CustomColorTheme: Codable, Equatable, Identifiable {
@@ -13,10 +38,12 @@ struct CustomColorTheme: Codable, Equatable, Identifiable {
     var rgb: UInt32 = 0x586D99
     var showsKeycaps = true
     var keyStyle = KeyStyle.auto
+    var photo: ThemePhoto?
 
     var title: String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? String(format: "Color #%06X", rgb) : trimmed
+        if !trimmed.isEmpty { return trimmed }
+        return photo == nil ? String(format: "Color #%06X", rgb) : "Photo Theme"
     }
 
     private static var file: URL? {
@@ -33,15 +60,30 @@ struct CustomColorTheme: Codable, Equatable, Identifiable {
         }
     }
 
-    func write(deleting: Bool = false) throws {
+    func write(deleting: Bool = false, photoData: Data? = nil) throws {
         guard let file = Self.file else { throw CocoaError(.fileNoSuchFile) }
         var themes = try Self.load()
+        let previous = themes.first(where: { $0.id == id })?.photo
         if let index = themes.firstIndex(where: { $0.id == id }) {
             if deleting { themes.remove(at: index) } else { themes[index] = self }
         } else if !deleting {
             themes.append(self)
         }
-        try JSONEncoder().encode(themes).write(to: file, options: .atomic)
+        let catalog = try JSONEncoder().encode(themes)
+        // Publish the new image before the catalog points to it. Replacements
+        // have fresh IDs so the keyboard can finish reading the previous photo.
+        if let photoData {
+            guard let url = photo?.file else { throw CocoaError(.fileNoSuchFile) }
+            try photoData.write(to: url, options: .atomic)
+        }
+        do { try catalog.write(to: file, options: .atomic) }
+        catch {
+            if photoData != nil, photo?.id != previous?.id, let url = photo?.file { try? FileManager.default.removeItem(at: url) }
+            throw error
+        }
+        if let previous, !themes.contains(where: { $0.photo?.id == previous.id }), let url = previous.file {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 }
 

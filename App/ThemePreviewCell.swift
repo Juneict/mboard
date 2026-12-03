@@ -22,13 +22,14 @@ final class ThemePreviewCell: UITableViewCell {
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
-    func display(_ theme: KeyboardTheme) {
-        preview.display(theme)
+    func display(_ theme: KeyboardTheme, draftImage: UIImage? = nil) {
+        preview.display(theme, draftImage: draftImage)
         accessibilityLabel = preview.accessibilityLabel
     }
 }
 
 final class ThemePreviewView: UIView {
+    private let backdrop = ThemePhotoBackdrop()
     private let keys = UIStackView()
     private let letters = UIStackView()
     private let hint = UILabel()
@@ -96,6 +97,14 @@ final class ThemePreviewView: UIView {
             keys.addArrangedSubview(row)
             row.heightAnchor.constraint(equalToConstant: 38).isActive = true
         }
+        keys.insertSubview(backdrop, at: 0)
+        backdrop.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            backdrop.leadingAnchor.constraint(equalTo: keys.leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: keys.trailingAnchor),
+            backdrop.topAnchor.constraint(equalTo: keys.topAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: keys.bottomAnchor)
+        ])
         let stack = UIStackView(arrangedSubviews: [toolbar, keys])
         stack.axis = .vertical
         stack.accessibilityElementsHidden = true
@@ -112,11 +121,12 @@ final class ThemePreviewView: UIView {
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
-    func display(_ theme: KeyboardTheme) {
+    func display(_ theme: KeyboardTheme, draftImage: UIImage? = nil) {
         let palette = theme.palette
         accessibilityLabel = theme.title + " keyboard preview"
         keys.overrideUserInterfaceStyle = theme.style
         keys.backgroundColor = theme == .system ? .systemGray4 : palette.canvas
+        backdrop.display(theme, draftImage: draftImage)
         let inset = theme.extraVerticalInset
         keys.directionalLayoutMargins = .init(top: 5 + inset, leading: 5, bottom: 6 + inset, trailing: 5)
         let ink = palette.customInk ?? .label

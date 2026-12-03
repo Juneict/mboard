@@ -9,7 +9,7 @@ final class ThemesController: UIViewController, UITableViewDataSource, UITableVi
         super.viewDidLoad()
         title = "Themes"
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(createTheme))
-        navigationItem.rightBarButtonItem?.accessibilityLabel = "Create Color Theme"
+        navigationItem.rightBarButtonItem?.accessibilityLabel = "Create Theme"
         view.backgroundColor = .systemGroupedBackground
         table.backgroundColor = .clear
         table.dataSource = self

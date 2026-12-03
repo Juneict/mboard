@@ -840,6 +840,75 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.cells["theme.harbor"].isSelected)
     }
 
+    func testPhotoThemeFramingAndTyping() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        openThemes(in: app)
+        let original = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
+            $0.identifier.hasPrefix("theme.") && $0.isSelected
+        }?.identifier)
+        app.buttons["Create Theme"].tap()
+        app.cells["chooseThemePhoto"].tap()
+        let asset = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
+        XCTAssertTrue(asset.waitForExistence(timeout: 8), app.debugDescription)
+        asset.tap()
+        XCTAssertTrue(app.navigationBars["Position Photo"].waitForExistence(timeout: 10), app.debugDescription)
+        let slider = app.sliders.firstMatch
+        slider.adjust(toNormalizedSliderPosition: 0.8)
+        let position = slider.value as? String
+        captureComposition(app, "Photo framing")
+        app.navigationBars.buttons["Done"].tap()
+        app.switches["Show keycaps"].firstMatch.tap()
+        app.navigationBars.buttons["Save"].tap()
+        let saved = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
+            $0.identifier.hasPrefix("theme.") && $0.isSelected
+        }?.identifier)
+        addTeardownBlock {
+            app.terminate()
+            app.launch()
+            self.openThemes(in: app)
+            app.cells[saved].buttons.firstMatch.tap()
+            app.cells.containing(.staticText, identifier: "Delete Theme").firstMatch.tap()
+            app.alerts.buttons["Delete"].tap()
+            app.cells[original].tap()
+        }
+        app.navigationBars["Themes"].buttons.firstMatch.tap()
+        let field = app.textViews["practice"]
+        for _ in 0..<4 where !field.isHittable { app.tables.firstMatch.swipeDown() }
+        field.tap()
+        XCTAssertTrue(app.buttons["Show symbols"].waitForExistence(timeout: 12))
+        captureComposition(app, "Photo typing keyboard")
+        let portraitSpaceWidth = app.buttons["Space"].frame.width
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let window = app.windows.firstMatch.frame
+            return window.width > window.height && app.buttons["Space"].frame.width > portraitSpaceWidth
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 5), .completed)
+        let landscape = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        landscape.name = "Landscape photo keyboard"
+        landscape.lifetime = .keepAlways
+        add(landscape)
+        XCUIDevice.shared.orientation = .portrait
+        app.buttons["Show symbols"].tap()
+        app.buttons["key.@"].tap()
+        XCTAssertEqual(field.value as? String, "@")
+        app.terminate()
+        app.launch()
+        openThemes(in: app)
+        XCTAssertTrue(app.cells[saved].isSelected)
+        app.cells[saved].buttons.firstMatch.tap()
+        app.cells.containing(.staticText, identifier: "Position Photo").firstMatch.tap()
+        XCTAssertEqual(slider.value as? String, position)
+        app.navigationBars.buttons["Done"].tap()
+        app.cells.containing(.staticText, identifier: "Remove Photo").firstMatch.tap()
+        XCTAssertTrue(app.cells["themeBackground"].exists)
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssertTrue(app.cells[saved].isSelected)
+    }
+
     func testCreateEditAndSwitchBorderlessColorTheme() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -848,7 +917,7 @@ final class TypingTests: XCTestCase {
         let original = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
             $0.identifier.hasPrefix("theme.") && $0.isSelected
         }?.identifier)
-        app.buttons["Create Color Theme"].tap()
+        app.buttons["Create Theme"].tap()
         let background = app.cells["themeBackground"]
         let oldColor = background.value as? String
         background.tap()

@@ -1,6 +1,8 @@
 import UIKit
+import PhotosUI
+import UniformTypeIdentifiers
 
-final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
+final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, PHPickerViewControllerDelegate {
     private enum Section: Int, CaseIterable { case preview, name, background, keycaps, style, delete }
     private var draft: CustomColorTheme
     private let isEditingTheme: Bool
@@ -8,6 +10,7 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
     private let swatch = UIView(frame: CGRect(x: 0, y: 0, width: 32, height: 26))
     private let capSwitch = UISwitch()
     private let styles = UISegmentedControl(items: ["Auto", "Light", "Dark"])
+    private var importedPhoto: ImportedThemePhoto?
 
     init(theme: CustomColorTheme?) {
         draft = theme ?? CustomColorTheme()
@@ -19,7 +22,7 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = isEditingTheme ? "Edit Color Theme" : "New Color Theme"
+        title = isEditingTheme ? "Edit Theme" : "New Theme"
         tableView.cellLayoutMarginsFollowReadableWidth = true
         tableView.keyboardDismissMode = .onDrag
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .save, target: self, action: #selector(save))
@@ -51,6 +54,7 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
 
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Section(rawValue: section) {
+        case .background: return draft.photo == nil ? 2 : 3
         case .style: return draft.showsKeycaps ? 1 : 0
         case .delete: return isEditingTheme ? 1 : 0
         default: return 1
@@ -66,7 +70,10 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
         cell.selectionStyle = .none
         var content = cell.defaultContentConfiguration()
         switch Section(rawValue: indexPath.section)! {
-        case .preview: return ThemePreviewCell(theme: .custom(draft))
+        case .preview:
+            let cell = ThemePreviewCell(theme: .custom(draft))
+            if let importedPhoto { cell.display(.custom(draft), draftImage: importedPhoto.image) }
+            return cell
         case .name, .style:
             let control: UIView = indexPath.section == Section.name.rawValue ? nameField : styles
             control.translatesAutoresizingMaskIntoConstraints = false
@@ -80,6 +87,18 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
                 control.heightAnchor.constraint(greaterThanOrEqualToConstant: 32)
             ])
             return cell
+        case .background where indexPath.row == 1:
+            content.text = draft.photo == nil ? "Choose Photo" : "Replace Photo"
+            cell.accessibilityIdentifier = "chooseThemePhoto"
+            cell.accessoryType = .disclosureIndicator
+            cell.accessibilityTraits.insert(.button)
+        case .background where indexPath.row == 2:
+            content.text = "Remove Photo"
+            cell.accessibilityTraits.insert(.button)
+        case .background where draft.photo != nil:
+            content.text = "Position Photo"
+            cell.accessoryType = .disclosureIndicator
+            cell.accessibilityTraits.insert(.button)
         case .background:
             content.text = "Background color"
             cell.accessoryView = swatch
@@ -102,6 +121,20 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         switch Section(rawValue: indexPath.section) {
+        case .background where indexPath.row == 1:
+            view.endEditing(true)
+            var config = PHPickerConfiguration()
+            config.filter = .images
+            config.preferredAssetRepresentationMode = .current
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            present(picker, animated: true)
+        case .background where indexPath.row == 2:
+            importedPhoto = nil
+            draft.photo = nil
+            refreshBackground()
+        case .background where draft.photo != nil:
+            positionPhoto()
         case .background:
             view.endEditing(true)
             let chooser = ThemeColorChooser(theme: draft) { [weak self] rgb in
@@ -122,6 +155,50 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
         }
     }
 
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let provider = results.first?.itemProvider else { return }
+        let spinner = UIActivityIndicatorView(style: .medium)
+        spinner.accessibilityLabel = "Loading photo"
+        spinner.startAnimating()
+        let saveButton = navigationItem.rightBarButtonItem
+        navigationItem.rightBarButtonItem = UIBarButtonItem(customView: spinner)
+        tableView.isUserInteractionEnabled = false
+        provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { [weak self] url, _ in
+            let imported = url.flatMap(ImportedThemePhoto.init)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.navigationItem.rightBarButtonItem = saveButton
+                self.tableView.isUserInteractionEnabled = true
+                guard self.navigationController?.topViewController === self else { return }
+                guard let imported else { self.showFailure("Couldn’t load photo"); return }
+                self.importedPhoto = imported
+                self.draft.photo = ThemePhoto(averageRGB: imported.averageRGB)
+                self.refreshBackground()
+                self.positionPhoto()
+            }
+        }
+    }
+
+    private func positionPhoto() {
+        guard let photo = draft.photo else { return }
+        guard let image = importedPhoto?.image ?? photo.file.flatMap({ UIImage(contentsOfFile: $0.path) }) else {
+            showFailure("Couldn’t load photo")
+            return
+        }
+        let position = ThemePhotoPositionController(photo: photo, image: image) { [weak self] framed in
+            self?.draft.photo = framed
+            self?.refreshPreview()
+        }
+        navigationController?.pushViewController(position, animated: true)
+    }
+
+    private func refreshBackground() {
+        tableView.reloadSections(IndexSet(integer: Section.background.rawValue), with: .none)
+        swatch.backgroundColor = draft.palette.canvas
+        refreshPreview()
+    }
+
     @objc private func keycapsChanged() {
         draft.showsKeycaps = capSwitch.isOn
         refreshPreview()
@@ -135,13 +212,13 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate {
 
     @objc private func refreshPreview() {
         let row = IndexPath(row: 0, section: Section.preview.rawValue)
-        (tableView.cellForRow(at: row) as? ThemePreviewCell)?.display(.custom(draft))
+        (tableView.cellForRow(at: row) as? ThemePreviewCell)?.display(.custom(draft), draftImage: importedPhoto?.image)
     }
 
     @objc private func save() {
         draft.name = nameField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         do {
-            try draft.write()
+            try draft.write(photoData: importedPhoto?.jpeg)
             guard KeyboardTheme.custom(draft).save() else { throw CocoaError(.fileWriteUnknown) }
             navigationController?.popViewController(animated: true)
         } catch { showFailure("Couldn’t save theme") }

@@ -118,7 +118,7 @@ final class KeyboardViewController: UIInputViewController {
     private let candidates = UIStackView()
     private weak var highlightedSuggestion: UIButton?
     private var theme = KeyboardTheme.current
-    private let typingBackdrop = UIView()
+    private let typingBackdrop = ThemePhotoBackdrop()
     private let menuButton = UIButton(type: .system)
     private let hideButton = UIButton(type: .system)
     private var height: NSLayoutConstraint?
@@ -1051,7 +1051,7 @@ final class KeyboardViewController: UIInputViewController {
         bottom.addArrangedSubview(enter)
         keyArea.keys.append(contentsOf: bottom.arrangedSubviews.compactMap { $0 as? KeyButton })
         // Size against the letter layout so Space stays put on both symbol pages.
-        let letterRowCount = language == .english ? 3 : KeyboardLayout.base.count
+        let letterRowCount = language.letterRowCount
         let count = CGFloat(letterRowCount + (numberRow ? 1 : 0))
         bottomHeight = bottom.heightAnchor.constraint(equalTo: rows.heightAnchor, multiplier: 1 / count,
                                                        constant: -rows.spacing * (count - 1) / count)
@@ -1072,7 +1072,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applyTheme() {
         let palette = theme.palette
-        typingBackdrop.backgroundColor = palette.canvas
+        typingBackdrop.display(theme)
         rows.overrideUserInterfaceStyle = theme.style
         bottom.overrideUserInterfaceStyle = theme.style
         for key in keyArea.keys { key.palette = palette }

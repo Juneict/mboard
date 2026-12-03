@@ -24,8 +24,12 @@ struct KeyboardPalette {
 
     var hidesCharacterCaps = false
     var customInk: UIColor?
+    var characterOpacity: CGFloat = 1
 
-    var characterFill: UIColor { hidesCharacterCaps ? .clear : letter }
+    var characterFill: UIColor {
+        if hidesCharacterCaps { return .clear }
+        return characterOpacity == 1 ? letter : letter.withAlphaComponent(characterOpacity)
+    }
 
     static let system = Self(canvas: .clear, letter: KeyColors.letter, modifier: KeyColors.modifier,
                              accent: KeyColors.languageSwitch, pressed: KeyColors.pressed,
@@ -45,13 +49,20 @@ private extension KeyboardPalette {
 }
 
 extension CustomColorTheme {
+    private var baseRGB: UInt32 { photo?.averageRGB ?? rgb }
+
+    var photoShade: UIColor? {
+        guard photo != nil, !showsKeycaps else { return nil }
+        return usesLightKeys ? UIColor.white.withAlphaComponent(0.5) : UIColor.black.withAlphaComponent(0.57)
+    }
+
     private func component(_ rgb: UInt32, shift: Int) -> CGFloat {
         CGFloat((rgb >> shift) & 255) / 255
     }
 
     private var luminance: CGFloat {
         func linear(_ shift: Int) -> CGFloat {
-            let c = component(rgb, shift: shift)
+            let c = component(baseRGB, shift: shift)
             return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
@@ -65,7 +76,7 @@ extension CustomColorTheme {
 
     private func tint(toward target: UInt32, by fraction: CGFloat) -> UIColor {
         func blend(_ shift: Int) -> CGFloat {
-            component(rgb, shift: shift) * (1 - fraction) + component(target, shift: shift) * fraction
+            component(baseRGB, shift: shift) * (1 - fraction) + component(target, shift: shift) * fraction
         }
         return UIColor(red: blend(16), green: blend(8), blue: blend(0), alpha: 1)
     }
@@ -73,7 +84,7 @@ extension CustomColorTheme {
     var palette: KeyboardPalette {
         let light = usesLightKeys
         let canvas = tint(toward: 0, by: 0)
-        let letter = tint(toward: light ? 0xFFFDFC : 0x303239, by: showsKeycaps ? 0.70 : 0.82)
+        let letter = tint(toward: light ? 0xFFFDFC : 0x303239, by: showsKeycaps && photo == nil ? 0.70 : 0.82)
         let modifier = tint(toward: light ? 0xD0CDD1 : 0x21232A, by: showsKeycaps ? 0.71 : 0.83)
         let darkAccent: UInt32 = showsKeycaps ? 0x363D4F : 0x444D61
         let accent = tint(toward: light ? 0xD4E6EF : darkAccent, by: showsKeycaps ? 0.72 : 0.78)
@@ -88,7 +99,8 @@ extension CustomColorTheme {
         let pressed = tint(toward: pressColor, by: 0.88)
         return KeyboardPalette(canvas: canvas, letter: letter, modifier: modifier, accent: accent,
                                pressed: pressed, alternate: letter, selection: accent,
-                               hidesCharacterCaps: !showsKeycaps, customInk: light ? .black : .white)
+                               hidesCharacterCaps: !showsKeycaps, customInk: light ? .black : .white,
+                               characterOpacity: photo == nil ? 1 : 0.86)
     }
 }
 
@@ -125,6 +137,12 @@ extension KeyboardTheme {
             }
             let canvas = self == .system ? UIColor.systemGray3 : colors.canvas
             tile(canvas, CGRect(origin: .zero, size: size), radius: 6)
+            if case .custom(let theme) = self, let photo = theme.photo {
+                let bounds = CGRect(origin: .zero, size: size)
+                UIBezierPath(roundedRect: bounds, cornerRadius: 6).addClip()
+                photo.drawSwatch(in: bounds)
+                if let shade = theme.photoShade { tile(shade, bounds, radius: 6) }
+            }
             for row in 0..<2 {
                 for column in 0..<3 {
                     if row == 0 && colors.hidesCharacterCaps {
