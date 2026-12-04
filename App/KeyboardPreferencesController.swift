@@ -7,10 +7,11 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     private var activeChoices = KeyboardPreferences.Choices()
 
     private enum Section: Int, CaseIterable {
-        case capitalization, keyAlternatives, alternateGesture, numberRow, keyboardHeight, haptics, longPressDelay, aaCorrection
+        case capitalization, keyAlternatives, alternateGesture, numberRow, keyboardHeight, haptics, longPressDelay, aaCorrection, ai
 
         var title: String {
             switch self {
+            case .ai: return "AI စာရေးအကူ"
             case .aaCorrection: return "ရေးချ (ာ) နှင့် မောက်ချ (ါ) ကို အလိုအလျောက်"
             case .capitalization: return "အင်္ဂလိပ်စာများစာလုံးကြီးနှင့်စခြင်း"
             case .keyAlternatives: return "အစားထိုးအက္ခရာများ"
@@ -75,6 +76,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         case .keyAlternatives, .alternateGesture, .numberRow, .aaCorrection: return enabledStates.count
         case .haptics: return HapticMode.allCases.count + 1
         case .longPressDelay: return LongPressDelay.allCases.count
+        case .ai: return 1
         case .keyboardHeight: return KeyboardHeight.allCases.count
         }
     }
@@ -102,6 +104,9 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     private func choice(at indexPath: IndexPath) -> (Choice, selected: Bool) {
         let section = sections[indexPath.section]
         switch section {
+        case .ai:
+            let saved = KeyboardPreferences.geminiKey != nil
+            return (Choice(id: "ai.apiKey", title: "Gemini API key", example: saved ? "သိမ်းထားပြီး" : "ထည့်သွင်းရန်"), false)
         case .aaCorrection:
             let enabled = enabledStates[indexPath.row]
             return (Choice(id: enabled ? "aaCorrection.on" : "aaCorrection.off",
@@ -171,7 +176,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let (choice, selected) = choice(at: indexPath)
         let cell = UITableViewCell()
-        let shortcut = isAccessShortcut(indexPath)
+        let shortcut = isAccessShortcut(indexPath) || sections[indexPath.section] == .ai
         let title = makeGuideTextView(choice.title, style: .body, color: shortcut ? view.tintColor : .label,
                                      spacing: .primary, traits: traitCollection)
         let stack = UIStackView(arrangedSubviews: [title])
@@ -207,6 +212,9 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         tableView.deselectRow(at: indexPath, animated: true)
         var updated = preferences
         switch sections[indexPath.section] {
+        case .ai:
+            editGeminiKey()
+            return
         case .aaCorrection: updated.correctsAA = enabledStates[indexPath.row]
         case .capitalization: updated.capitalization = capitalizationStyles[indexPath.row]
         case .alternateGesture: updated.alternateGesture = enabledStates[indexPath.row] ? .doubleTap : .longPress
@@ -230,6 +238,37 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
             alert.addAction(UIAlertAction(title: "OK", style: .default))
             present(alert, animated: true)
         }
+    }
+
+    private func editGeminiKey() {
+        let alert = UIAlertController(title: "Gemini API key",
+                                     message: "ကိုယ်ပိုင် Google AI Studio key ကို ထည့်ပါ။ Preview တောင်းသည့်အခါ ရွေးထားသောစာကို Google Gemini သို့ ပို့ပါမည်။",
+                                     preferredStyle: .alert)
+        alert.addTextField { field in
+            field.isSecureTextEntry = true
+            field.placeholder = "Gemini API key"
+            field.autocapitalizationType = .none
+            field.autocorrectionType = .no
+        }
+        func save(_ key: String) {
+            if KeyboardPreferences.saveGeminiKey(key) {
+                reloadChoices()
+            } else {
+                let error = UIAlertController(title: "Key ကို သိမ်းလို့မရပါ", message: nil, preferredStyle: .alert)
+                error.addAction(UIAlertAction(title: "OK", style: .default))
+                present(error, animated: true)
+            }
+        }
+        alert.addAction(UIAlertAction(title: "သိမ်းမယ်", style: .default) { [weak alert] _ in
+            guard let key = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !key.isEmpty else { return }
+            save(key)
+        })
+        if KeyboardPreferences.geminiKey != nil {
+            alert.addAction(UIAlertAction(title: "Key ဖယ်ရှားမယ်", style: .destructive) { _ in save("") })
+        }
+        alert.addAction(UIAlertAction(title: "မလုပ်တော့ပါ", style: .cancel))
+        present(alert, animated: true)
     }
 
     @objc private func reloadChoices() {

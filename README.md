@@ -31,6 +31,15 @@ This source tree builds **0.1.5 (build 18)**. See the [changelog](CHANGELOG.md) 
 
 The practice app’s **Keyboard ထည့်ရန်** guide shows setup first, optional haptics on supported devices second, and the language-switch tip last. **Settings ဖွင့်ရန်** opens the app’s Settings page. Tap outside the practice field or drag the list to hide the keyboard. The installed version appears below Support.
 
+## AI writing in the Juneict fork
+
+1. In the MBoard app, open **Keyboard Preferences → AI စာရေးအကူ → Gemini API key**. Save your own key from [Google AI Studio](https://aistudio.google.com/apikey). The same setting lets you replace or remove the key.
+2. In **Settings → General → Keyboard → Keyboards → MBoard**, turn on **Allow Full Access** for online previews.
+3. Select the Burmese text in your message and tap **AI** on the toolbar. Choose **ထိုင်း** for Thai, **English** for English or **မြန်မာစာပြင်** to polish the original. Choose a natural, polite or concise tone.
+4. Tap **Gemini သို့ပို့ပြီး Preview ကြည့်မယ်** to send the selection to Google Gemini. Read the preview, then tap **အစားထိုးမယ်** to replace the selection, or close the panel to keep the original. Choosing another language or tone lets you request a fresh preview.
+
+Ordinary typing works offline. Gemini usage and data handling follow the terms for your API key. [Privacy details](PRIVACY.md#optional-ai-writing)
+
 ## Typing with MBoard
 
 - Tap the **abc** or **ကခ** key immediately left of Space to switch languages. Hold a Burmese key for an alternate or slide to choose a compound. Hold an English letter for its accents. To use two quick taps for the default alternate, choose **Double-tap နဲ့ အစားထိုးအက္ခရာရွေး → အသုံးပြုမည်** in Keyboard Preferences. For example, double-tap **က** for **ဥ**. Pause between taps to repeat the letter, or hold to see more choices. Choose **၁၂၃ ဂဏန်းတန်း → ပင်မကီးဘုတ်တွင်ပြပါ** (Show Number Row) in the MBoard app’s **Keyboard Preferences** for digits in either language. Holding a Myanmar digit enters its ASCII equivalent.

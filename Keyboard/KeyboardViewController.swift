@@ -116,6 +116,8 @@ final class KeyboardViewController: UIInputViewController {
     private var themeBehindToolbar = false
     private lazy var backdropAtKeys = typingBackdrop.topAnchor.constraint(equalTo: typingRows.topAnchor, constant: -KeyButton.rowSpacing / 2)
     private lazy var backdropAtTop = typingBackdrop.topAnchor.constraint(equalTo: board.topAnchor)
+    private let aiButton = UIButton(type: .system)
+    private var writingPanel: AIWritingPanel?
     private let menuButton = UIButton(type: .system)
     private let hideButton = UIButton(type: .system)
     private var height: NSLayoutConstraint?
@@ -312,6 +314,13 @@ final class KeyboardViewController: UIInputViewController {
         let suggestionSlot = UIView()
         suggestionSlot.isUserInteractionEnabled = false
         toolbar.addArrangedSubview(suggestionSlot)
+        aiButton.setTitle("AI", for: .normal)
+        aiButton.accessibilityLabel = "AI စာရေးအကူ"
+        aiButton.accessibilityIdentifier = "aiWriting"
+        aiButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
+        aiButton.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        aiButton.addAction(UIAction { [weak self] _ in self?.openWritingPanel() }, for: .touchUpInside)
+        toolbar.addArrangedSubview(aiButton)
         toolbar.addArrangedSubview(hideButton)
         candidates.translatesAutoresizingMaskIntoConstraints = false
         candidates.isHidden = true
@@ -492,6 +501,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        closeWritingPanel()
         clearRecentTap()
         automaticUndoTask?.cancel()
         automaticUndoReturn?()
@@ -1099,6 +1109,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         let ink = extendsToToolbar ? theme.toolbarInk : KeyColors.ink
+        aiButton.tintColor = ink
         hideButton.tintColor = ink
         candidates.tintColor = ink
         menuChevron.tintColor = extendsToToolbar ? ink : .secondaryLabel
@@ -1153,6 +1164,64 @@ final class KeyboardViewController: UIInputViewController {
             if keyPopup.isChoosingAlternate(for: key) { keyPopup.dismiss() }
         default: break
         }
+    }
+
+    private func openWritingPanel() {
+        if deferDuringAutomaticUndo({ [weak self] in self?.openWritingPanel() }) { return }
+        guard writingPanel == nil, emojiPicker == nil else { return }
+        clearRecentTap()
+        cancelGestures()
+        let proxy = textDocumentProxy
+        let context = proxy.permitsPersonalSuggestions ? HostContext(proxy) :
+            HostContext(document: nil, before: nil, after: nil, selection: nil)
+        let problem: String?
+        if !proxy.permitsPersonalSuggestions {
+            problem = "ဒီစာရိုက်ကွက်မှာ AI ကို သုံးလို့မရပါ။"
+        } else if context.document == nil || context.selection?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false {
+            problem = "ပြောင်းချင်တဲ့စာကို အရင်ရွေးပြီး AI ကို ပြန်နှိပ်ပါ။"
+        } else if !hasFullAccess {
+            problem = "Settings → General → Keyboard → Keyboards → MBoard မှာ Allow Full Access ဖွင့်ပါ။"
+        } else if KeyboardPreferences.geminiKey == nil {
+            problem = "MBoard → Keyboard Preferences မှာ ကိုယ်ပိုင် Gemini API key ထည့်ပါ။"
+        } else {
+            problem = nil
+        }
+        let panel = AIWritingPanel(context: context, problem: problem)
+        panel.canUseSelection = { [weak self] in
+            guard let self else { return false }
+            return hasFullAccess && textDocumentProxy.permitsPersonalSuggestions && editHost.context == context
+        }
+        panel.onClose = { [weak self] in self?.closeWritingPanel() }
+        panel.onReplace = { [weak self] text in
+            guard let self, writingPanel?.canUseSelection() == true else { return }
+            cancelAutomaticUndo()
+            deferredSpace = DeferredEnglishSpace()
+            doubleSpace = DoubleSpaceShortcut()
+            caseChoice = nil
+            finishComposition()
+            guard editHost.context == context else { closeWritingPanel(); return }
+            textDocumentProxy.insertText(text)
+            closeWritingPanel()
+        }
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        board.addSubview(panel)
+        let safe = board.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([panel.topAnchor.constraint(equalTo: board.topAnchor),
+            panel.leadingAnchor.constraint(equalTo: safe.leadingAnchor), panel.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            panel.bottomAnchor.constraint(equalTo: safe.bottomAnchor)])
+        writingPanel = panel
+        setTypingHidden(true)
+        clearSuggestions()
+        UIAccessibility.post(notification: .screenChanged, argument: panel)
+    }
+
+    private func closeWritingPanel() {
+        guard let panel = writingPanel else { return }
+        panel.cancel()
+        panel.removeFromSuperview()
+        writingPanel = nil
+        setTypingHidden(false)
+        updateSuggestions(force: true)
     }
 
     private func openEmoji() {
@@ -1819,7 +1888,7 @@ final class KeyboardViewController: UIInputViewController {
             clearSuggestions()
             return
         }
-        guard wordSuggestions, emojiPicker == nil, cursorDrag == nil else { clearSuggestions(); return }
+        guard wordSuggestions, emojiPicker == nil, writingPanel == nil, cursorDrag == nil else { clearSuggestions(); return }
         let context = suggestionContext
         let mode = language
         let allCaps = (capsLockDocument != nil && capsLockDocument == context.document)
@@ -1953,6 +2022,7 @@ final class KeyboardViewController: UIInputViewController {
         // to the document, even when its before/after context has not changed.
         if isSearchingEmoji, !isInsertingEmoji { closeEmoji() }
         let context = HostContext(textDocumentProxy)
+        if let panel = writingPanel, panel.context != context { closeWritingPanel() }
         if let recentTap, recentTap.context != editor.contextForSuggestions(context) { clearRecentTap() }
         if automaticUndoTask != nil || isAutomaticUndoProbe(context) { return }
         automaticReplacement.observe(context)
@@ -1971,6 +2041,7 @@ final class KeyboardViewController: UIInputViewController {
         // existing caret (including an empty field), without changing its context.
         if isSearchingEmoji, !isInsertingEmoji { closeEmoji() }
         let context = HostContext(textDocumentProxy)
+        if let panel = writingPanel, panel.context != context { closeWritingPanel() }
         if let recentTap, recentTap.context != editor.contextForSuggestions(context) { clearRecentTap() }
         if automaticUndoTask != nil || isAutomaticUndoProbe(context) { return }
         automaticReplacement.observe(context)

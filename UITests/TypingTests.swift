@@ -2526,6 +2526,31 @@ final class TypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "i i i. i thankyo x")
     }
 
+    func testAIKeyCanBeSavedAndRemovedInPreferences() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        openKeyboardPreferences(in: app)
+        let choice = preferenceChoice("ai.apiKey", in: app)
+        choice.tap()
+        let alert = app.alerts["Gemini API key"]
+        if alert.buttons["Key ဖယ်ရှားမယ်"].exists {
+            alert.buttons["မလုပ်တော့ပါ"].tap()
+            throw XCTSkip("Keep the existing personal key on this simulator.")
+        }
+        alert.secureTextFields.firstMatch.tap()
+        alert.secureTextFields.firstMatch.typeText("fixture")
+        alert.buttons["သိမ်းမယ်"].tap()
+        choice.tap()
+        let remove = alert.buttons["Key ဖယ်ရှားမယ်"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 3))
+        remove.tap()
+        choice.tap()
+        XCTAssertTrue(alert.exists)
+        XCTAssertFalse(remove.exists)
+        alert.buttons["မလုပ်တော့ပါ"].tap()
+    }
+
     func testSettingsOptionsUseBurmeseCopy() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -258,6 +258,19 @@ struct KeyboardPreferences: Codable, Equatable {
         return Self.store(data, service: Self.legacyService, file: file)
     }
 
+    private static let aiService = "com.eimg.mboard.gemini-api-key"
+
+    static var geminiKey: String? {
+        read(service: aiService, file: sharedFile).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    static func saveGeminiKey(_ key: String) -> Bool {
+        if !key.isEmpty { return store(Data(key.utf8), service: aiService, file: sharedFile) }
+        guard let query = query(service: aiService, file: sharedFile) else { return false }
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
+    }
+
     private static let legacyService = "com.eimg.mboard.legacy-keyboard-preferences"
 
     private static func loadLegacyChoices(for file: URL?) -> Self {
