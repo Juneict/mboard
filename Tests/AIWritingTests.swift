@@ -100,10 +100,13 @@ final class ClaudeFixture: URLProtocol {
         let body = """
         {"stop_reason":"\(reason)","content":[{"type":"thinking","thinking":"internal"},{"type":"text","text":"\(output)"}]}
         """
-        let response = HTTPURLResponse(url: request.url!, statusCode: fixture == "wrong-key" ? 401 : 200,
+        let status = ["wrong-key": 401, "credits": 400, "request": 400][fixture ?? ""] ?? 200
+        let error = fixture == "credits" ? "Your credit balance is too low to access the Anthropic API." : "Invalid request."
+        let payload = status == 400 ? #"{"error":{"message":"\#(error)"}}"# : body
+        let response = HTTPURLResponse(url: request.url!, statusCode: status,
                                        httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocol(self, didLoad: Data(payload.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
@@ -123,7 +126,7 @@ extension AIWritingTests {
             let result = try await generate(mode.rawValue, mode: mode)
             XCTAssertEqual(result, expected)
         }
-        for (key, failure) in [("wrong-key", AIWriting.Failure.credential), ("truncated", .incomplete), ("empty", .incomplete)] {
+        for (key, failure) in [("wrong-key", AIWriting.Failure.credential), ("credits", .creditBalance), ("request", .invalidRequest), ("truncated", .incomplete), ("empty", .incomplete)] {
             do {
                 _ = try await generate(key, mode: .english)
                 XCTFail("Unexpected preview for " + key)

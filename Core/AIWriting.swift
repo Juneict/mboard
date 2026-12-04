@@ -34,11 +34,13 @@ enum WritingTone: String, CaseIterable {
 
 enum AIWriting {
     enum Failure: LocalizedError {
-        case credential, quota, unavailable, incomplete
+        case credential, creditBalance, invalidRequest, quota, unavailable, incomplete
 
         var errorDescription: String? {
             switch self {
             case .credential: return "AI API key ကို Keyboard Preferences မှာ ပြန်စစ်ပါ။"
+            case .creditBalance: return "Claude API credit လက်ကျန် မလုံလောက်ပါ။ Anthropic Console မှာ လက်ကျန်စစ်ပါ။"
+            case .invalidRequest: return "AI ဝန်ဆောင်မှုက ဒီတောင်းဆိုချက်ကို လက်မခံပါ။"
             case .quota: return "AI အသုံးပြုခွင့် ပမာဏ ပြည့်နေပါတယ်။ ခဏနေမှ ပြန်စမ်းပါ။"
             case .unavailable: return "AI နဲ့ ချိတ်ဆက်လို့ မရပါ။ ပြန်စမ်းပါ။"
             case .incomplete: return "AI က စာအပြည့်အစုံ မပြန်ပေးနိုင်ပါ။ စာတိုတိုရွေးပြီး ပြန်စမ်းပါ။"
@@ -77,6 +79,14 @@ enum AIWriting {
         let (data, response) = try await session.data(for: request)
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200: break
+        case 400 where provider == .claude:
+            struct ErrorEnvelope: Decodable {
+                struct Detail: Decodable { let message: String }
+                let error: Detail
+            }
+            let message = (try? JSONDecoder().decode(ErrorEnvelope.self, from: data))?.error.message
+            if message?.localizedCaseInsensitiveContains("credit balance") == true { throw Failure.creditBalance }
+            throw Failure.invalidRequest
         case 400, 401, 403: throw Failure.credential
         case 429: throw Failure.quota
         default: throw Failure.unavailable
