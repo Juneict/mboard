@@ -13,7 +13,7 @@ final class AIWritingPanelTests: XCTestCase {
 
     func testPreviewRequiresSeparateReplaceAndChecksSelectionAgain() async throws {
         var requests = 0
-        let panel = AIWritingPanel(context: context, problem: nil) { input, _, _ in
+        let panel = AIWritingPanel(context: context, problem: nil, provider: .claude) { input, _, _ in
             XCTAssertEqual(input, "မနက်ဖြန် လာပါမယ်")
             requests += 1
             return "I'll come tomorrow."
@@ -40,9 +40,44 @@ final class AIWritingPanelTests: XCTestCase {
         XCTAssertEqual(replacements.count, 1)
     }
 
+    func testClaudePreviewsAllThreeModesBeforeEditingText() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ClaudeFixture.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let source = "မနက်ဖြန် ဆိုင်ဖွင့်လား"
+        let field = UITextView()
+        for (index, expected) in ["พรุ่งนี้ร้านเปิดไหม", "Is the shop open tomorrow?", "မနက်ဖြန် ဆိုင်ဖွင့်ပါသလား။"].enumerated() {
+            field.text = "A " + source + " B"
+            field.selectedRange = NSRange(location: 2, length: source.utf16.count)
+            let original = field.text
+            let selection = HostContext(document: UUID(), before: "A ", after: " B", selection: source)
+            let panel = AIWritingPanel(context: selection, problem: nil, provider: .claude) { input, mode, tone in
+                try await AIWriting.generate(input, mode: mode, tone: tone, provider: .claude,
+                                             key: mode.rawValue, session: session)
+            }
+            panel.canUseSelection = { true }
+            panel.onReplace = { field.insertText($0) }
+            let (action, preview) = try buttonAndText(in: panel)
+            let stack = try XCTUnwrap(panel.subviews.first as? UIStackView)
+            let header = try XCTUnwrap(stack.arrangedSubviews.first as? UIStackView)
+            let modes = try XCTUnwrap(header.arrangedSubviews.first as? UISegmentedControl)
+            modes.selectedSegmentIndex = index
+            modes.sendActions(for: .valueChanged)
+            XCTAssertTrue(action.currentTitle?.contains("Claude") == true)
+            action.sendActions(for: .touchUpInside)
+            let ready = expectation(for: NSPredicate { _, _ in action.isEnabled }, evaluatedWith: nil)
+            await fulfillment(of: [ready], timeout: 5)
+            XCTAssertEqual(preview.text, expected)
+            XCTAssertEqual(field.text, original)
+            action.sendActions(for: .touchUpInside)
+            XCTAssertEqual(field.text, "A " + expected + " B")
+        }
+    }
+
     func testCancelledRequestCannotOfferAReplacement() async throws {
         var pending: CheckedContinuation<String, Never>?
-        let panel = AIWritingPanel(context: context, problem: nil) { _, _, _ in
+        let panel = AIWritingPanel(context: context, problem: nil, provider: .claude) { _, _, _ in
             await withCheckedContinuation { pending = $0 }
         }
         panel.canUseSelection = { true }

@@ -33,12 +33,12 @@ The practice app’s **Keyboard ထည့်ရန်** guide shows setup first,
 
 ## AI writing in the Juneict fork
 
-1. In the MBoard app, open **Keyboard Preferences → AI စာရေးအကူ → Gemini API key**. Save your own key from [Google AI Studio](https://aistudio.google.com/apikey). The same setting lets you replace or remove the key.
+1. In the MBoard app, open **Keyboard Preferences → AI စာရေးအကူ** and choose **Claude API key** or **Gemini API key**. Saving your personal key selects that provider. You can also select a previously saved key or remove it.
 2. In **Settings → General → Keyboard → Keyboards → MBoard**, turn on **Allow Full Access** for online previews.
 3. Select the Burmese text in your message and tap **AI** on the toolbar. Choose **ထိုင်း** for Thai, **English** for English or **မြန်မာစာပြင်** to polish the original. Choose a natural, polite or concise tone.
-4. Tap **Gemini သို့ပို့ပြီး Preview ကြည့်မယ်** to send the selection to Google Gemini. Read the preview, then tap **အစားထိုးမယ်** to replace the selection, or close the panel to keep the original. Choosing another language or tone lets you request a fresh preview.
+4. Tap the preview button labeled **Claude** or **Gemini** to send the selection to that provider. Read the preview, then tap **အစားထိုးမယ်** to replace the selection, or close the panel to keep the original. Choosing another language or tone lets you request a fresh preview.
 
-Ordinary typing works offline. Gemini usage and data handling follow the terms for your API key. [Privacy details](PRIVACY.md#optional-ai-writing)
+Ordinary typing works offline. Provider usage and data handling follow the terms for your API key. [Privacy details](PRIVACY.md#optional-ai-writing)
 
 ## Typing with MBoard
 

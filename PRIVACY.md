@@ -2,7 +2,7 @@
 
 Effective December 4, 2026. This policy covers the Juneict fork of the MBoard practice app and keyboard extension on iPhone and iPad.
 
-MBoard processes typing, suggestions, and emoji searches on the device. The optional AI writing feature sends an explicitly selected passage to Google Gemini when you request a preview.
+MBoard processes typing, suggestions, and emoji searches on the device. The optional AI writing feature sends an explicitly selected passage to the provider you select (Anthropic Claude or Google Gemini) when you request a preview.
 
 ## Optional Full Access for haptic feedback
 
@@ -12,7 +12,7 @@ Versions 0.1 and 0.1.1 do not request Full Access. Starting in 0.1.2, you can gr
 
 ## Optional AI writing
 
-When you tap the button to send a selection for preview, the keyboard sends the selected passage, requested transformation and tone to Google Gemini over HTTPS using your API key. It does not send surrounding text, personal vocabulary or earlier messages. Closing a preview does not recall a request already sent. Google processes requests under the [Gemini API terms](https://ai.google.dev/gemini-api/terms) applicable to your account. MBoard holds the passage and preview in memory during the interaction and saves the last mode and tone locally. Your API key is stored in the device-local shared Keychain. Remove it in Keyboard Preferences to disable future AI requests.
+When you tap the button to send a selection for preview, the keyboard sends the selected passage, requested transformation and tone to the selected provider over HTTPS using your API key. It does not send surrounding text, personal vocabulary or earlier messages. Closing a preview does not recall a request already sent. The provider named on the preview button processes your request under the terms for your account. See [Anthropic’s commercial terms](https://www.anthropic.com/legal/commercial-terms) or the [Gemini API terms](https://ai.google.dev/gemini-api/terms). MBoard holds the passage and preview in memory during the interaction and saves the last mode and tone locally. Each provider’s API key is stored in the device-local shared Keychain. Remove it in Keyboard Preferences to disable future AI requests.
 
 ## What the keyboard remembers
 
@@ -30,7 +30,7 @@ The app where you type receives the text you insert and handles that text under 
 
 ## Collection, sharing and retention
 
-Apart from the Google Gemini requests described above, the keyboard processes typed text and learned suggestions locally. It has no advertising or third-party tracking SDKs. The practice field follows the same keyboard learning settings as an ordinary text field. Emoji searches stay in memory. Keyboard preferences stay on the device. Recent emoji and learned choices stay in local extension storage until cleared or the app is deleted. Clearing learned words leaves your recent emoji and other keyboard preferences in place.
+Apart from the AI preview requests described above, the keyboard processes typed text and learned suggestions locally. It has no advertising or third-party tracking SDKs. The practice field follows the same keyboard learning settings as an ordinary text field. Emoji searches stay in memory. Keyboard preferences stay on the device. Recent emoji and learned choices stay in local extension storage until cleared or the app is deleted. Clearing learned words leaves your recent emoji and other keyboard preferences in place.
 
 The MBoard app displays this policy offline. Version 0.1.2 also included a copy in the keyboard’s Haptic Feedback panel. The Support screen provides an email address and a link to public GitHub Issues. Earlier versions opened the support page on GitHub directly. GitHub handles visits under its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). If you email support, the maintainer receives your email address and the information you choose to send, uses them to respond, and retains the correspondence only as needed to handle the request. Please use invented text in examples.
 

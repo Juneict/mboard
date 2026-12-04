@@ -1174,6 +1174,7 @@ final class KeyboardViewController: UIInputViewController {
         let proxy = textDocumentProxy
         let context = proxy.permitsPersonalSuggestions ? HostContext(proxy) :
             HostContext(document: nil, before: nil, after: nil, selection: nil)
+        let provider = KeyboardPreferences.load(from: KeyboardPreferences.sharedFile).selectedAIProvider
         let problem: String?
         if !proxy.permitsPersonalSuggestions {
             problem = "ဒီစာရိုက်ကွက်မှာ AI ကို သုံးလို့မရပါ။"
@@ -1181,12 +1182,12 @@ final class KeyboardViewController: UIInputViewController {
             problem = "ပြောင်းချင်တဲ့စာကို အရင်ရွေးပြီး AI ကို ပြန်နှိပ်ပါ။"
         } else if !hasFullAccess {
             problem = "Settings → General → Keyboard → Keyboards → MBoard မှာ Allow Full Access ဖွင့်ပါ။"
-        } else if KeyboardPreferences.geminiKey == nil {
-            problem = "MBoard → Keyboard Preferences မှာ ကိုယ်ပိုင် Gemini API key ထည့်ပါ။"
+        } else if KeyboardPreferences.apiKey(for: provider) == nil {
+            problem = "MBoard → Keyboard Preferences မှာ Claude သို့မဟုတ် Gemini API key ထည့်ပါ။"
         } else {
             problem = nil
         }
-        let panel = AIWritingPanel(context: context, problem: problem)
+        let panel = AIWritingPanel(context: context, problem: problem, provider: provider)
         panel.canUseSelection = { [weak self] in
             guard let self else { return false }
             return hasFullAccess && textDocumentProxy.permitsPersonalSuggestions && editHost.context == context

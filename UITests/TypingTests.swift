@@ -2531,9 +2531,9 @@ final class TypingTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         openKeyboardPreferences(in: app)
-        let choice = preferenceChoice("ai.apiKey", in: app)
+        let choice = preferenceChoice("ai.claude", in: app)
         choice.tap()
-        let alert = app.alerts["Gemini API key"]
+        let alert = app.alerts["Claude API key"]
         if alert.buttons["Key ဖယ်ရှားမယ်"].exists {
             alert.buttons["မလုပ်တော့ပါ"].tap()
             throw XCTSkip("Keep the existing personal key on this simulator.")

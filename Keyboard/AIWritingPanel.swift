@@ -1,7 +1,7 @@
 import UIKit
 
 /// Reject redirects so the API key and the selection only go to the displayed provider.
-private final class GeminiSessionDelegate: NSObject, URLSessionTaskDelegate {
+private final class WritingSessionDelegate: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
@@ -23,10 +23,14 @@ final class AIWritingPanel: UIView {
     private var result: String?
     typealias Generate = (String, WritingMode, WritingTone) async throws -> String
     private let generate: Generate
+    private let provider: WritingProvider
     private let source: String
 
-    init(context: HostContext, problem: String?, generate: @escaping Generate = AIWritingPanel.generatePreview) {
-        self.generate = generate
+    init(context: HostContext, problem: String?, provider: WritingProvider, generate: Generate? = nil) {
+        self.provider = provider
+        self.generate = generate ?? { source, mode, tone in
+            try await Self.generatePreview(source, mode, tone, provider: provider)
+        }
         self.context = context
         source = context.selection ?? ""
         super.init(frame: .zero)
@@ -88,16 +92,16 @@ final class AIWritingPanel: UIView {
         cancel()
         result = nil
         display(source)
-        action.setTitle("Gemini သို့ပို့ပြီး Preview ကြည့်မယ်", for: .normal)
+        action.setTitle(provider.name + " သို့ပို့ပြီး Preview ကြည့်မယ်", for: .normal)
         action.isEnabled = true
     }
 
-    nonisolated static func generatePreview(_ source: String, _ target: WritingMode, _ tone: WritingTone) async throws -> String {
+    nonisolated static func generatePreview(_ source: String, _ target: WritingMode, _ tone: WritingTone, provider: WritingProvider) async throws -> String {
         try Task.checkCancellation()
-        guard let key = KeyboardPreferences.geminiKey else { throw AIWriting.Failure.credential }
-        let session = URLSession(configuration: .ephemeral, delegate: GeminiSessionDelegate(), delegateQueue: nil)
+        guard let key = KeyboardPreferences.apiKey(for: provider) else { throw AIWriting.Failure.credential }
+        let session = URLSession(configuration: .ephemeral, delegate: WritingSessionDelegate(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
-        return try await AIWriting.generate(source, mode: target, tone: tone, key: key, session: session)
+        return try await AIWriting.generate(source, mode: target, tone: tone, provider: provider, key: key, session: session)
     }
 
     private func performAction() {

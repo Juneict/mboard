@@ -192,9 +192,21 @@ enum HapticMode: String, CaseIterable, Codable {
     }
 }
 
+enum WritingProvider: String, Codable, CaseIterable {
+    case claude, gemini
+
+    var name: String { self == .claude ? "Claude" : "Gemini" }
+    var recipient: String { self == .claude ? "Anthropic Claude" : "Google Gemini" }
+    var keyService: String { "com.eimg.mboard." + rawValue + "-api-key" }
+}
+
 /// The app writes explicit choices. Until then, the extension uses its own saved
 /// settings, including values from versions before the app could change them.
 struct KeyboardPreferences: Codable, Equatable {
+    var aiProvider: WritingProvider?
+    // Existing installations used Gemini before the provider was configurable.
+    var selectedAIProvider: WritingProvider { aiProvider ?? .gemini }
+
     static let defaultCapitalization: CapitalizationStyle = .everyEnglishWord
     struct Choices {
         var capitalization = KeyboardPreferences.defaultCapitalization
@@ -258,15 +270,13 @@ struct KeyboardPreferences: Codable, Equatable {
         return Self.store(data, service: Self.legacyService, file: file)
     }
 
-    private static let aiService = "com.eimg.mboard.gemini-api-key"
-
-    static var geminiKey: String? {
-        read(service: aiService, file: sharedFile).flatMap { String(data: $0, encoding: .utf8) }
+    static func apiKey(for provider: WritingProvider) -> String? {
+        read(service: provider.keyService, file: sharedFile).flatMap { String(data: $0, encoding: .utf8) }
     }
 
-    static func saveGeminiKey(_ key: String) -> Bool {
-        if !key.isEmpty { return store(Data(key.utf8), service: aiService, file: sharedFile) }
-        guard let query = query(service: aiService, file: sharedFile) else { return false }
+    static func saveAPIKey(_ key: String, for provider: WritingProvider) -> Bool {
+        if !key.isEmpty { return store(Data(key.utf8), service: provider.keyService, file: sharedFile) }
+        guard let query = query(service: provider.keyService, file: sharedFile) else { return false }
         let status = SecItemDelete(query as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }

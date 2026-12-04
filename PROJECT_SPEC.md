@@ -6,7 +6,7 @@ The practice screen keeps the typing field, setup instructions and links in one 
 
 ## AI writing in the Juneict fork
 
-The AI toolbar button works on an explicit host selection in eligible text fields. The user chooses Thai translation, English translation or a Burmese rewrite, with natural, polite or concise tone. Requesting a preview sends just the selection and instructions to Gemini Flash over HTTPS with the personal API key configured in Keyboard Preferences. Both Full Access and a saved key are required. The result stays in the keyboard until the user taps Replace. Changing mode or tone discards the previous preview. Changing the host document or selection, dismissing the keyboard or closing the panel cancels the interaction. Provider errors leave the source intact.
+The AI toolbar button works on an explicit host selection in eligible text fields. The user chooses Thai translation, English translation or a Burmese rewrite, with natural, polite or concise tone. Requesting a preview sends just the selection and instructions to the selected provider (Claude Haiku or Gemini Flash) over HTTPS with its own personal API key configured in Keyboard Preferences. Both Full Access and a saved key are required. The result stays in the keyboard until the user taps Replace. Changing mode or tone discards the previous preview. Changing the host document or selection, dismissing the keyboard or closing the panel cancels the interaction. Provider errors leave the source intact.
 
 ## Layout and editing
 

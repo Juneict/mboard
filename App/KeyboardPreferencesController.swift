@@ -76,7 +76,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         case .keyAlternatives, .alternateGesture, .numberRow, .aaCorrection: return enabledStates.count
         case .haptics: return HapticMode.allCases.count + 1
         case .longPressDelay: return LongPressDelay.allCases.count
-        case .ai: return 1
+        case .ai: return WritingProvider.allCases.count
         case .keyboardHeight: return KeyboardHeight.allCases.count
         }
     }
@@ -105,8 +105,11 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         let section = sections[indexPath.section]
         switch section {
         case .ai:
-            let saved = KeyboardPreferences.geminiKey != nil
-            return (Choice(id: "ai.apiKey", title: "Gemini API key", example: saved ? "သိမ်းထားပြီး" : "ထည့်သွင်းရန်"), false)
+            let provider = WritingProvider.allCases[indexPath.row]
+            let saved = KeyboardPreferences.apiKey(for: provider) != nil
+            let active = saved && provider == preferences.selectedAIProvider
+            let detail = active ? "အသုံးပြုနေသည်" : (saved ? "သိမ်းထားပြီး" : "ထည့်သွင်းရန်")
+            return (Choice(id: "ai." + provider.rawValue, title: provider.name + " API key", example: detail), active)
         case .aaCorrection:
             let enabled = enabledStates[indexPath.row]
             return (Choice(id: enabled ? "aaCorrection.on" : "aaCorrection.off",
@@ -213,7 +216,7 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         var updated = preferences
         switch sections[indexPath.section] {
         case .ai:
-            editGeminiKey()
+            editAPIKey(for: WritingProvider.allCases[indexPath.row])
             return
         case .aaCorrection: updated.correctsAA = enabledStates[indexPath.row]
         case .capitalization: updated.capitalization = capitalizationStyles[indexPath.row]
@@ -240,20 +243,28 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         }
     }
 
-    private func editGeminiKey() {
-        let alert = UIAlertController(title: "Gemini API key",
-                                     message: "ကိုယ်ပိုင် Google AI Studio key ကို ထည့်ပါ။ Preview တောင်းသည့်အခါ ရွေးထားသောစာကို Google Gemini သို့ ပို့ပါမည်။",
+    private func editAPIKey(for provider: WritingProvider) {
+        let alert = UIAlertController(title: provider.name + " API key",
+                                     message: "ကိုယ်ပိုင် API key ကို ထည့်ပါ။ Preview တောင်းသည့်အခါ ရွေးထားသောစာကို \(provider.recipient) သို့ ပို့ပါမည်။",
                                      preferredStyle: .alert)
         alert.addTextField { field in
             field.isSecureTextEntry = true
-            field.placeholder = "Gemini API key"
+            field.placeholder = provider.name + " API key"
             field.autocapitalizationType = .none
             field.autocorrectionType = .no
         }
-        func save(_ key: String) {
-            if KeyboardPreferences.saveGeminiKey(key) {
+        func apply(_ newKey: String?) {
+            do {
+                if let newKey, !KeyboardPreferences.saveAPIKey(newKey, for: provider) {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                if newKey != "" {
+                    var updated = KeyboardPreferences.load(from: file)
+                    updated.aiProvider = provider
+                    try updated.save(to: file)
+                }
                 reloadChoices()
-            } else {
+            } catch {
                 let error = UIAlertController(title: "Key ကို သိမ်းလို့မရပါ", message: nil, preferredStyle: .alert)
                 error.addAction(UIAlertAction(title: "OK", style: .default))
                 present(error, animated: true)
@@ -262,10 +273,13 @@ final class KeyboardPreferencesController: UIViewController, UITableViewDataSour
         alert.addAction(UIAlertAction(title: "သိမ်းမယ်", style: .default) { [weak alert] _ in
             guard let key = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !key.isEmpty else { return }
-            save(key)
+            apply(key)
         })
-        if KeyboardPreferences.geminiKey != nil {
-            alert.addAction(UIAlertAction(title: "Key ဖယ်ရှားမယ်", style: .destructive) { _ in save("") })
+        if KeyboardPreferences.apiKey(for: provider) != nil {
+            if provider != preferences.selectedAIProvider {
+                alert.addAction(UIAlertAction(title: "ဒီ key ကို သုံးမယ်", style: .default) { _ in apply(nil) })
+            }
+            alert.addAction(UIAlertAction(title: "Key ဖယ်ရှားမယ်", style: .destructive) { _ in apply("") })
         }
         alert.addAction(UIAlertAction(title: "မလုပ်တော့ပါ", style: .cancel))
         present(alert, animated: true)
