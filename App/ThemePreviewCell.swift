@@ -133,17 +133,18 @@ final class ThemePreviewView: UIView {
         let inset = theme.extraVerticalInset
         keys.directionalLayoutMargins = .init(top: 5 + inset, leading: 5, bottom: 6 + inset, trailing: 5)
         let ink = palette.customInk ?? .label
-        for case let cap as UILabel in letters.arrangedSubviews {
-            cap.backgroundColor = palette.characterFill
+        func style(_ cap: UILabel, as surface: KeyboardPalette.Surface) {
+            let fill = palette.fill(for: surface)
+            cap.backgroundColor = fill
             cap.textColor = ink
-            cap.layer.borderWidth = palette.hidesCharacterCaps && UIAccessibility.buttonShapesEnabled ? 1 : 0
+            cap.layer.borderWidth = fill == .clear && UIAccessibility.buttonShapesEnabled ? 1 : 0
             cap.layer.borderColor = ink.resolvedColor(with: keys.traitCollection).cgColor
         }
+        for case let cap as UILabel in letters.arrangedSubviews { style(cap, as: .letter) }
         hint.textColor = palette.customInk ?? .secondaryLabel
-        for cap in [symbols, language, space, enter] { cap.textColor = ink }
-        symbols.backgroundColor = palette.modifier
-        language.backgroundColor = palette.accent
-        space.backgroundColor = palette.letter
-        enter.backgroundColor = palette.modifier
+        style(symbols, as: .modifier)
+        style(language, as: .accent)
+        style(space, as: .space)
+        style(enter, as: .modifier)
     }
 }

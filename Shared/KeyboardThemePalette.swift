@@ -22,13 +22,23 @@ enum KeyColors {
 struct KeyboardPalette {
     let canvas, letter, modifier, accent, pressed, alternate, selection: UIColor
 
-    var hidesCharacterCaps = false
+    enum Surface { case letter, space, modifier, accent, transparent }
+
+    var showsKeycaps = true
     var customInk: UIColor?
     var characterOpacity: CGFloat = 1
 
-    var characterFill: UIColor {
-        if hidesCharacterCaps { return .clear }
-        return characterOpacity == 1 ? letter : letter.withAlphaComponent(characterOpacity)
+    func fill(for surface: Surface) -> UIColor {
+        if !showsKeycaps {
+            return surface == .space ? pressed.withAlphaComponent(0.24) : .clear
+        }
+        switch surface {
+        case .letter: return characterOpacity == 1 ? letter : letter.withAlphaComponent(characterOpacity)
+        case .space: return letter
+        case .modifier: return modifier
+        case .accent: return accent
+        case .transparent: return .clear
+        }
     }
 
     static let system = Self(canvas: .clear, letter: KeyColors.letter, modifier: KeyColors.modifier,
@@ -69,8 +79,11 @@ extension CustomColorTheme {
     }
 
     var usesLightKeys: Bool {
-        if showsKeycaps && keyStyle != .auto { return keyStyle == .light }
-        return usesDarkCanvasInk
+        switch activeStyle {
+        case .auto: return usesDarkCanvasInk
+        case .light: return showsKeycaps
+        case .dark: return !showsKeycaps
+        }
     }
 
     fileprivate var usesDarkCanvasInk: Bool {
@@ -103,7 +116,7 @@ extension CustomColorTheme {
         let pressed = tint(toward: pressColor, by: 0.88)
         return KeyboardPalette(canvas: canvas, letter: letter, modifier: modifier, accent: accent,
                                pressed: pressed, alternate: letter, selection: accent,
-                               hidesCharacterCaps: !showsKeycaps, customInk: light ? .black : .white,
+                               showsKeycaps: showsKeycaps, customInk: light ? .black : .white,
                                characterOpacity: photo == nil ? 1 : 0.86)
     }
 }
@@ -111,7 +124,9 @@ extension CustomColorTheme {
 extension KeyboardTheme {
     var toolbarInk: UIColor {
         switch self {
-        case .custom(let theme): return theme.usesDarkCanvasInk ? .black : .white
+        case .custom(let theme):
+            let darkInk = theme.photo != nil && !theme.showsKeycaps ? theme.usesLightKeys : theme.usesDarkCanvasInk
+            return darkInk ? .black : .white
         case .builtIn(.system): return .label
         default: return style == .dark ? .white : .black
         }
@@ -163,11 +178,14 @@ extension KeyboardTheme {
             }
             for row in 0..<2 {
                 for column in 0..<3 {
-                    if row == 0 && colors.hidesCharacterCaps {
-                        tile(colors.customInk ?? .label, CGRect(x: 7 + column * 12, y: 7, width: 4, height: 3), radius: 1)
+                    if !colors.showsKeycaps && (row == 0 || column != 1) {
+                        tile(colors.customInk ?? .label, CGRect(x: 7 + column * 12, y: 7 + row * 11, width: 4, height: 3), radius: 1)
                         continue
                     }
-                    let color = row == 0 ? colors.letter : (column == 0 ? colors.accent : colors.modifier)
+                    let color: UIColor
+                    if row == 0 { color = colors.letter }
+                    else if column == 1 { color = colors.fill(for: .space) }
+                    else { color = column == 0 ? colors.accent : colors.modifier }
                     tile(color, CGRect(x: 4 + column * 12, y: 4 + row * 11, width: 10, height: 9), radius: 2)
                 }
             }

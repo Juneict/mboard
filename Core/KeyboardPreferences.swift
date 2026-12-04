@@ -41,7 +41,16 @@ struct CustomColorTheme: Codable, Equatable, Identifiable {
     var rgb: UInt32 = 0x586D99
     var showsKeycaps = true
     var keyStyle = KeyStyle.auto
+    var labelStyle: KeyStyle?
     var photo: ThemePhoto?
+
+    var activeStyle: KeyStyle {
+        get { showsKeycaps ? keyStyle : (labelStyle ?? .auto) }
+        set {
+            if showsKeycaps { keyStyle = newValue }
+            else { labelStyle = newValue }
+        }
+    }
 
     var title: String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)

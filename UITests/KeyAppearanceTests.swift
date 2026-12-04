@@ -104,7 +104,7 @@ final class KeyAppearanceTests: XCTestCase {
         }
     }
 
-    func testBorderlessColorsPreserveCommandsContrastAndButtonShapes() throws {
+    func testBorderlessThemeKeepsOnlySpaceCappedAndPreservesContrastAndButtonShapes() throws {
         func contrast(_ fill: UIColor, _ ink: UIColor?) -> CGFloat {
             var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
             XCTAssertTrue(fill.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
@@ -120,26 +120,35 @@ final class KeyAppearanceTests: XCTestCase {
             for rgb: UInt32 in [0x000000, 0xFFFFFF, 0xFF0000, 0x0000FF, 0x757575, 0x767676] {
                 var theme = CustomColorTheme(rgb: rgb, showsKeycaps: false, keyStyle: .light)
                 let palette = theme.palette
-                for surface in [palette.canvas, palette.modifier, palette.accent, palette.pressed] {
+                for surface in [palette.canvas, palette.letter, palette.pressed] {
                     XCTAssertGreaterThanOrEqual(contrast(surface, palette.customInk), 4.5)
                 }
                 key.palette = palette
                 key.overrideUserInterfaceStyle = theme.usesLightKeys ? .light : .dark
-                setEnabled(false)
-                key.surface = .letter
-                XCTAssertEqual(key.backgroundColor, .clear)
-                XCTAssertEqual(key.layer.shadowOpacity, 0)
+                for role in [KeyboardPalette.Surface.letter, .modifier, .accent] {
+                    key.surface = role
+                    setEnabled(false)
+                    XCTAssertEqual(key.backgroundColor, .clear)
+                    XCTAssertEqual(key.layer.shadowOpacity, 0)
+                    XCTAssertEqual(key.layer.borderWidth, 0)
+                    setEnabled(true)
+                    XCTAssertEqual(key.layer.borderWidth, 1)
+                    key.isHighlighted = true
+                    XCTAssertEqual(key.backgroundColor, palette.pressed)
+                    key.isHighlighted = false
+                    XCTAssertEqual(key.backgroundColor, .clear)
+                }
                 XCTAssertTrue(key.subviews.compactMap { $0 as? UILabel }.allSatisfy { $0.textColor == palette.customInk })
                 XCTAssertEqual(key.accessibilityValue, "Hold for ဥ")
-                setEnabled(true)
-                XCTAssertEqual(key.layer.borderWidth, 1)
+                key.surface = .space
+                let spaceFill = palette.pressed.withAlphaComponent(0.24)
+                XCTAssertEqual(key.backgroundColor, spaceFill)
+                XCTAssertEqual(key.layer.shadowOpacity, 0)
                 key.isHighlighted = true
                 XCTAssertEqual(key.backgroundColor, palette.pressed)
                 key.isHighlighted = false
-                for role in [KeyButton.Surface.space, .accent, .modifier] {
-                    key.surface = role
-                    XCTAssertNotEqual(key.backgroundColor, .clear)
-                }
+                XCTAssertEqual(key.backgroundColor, spaceFill)
+                XCTAssertEqual(key.layer.borderWidth, 0)
                 theme.showsKeycaps = true
                 for style in CustomColorTheme.KeyStyle.allCases {
                     theme.keyStyle = style
@@ -148,11 +157,47 @@ final class KeyAppearanceTests: XCTestCase {
                         XCTAssertGreaterThanOrEqual(contrast(surface, capped.customInk), 4.5)
                     }
                     key.palette = capped
+                    key.surface = .space
+                    XCTAssertEqual(key.backgroundColor, capped.letter)
                     key.surface = .letter
                     XCTAssertEqual(key.backgroundColor, capped.letter)
+                    key.surface = .modifier
+                    XCTAssertEqual(key.backgroundColor, capped.modifier)
+                    key.surface = .accent
+                    XCTAssertEqual(key.backgroundColor, capped.accent)
                     if style == .light { XCTAssertEqual(capped.customInk, .black) }
                     if style == .dark { XCTAssertEqual(capped.customInk, .white) }
                 }
+            }
+        }
+    }
+
+    func testBorderlessLabelColorOnColorAndPhotoThemes() {
+        for rgb: UInt32 in [0x000000, 0xFFFFFF] {
+            for photo in [nil, ThemePhoto(averageRGB: rgb)] {
+                var theme = CustomColorTheme(rgb: rgb, showsKeycaps: false, photo: photo)
+                let autoInk: UIColor = rgb == 0 ? .white : .black
+                XCTAssertEqual(theme.palette.customInk, autoInk)
+                for (style, ink) in [(CustomColorTheme.KeyStyle.light, UIColor.white), (.dark, .black)] {
+                    theme.activeStyle = style
+                    let key = KeyButton(title: "က")
+                    key.setAlternativeHint("ဥ")
+                    key.palette = theme.palette
+                    key.surface = .space
+                    XCTAssertEqual(key.backgroundColor?.cgColor.alpha ?? 0, 0.24, accuracy: 0.001)
+                    XCTAssertEqual(key.tintColor, ink)
+                    XCTAssertTrue(key.subviews.compactMap { $0 as? UILabel }.allSatisfy { $0.textColor == ink })
+                    if photo != nil {
+                        let shade = ink == .white ? UIColor.black.withAlphaComponent(0.57) : UIColor.white.withAlphaComponent(0.5)
+                        XCTAssertEqual(theme.photoShade, shade)
+                        XCTAssertEqual(KeyboardTheme.custom(theme).toolbarInk, ink)
+                    } else {
+                        XCTAssertNil(theme.photoShade)
+                        XCTAssertEqual(KeyboardTheme.custom(theme).toolbarInk, autoInk)
+                    }
+                }
+                theme.activeStyle = .auto
+                XCTAssertEqual(theme.palette.customInk, autoInk)
             }
         }
     }

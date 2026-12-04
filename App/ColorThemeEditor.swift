@@ -42,7 +42,7 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, PHPick
         capSwitch.isOn = draft.showsKeycaps
         capSwitch.accessibilityLabel = "Show keycaps"
         capSwitch.addTarget(self, action: #selector(keycapsChanged), for: .valueChanged)
-        styles.selectedSegmentIndex = CustomColorTheme.KeyStyle.allCases.firstIndex(of: draft.keyStyle) ?? 0
+        styles.selectedSegmentIndex = CustomColorTheme.KeyStyle.allCases.firstIndex(of: draft.activeStyle) ?? 0
         styles.addTarget(self, action: #selector(styleChanged), for: .valueChanged)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshPreview),
                                                name: UIAccessibility.buttonShapesEnabledStatusDidChangeNotification, object: nil)
@@ -55,14 +55,14 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, PHPick
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Section(rawValue: section) {
         case .background: return draft.photo == nil ? 2 : 3
-        case .style: return draft.showsKeycaps ? 1 : 0
         case .delete: return isEditingTheme ? 1 : 0
         default: return 1
         }
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        Section(rawValue: section) == .style && draft.showsKeycaps ? "Key style" : nil
+        guard Section(rawValue: section) == .style else { return nil }
+        return draft.showsKeycaps ? "Key style" : "Key label color"
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -207,12 +207,13 @@ final class ColorThemeEditor: UITableViewController, UITextFieldDelegate, PHPick
 
     @objc private func keycapsChanged() {
         draft.showsKeycaps = capSwitch.isOn
+        styles.selectedSegmentIndex = CustomColorTheme.KeyStyle.allCases.firstIndex(of: draft.activeStyle) ?? 0
         refreshPreview()
         tableView.reloadSections(IndexSet(integer: Section.style.rawValue), with: .none)
     }
 
     @objc private func styleChanged() {
-        draft.keyStyle = CustomColorTheme.KeyStyle.allCases[styles.selectedSegmentIndex]
+        draft.activeStyle = CustomColorTheme.KeyStyle.allCases[styles.selectedSegmentIndex]
         refreshPreview()
     }
 

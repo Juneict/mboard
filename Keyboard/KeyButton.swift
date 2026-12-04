@@ -79,8 +79,7 @@ final class KeyButton: UIButton {
             offset = ink.midY - (font.ascender + font.descender) / 2
         }
     }
-    enum Surface { case letter, space, modifier, accent, transparent }
-    var surface: Surface { didSet { updateFill() } }
+    var surface: KeyboardPalette.Surface { didSet { updateFill() } }
     var palette = KeyboardTheme.system.palette {
         didSet {
             keyLabel.textColor = palette.customInk ?? KeyColors.ink
@@ -97,16 +96,9 @@ final class KeyButton: UIButton {
         }
     }
     @objc private func updateFill() {
-        let fill: UIColor
-        switch surface {
-        case .letter: fill = palette.characterFill
-        case .space: fill = palette.letter
-        case .modifier: fill = palette.modifier
-        case .accent: fill = palette.accent
-        case .transparent: fill = .clear
-        }
+        let fill = palette.fill(for: surface)
         backgroundColor = isHighlighted ? palette.pressed : fill
-        layer.shadowOpacity = fill == .clear || isHighlighted ? 0 : 0.18
+        layer.shadowOpacity = palette.showsKeycaps && fill != .clear && !isHighlighted ? 0.18 : 0
         // Transparent commands (such as emoji Done) have no keycap to convey
         // their shape, so provide an outline when Button Shapes is enabled.
         layer.borderWidth = fill == .clear && UIAccessibility.buttonShapesEnabled ? 1 : 0

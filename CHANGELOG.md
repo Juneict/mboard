@@ -2,7 +2,7 @@
 
 ## 0.1.5 (build 18, prepared for App Store submission)
 
-- Choose a color or photo background in **Themes**. Drag a photo to position it behind the keys. Choose light or dark keys, or turn **Show keycaps** off for borderless typing. Saved themes appear in the keyboard’s logo menu. **Use Theme Behind Toolbar** extends the background behind suggestions and toolbar controls when enabled.
+- Choose a color or photo background in **Themes**. Drag a photo to position it behind the keys. Choose light or dark keys, or turn **Show keycaps** off to keep only the space bar capped and choose Auto, Light or Dark key labels. Saved themes appear in the keyboard’s logo menu. **Use Theme Behind Toolbar** extends the background behind suggestions and toolbar controls when enabled.
 - Choose System, Light, Dark, Jade, Rosewood, Dusk or Harbor in **Themes** on the app’s main screen or from the keyboard’s MBoard menu.
 - Emoji stay in their familiar places across sessions. Recently Used shows the latest emoji on the left. Its eight slots stay steady while you tap the row and show the updated order when you return. Tap a category icon to jump through the catalog. Tap Delete in the grid to remove one character, or hold it to keep deleting.
 - Optional Burmese vowel correction chooses ာ or ါ as you type. It starts off, including when updating from 0.1.4. Turn it on in Keyboard Preferences. You can still choose either vowel after ပ္ပ and ဏ္ဍ.

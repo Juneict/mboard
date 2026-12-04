@@ -337,6 +337,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(theme.rgb, 0x0000FF)
         XCTAssertFalse(theme.showsKeycaps)
         XCTAssertEqual(theme.keyStyle, .dark)
+        XCTAssertEqual(theme.activeStyle, .auto)
     }
 
     func testPhotoThemeFilesFollowSavedEdits() throws {

@@ -969,7 +969,12 @@ final class TypingTests: XCTestCase {
         app.buttons["Dark"].tap()
         let caps = app.switches["Show keycaps"].firstMatch
         caps.tap()
-        XCTAssertFalse(app.buttons["Dark"].exists)
+        XCTAssertTrue(app.buttons["Auto"].isSelected)
+        app.buttons["Dark"].tap()
+        let preview = app.cells.matching(NSPredicate(format: "label ENDSWITH ' keyboard preview'")).firstMatch
+        let darkPreview = preview.screenshot().pngRepresentation
+        app.buttons["Light"].tap()
+        XCTAssertNotEqual(preview.screenshot().pngRepresentation, darkPreview)
         captureComposition(app, "Custom color editor")
         app.navigationBars.buttons["Save"].tap()
         let saved = try XCTUnwrap(app.cells.allElementsBoundByIndex.first {
@@ -1010,6 +1015,7 @@ final class TypingTests: XCTestCase {
         XCTAssertTrue(app.cells[id].isSelected)
         app.cells[id].buttons.firstMatch.tap()
         XCTAssertEqual(caps.value as? String, "0")
+        XCTAssertTrue(app.buttons["Light"].isSelected)
         caps.tap()
         XCTAssertTrue(app.buttons["Dark"].isSelected)
         app.navigationBars.buttons["Save"].tap()
