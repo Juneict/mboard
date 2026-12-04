@@ -120,7 +120,7 @@ final class KeyAlternativeHintTests: XCTestCase {
 
     /// Render labels separately on a padded, transparent surface. Checking the
     /// pixels catches fallback-glyph clipping that UILabel.frame cannot reveal.
-    private func ink(of label: UILabel, in key: KeyButton, minimumAlpha: UInt8 = 0) throws -> CGRect {
+    private func ink(of label: UILabel, in key: UIView, minimumAlpha: UInt8 = 0) throws -> CGRect {
         let labels = key.subviews.compactMap { $0 as? UILabel }
         let hidden = labels.map(\.isHidden)
         labels.forEach { $0.isHidden = $0 !== label }
@@ -148,6 +148,52 @@ final class KeyAlternativeHintTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(maxX, minX, "Missing glyph: \(label.text ?? "")")
         return CGRect(x: CGFloat(minX) / scale - padding, y: CGFloat(minY) / scale - padding,
                       width: CGFloat(maxX - minX + 1) / scale, height: CGFloat(maxY - minY + 1) / scale)
+    }
+
+    func testBurmeseDigitSuggestionsRenderFullAscendersAndDescenders() throws {
+        for size in [CGFloat(16), 17] {
+            for title in ["၂", "၆", "၁၂+၆=၁၈", "၆-၄=၂", "2+၂=၄"] {
+                let button = SuggestionButton(type: .system)
+                button.frame = CGRect(x: 0, y: 0, width: 152, height: 48)
+                button.visualInsets = UIEdgeInsets(top: 10, left: 0, bottom: 5, right: 0)
+                button.showArithmetic(Completion(title: title, suffix: "", action: .equation),
+                                      font: .systemFont(ofSize: size))
+                let label = try XCTUnwrap(button.displayedLabel)
+                button.layoutIfNeeded()
+                let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: [.font: label.font!]))
+                let fullInk = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+                let rendered = try ink(of: label, in: button)
+                XCTAssertEqual(rendered.height, fullInk.height, accuracy: 1.3, "\(title), \(size) pt")
+                XCTAssertTrue(button.bounds.inset(by: button.visualInsets).contains(rendered), title)
+            }
+        }
+    }
+
+    func testLongArithmeticPreviewsFitNarrowSlotsAndExpandWithMoreRoom() throws {
+        let context = HostContext(document: UUID(), before: "၁၂၃၄၅၆၇၈၉၀-၀.၂၅=", after: nil, selection: nil)
+        let calculation = try XCTUnwrap(ArithmeticSuggestion(at: context))
+        for choice in calculation.completions {
+            let button = SuggestionButton(type: .system)
+            button.showArithmetic(choice, font: .systemFont(ofSize: 16))
+            button.visualInsets = UIEdgeInsets(top: 10, left: 0, bottom: 5, right: 0)
+            for width in [CGFloat(103), 500, 110] {
+                button.frame = CGRect(x: 0, y: 0, width: width, height: 48)
+                button.layoutIfNeeded()
+                let label = try XCTUnwrap(button.displayedLabel)
+                let title = try XCTUnwrap(label.text)
+                if width == 500 { XCTAssertEqual(title, choice.title) }
+                else if choice.action == .equation { XCTAssertTrue(title.hasSuffix("=…"), title) }
+                else { XCTAssertTrue(title.hasPrefix("≈၁."), title) }
+                let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: [.font: label.font!]))
+                let fullInk = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+                let rendered = try ink(of: label, in: button)
+                XCTAssertTrue(button.bounds.inset(by: button.visualInsets).contains(rendered), title)
+                if fullInk.width <= width - 8 {
+                    XCTAssertEqual(rendered.width, fullInk.width, accuracy: 1.5, title)
+                    XCTAssertEqual(rendered.height, fullInk.height, accuracy: 1.5, title)
+                }
+            }
+        }
     }
 
     func testAllDefaultHintsKeepTheirFullGlyphsInsideKeys() throws {

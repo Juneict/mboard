@@ -2295,11 +2295,22 @@ final class TypingTests: XCTestCase {
         app.buttons["Space"].tap()
         XCTAssertEqual(field.value as? String, "12+7=19 ၁၉ ၆/၂= ")
         XCTAssertFalse(app.buttons["completion.၃"].exists)
+        typeEquation("၁/၃=")
+        let fullAnswer = "၀.၃၃၃၃၃၃၃၃၃၃၃၃"
+        let answer = app.buttons["completion." + fullAnswer]
+        let equation = app.buttons["completion.၁/၃=" + fullAnswer]
+        XCTAssertEqual(answer.label, fullAnswer)
+        XCTAssertEqual(answer.frame.width, equation.frame.width, accuracy: 1)
+        XCTAssertGreaterThan(answer.frame.width, field.frame.width / 3)
+        captureComposition(app, "Burmese decimal suggestions")
+        answer.tap()
+        XCTAssertEqual(field.value as? String, "12+7=19 ၁၉ ၆/၂= " + fullAnswer)
+        app.buttons["Space"].tap()
         setMenuChoice("Word Suggestions", enabled: false, in: app)
         typeEquation("၁+၁=")
         XCTAssertFalse(app.buttons["completion.၂"].exists)
         XCTAssertFalse(app.buttons["completion.၁+၁=၂"].exists)
-        XCTAssertEqual(field.value as? String, "12+7=19 ၁၉ ၆/၂= ၁+၁=")
+        XCTAssertEqual(field.value as? String, "12+7=19 ၁၉ ၆/၂= " + fullAnswer + " ၁+၁=")
     }
 
     func testNextWordsInThePracticeField() {

@@ -96,15 +96,6 @@ private final class EnglishWordCompletions {
     }
 }
 
-private final class SuggestionButton: UIButton {
-    var visualInsets = UIEdgeInsets.zero
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        titleLabel?.center.y = bounds.inset(by: visualInsets).midY
-    }
-}
-
 final class KeyboardViewController: UIInputViewController {
     private let board = UIView()
     private let touchSurface = UIView()
@@ -1700,7 +1691,7 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func accept(_ candidate: Completion, context: HostContext, from button: UIButton) {
+    private func accept(_ candidate: Completion, context: HostContext, from button: SuggestionButton) {
         if deferDuringAutomaticUndo({ [weak self, weak button] in
             guard let self, let button else { return }
             accept(candidate, context: context, from: button)
@@ -1786,8 +1777,8 @@ final class KeyboardViewController: UIInputViewController {
         if accepted { highlightAcceptedSuggestion(button, in: slot) }
     }
 
-    private func highlightAcceptedSuggestion(_ button: UIButton, in slot: CGRect) {
-        guard !slot.isEmpty, let label = button.titleLabel else { return }
+    private func highlightAcceptedSuggestion(_ button: SuggestionButton, in slot: CGRect) {
+        guard !slot.isEmpty, let label = button.displayedLabel else { return }
         highlightedSuggestion?.removeFromSuperview()
         // Reuse the tapped button so even a fitted, long title keeps its exact geometry.
         button.translatesAutoresizingMaskIntoConstraints = true
@@ -1817,6 +1808,7 @@ final class KeyboardViewController: UIInputViewController {
         candidates.isHidden = true
         for slot in candidates.arrangedSubviews {
             slot.subviews.forEach { $0.removeFromSuperview() }
+            slot.isHidden = false
         }
     }
 
@@ -1845,6 +1837,7 @@ final class KeyboardViewController: UIInputViewController {
         clearSuggestions()
         suggestionRequest = request
         if allowsEnglishWordEdits, let calculation = ArithmeticSuggestion(at: context) {
+            candidates.arrangedSubviews[2].isHidden = true
             for choice in calculation.completions {
                 addSuggestion(choice, context: context, language: mode)
             }
@@ -1914,12 +1907,17 @@ final class KeyboardViewController: UIInputViewController {
         let button = SuggestionButton(type: .system)
         button.visualInsets = UIEdgeInsets(top: contentTopInset, left: 0, bottom: keyArea.spacing, right: 0)
         button.accessibilityIdentifier = "completion." + candidate.title
-        button.setTitle(candidate.keepsSpelling ? "“" + candidate.title + "”" : candidate.title, for: .normal)
+        let font = UIFont.systemFont(ofSize: mode == .burmese ? 16 : 17)
+        if candidate.isArithmetic {
+            button.showArithmetic(candidate, font: font)
+        } else {
+            button.setTitle(candidate.keepsSpelling ? "“" + candidate.title + "”" : candidate.title, for: .normal)
+            button.titleLabel?.font = font
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+        }
         if candidate.keepsSpelling { button.accessibilityLabel = "Keep " + candidate.title }
         if candidate.teachesSpelling { button.accessibilityHint = "Remember this spelling for future suggestions." }
         if candidate.isTextReplacement { button.accessibilityHint = "Insert text replacement." }
-        button.titleLabel?.font = .systemFont(ofSize: mode == .burmese ? 16 : 17)
-        button.titleLabel?.adjustsFontSizeToFitWidth = true
         if candidate.isTextReplacement {
             button.titleLabel?.minimumScaleFactor = 0.85
             button.titleLabel?.lineBreakMode = .byTruncatingTail

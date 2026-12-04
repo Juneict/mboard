@@ -33,4 +33,19 @@ final class ArithmeticSuggestionTests: XCTestCase {
         XCTAssertEqual(ArithmeticSuggestion(at: caret("Lunch (“၁၂+၇=", after: "”)"))?.answer, "၁၉")
         XCTAssertEqual(ArithmeticSuggestion(at: caret("12+7= ၆/၂="))?.answer, "၃")
     }
+
+    func testNarrowPreviewsKeepPrecisionAndMagnitudeClear() throws {
+        for (input, preview) in [("1/3=", "≈0.33333"), ("၁/၃=", "≈၀.၃၃၃၃၃"),
+                                 ("-၁/၃=", "≈-၀.၃၃၃၃"), ("၀.၀၀၀၀၀၀၀၀၀၀၁/100000000000=", "၁e-၂၂"),
+                                 ("100000000000*100000000000=", "1e22")] {
+            let choices = try XCTUnwrap(ArithmeticSuggestion(at: caret(input))).completions
+            XCTAssertEqual(ArithmeticSuggestion.preview(for: choices[1]) { $0.count <= 8 }, preview)
+            XCTAssertEqual(ArithmeticSuggestion.preview(for: choices[0]) { $0.count <= 8 }, input + "…")
+        }
+        let recurring = try XCTUnwrap(ArithmeticSuggestion(at: caret("1/3="))).completions
+        XCTAssertEqual(ArithmeticSuggestion.preview(for: recurring[1]) { _ in true }, "≈0.333333")
+        XCTAssertEqual(recurring[1].title, "0.333333333333")
+        let exact = try XCTUnwrap(ArithmeticSuggestion(at: caret("၁၀/၄="))).completions
+        for choice in exact { XCTAssertEqual(ArithmeticSuggestion.preview(for: choice) { _ in true }, choice.title) }
+    }
 }

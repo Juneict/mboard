@@ -7,6 +7,16 @@ struct ArithmeticSuggestion {
 
     private static let digits = Array("၀၁၂၃၄၅၆၇၈၉")
     private static let locale = Locale(identifier: "en_US_POSIX")
+
+    private static func decimal(_ text: Substring) -> Decimal? {
+        let ascii = text.map { $0.wholeNumberValue.map(String.init) ?? String($0) }.joined()
+        return Decimal(string: ascii, locale: locale)
+    }
+
+    private static func burmeseDigits(in text: String) -> String {
+        String(text.map { $0.wholeNumberValue.map { digits[$0] } ?? $0 })
+    }
+
     private static let pattern: NSRegularExpression = {
         let number = #"([+-]?[0-9၀-၉]+(?:\.[0-9၀-၉]+)?)"#
         return try! NSRegularExpression(pattern:
@@ -39,8 +49,7 @@ struct ArithmeticSuggestion {
         func capture(_ index: Int) -> Substring { text[Range(match.range(at: index), in: text)!] }
         func operand(_ source: Substring) -> Decimal? {
             guard source.filter(\.isNumber).count <= 12 else { return nil }
-            let ascii = source.map { $0.wholeNumberValue.map(String.init) ?? String($0) }.joined()
-            return Decimal(string: ascii, locale: Self.locale)
+            return Self.decimal(source)
         }
         let first = capture(2)
         guard let left = operand(first), let right = operand(capture(4)) else { return nil }
@@ -63,7 +72,7 @@ struct ArithmeticSuggestion {
         }
         expression = String(text[equation])
         if let firstDigit = first.first(where: \.isNumber), Self.digits.contains(firstDigit) {
-            answer = String(result.map { $0.wholeNumberValue.map { Self.digits[$0] } ?? $0 })
+            answer = Self.burmeseDigits(in: result)
         } else {
             answer = result
         }
@@ -72,5 +81,37 @@ struct ArithmeticSuggestion {
     var completions: [Completion] {
         [Completion(title: expression + answer, suffix: answer, action: .equation),
          Completion(title: answer, suffix: "", action: .arithmeticResult(TextReplacementMatch(input: expression, replacement: answer)))]
+    }
+
+    /// Display only. Acceptance and VoiceOver use the full completion title.
+    static func preview(for choice: Completion, fits: (String) -> Bool) -> String {
+        let answer = choice.action == .equation ? choice.suffix : choice.title
+        let longFraction = answer.split(separator: ".").dropFirst().first.map { $0.count > 8 } ?? false
+        if !longFraction, fits(choice.title) { return choice.title }
+        switch choice.action {
+        case .equation:
+            return String(choice.title.dropLast(choice.suffix.count)) + "…"
+        case .arithmeticResult:
+            guard let value = decimal(choice.title[...]) else { return choice.title }
+            let formatter = NumberFormatter()
+            formatter.locale = locale
+            formatter.numberStyle = value.magnitude < 0.001 || value.magnitude >= 1_000_000 ? .scientific : .decimal
+            if formatter.numberStyle == .scientific { formatter.positiveFormat = "0.########E0" }
+            formatter.exponentSymbol = "e"
+            formatter.usesGroupingSeparator = false
+            formatter.usesSignificantDigits = true
+            let burmese = choice.title.contains(where: digits.contains)
+            let number = NSDecimalNumber(decimal: value)
+            for precision in (1...(longFraction ? 6 : 8)).reversed() {
+                formatter.maximumSignificantDigits = precision
+                guard let formatted = formatter.string(from: number) else { continue }
+                let exact = Decimal(string: formatted, locale: locale) == value
+                let amount = burmese ? burmeseDigits(in: formatted) : formatted
+                let title = exact ? amount : "≈" + amount
+                if fits(title) { return title }
+            }
+            return "…"
+        default: return choice.title
+        }
     }
 }
