@@ -1484,6 +1484,7 @@ final class KeyboardViewController: UIInputViewController {
             let proxy = textDocumentProxy
             let context = HostContext(proxy)
             if autoTextReplacement, allowsAutomaticWordSpacing,
+               !(wordSuggestions && ArithmeticSuggestion(at: context) != nil),
                automaticReplacement.permitsExpansion(at: context),
                caseChoice?.action(at: context) != .keepSpelling,
                let expansion = automaticReplacement.expand(textReplacements.matches(at: context), at: context, in: editHost) {
@@ -1712,10 +1713,13 @@ final class KeyboardViewController: UIInputViewController {
         deferredSpace = DeferredEnglishSpace()
         doubleSpace = DoubleSpaceShortcut()
         finishComposition()
+        if candidate.isArithmetic {
+            guard allowsEnglishWordEdits, editHost.context == context else { return }
+        }
         switch candidate.action {
         case .keep, .keepShortcut:
             guard HostContext(textDocumentProxy) == context else { return }
-        case .textReplacement(let match):
+        case .textReplacement(let match), .arithmeticResult(let match):
             // Committing a marked syllable may change the proxy's visible window.
             // Revalidate the fully exposed shortcut before making any deletion.
             let committed = HostContext(textDocumentProxy)
@@ -1728,7 +1732,7 @@ final class KeyboardViewController: UIInputViewController {
         case .nextWord:
             guard allowsEnglishWordEdits, symbolPage == nil, editHost.context == context else { return }
             textDocumentProxy.insertText(candidate.suffix)
-        case .append:
+        case .append, .equation:
             textDocumentProxy.insertText(candidate.suffix)
         case .selection:
             guard HostContext(textDocumentProxy) == context else { return }
@@ -1745,7 +1749,10 @@ final class KeyboardViewController: UIInputViewController {
             playKeyFeedback()
             automaticReplacement.keep(at: result)
             caseChoice = nil
-            if candidate.keepsSpelling {
+            if candidate.isArithmetic {
+                settleWord?.cancel()
+                typingHistory = EnglishTypingHistory()
+            } else if candidate.keepsSpelling {
                 caseChoice = EnglishCaseChoice(action: .keepSpelling, caret: result)
                 if candidate.teachesSpelling, learnsEnglish {
                     let previous = typingHistory.accepted(candidate.title, from: context, to: result)
@@ -1771,7 +1778,7 @@ final class KeyboardViewController: UIInputViewController {
             } else {
                 typingHistory = EnglishTypingHistory()
             }
-            if language == .english, allowsEnglishWordEdits, symbolPage == nil {
+            if !candidate.isArithmetic, language == .english, allowsEnglishWordEdits, symbolPage == nil {
                 deferredSpace.remember(result, accepted: candidate.title)
             }
         }
@@ -1837,6 +1844,12 @@ final class KeyboardViewController: UIInputViewController {
         guard force || request != suggestionRequest else { return }
         clearSuggestions()
         suggestionRequest = request
+        if allowsEnglishWordEdits, let calculation = ArithmeticSuggestion(at: context) {
+            for choice in calculation.completions {
+                addSuggestion(choice, context: context, language: mode)
+            }
+            return
+        }
         let before = context.before ?? "", after = context.after ?? ""
         let selected = context.selection ?? ""
         let token = mode == .english && prediction == nil ? EnglishToken(before: before, after: after) : nil

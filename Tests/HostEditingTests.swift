@@ -92,6 +92,20 @@ private final class EditingHost: BurmeseEditHost {
 }
 
 final class HostEditingTests: XCTestCase {
+    @MainActor func testArithmeticAnswerReplacesOnlyTheExpressionAtTheOriginalCaret() throws {
+        let host = EditingHost("စုစုပေါင်း ၁၂+၇=", right: " ကျပ်")
+        let caret = host.context
+        let choices = try XCTUnwrap(ArithmeticSuggestion(at: caret)).completions
+        guard case .arithmeticResult(let match) = choices[1].action else { return XCTFail() }
+        host.moveCaret(byUTF16: -1)
+        XCTAssertFalse(match.replace(at: caret, in: host))
+        XCTAssertEqual(host.deletions, 0)
+        host.moveCaret(byUTF16: 1)
+        XCTAssertTrue(match.replace(at: caret, in: host))
+        XCTAssertTrue(choices[1].confirmed(from: caret, to: host.context))
+        XCTAssertEqual(host.text, "စုစုပေါင်း ၁၉ ကျပ်")
+    }
+
     @MainActor func testLiteralAlternateRestoresFirstTapOnlyOnConfirmedRejection() {
         for (prefix, suffix) in [("", ""), ("pr", ""), ("pr", "!")] {
             for rejects in [false, true] {

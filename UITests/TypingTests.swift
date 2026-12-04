@@ -2257,6 +2257,45 @@ final class TypingTests: XCTestCase {
         XCTAssertFalse(learned.exists)
     }
 
+    func testArithmeticSuggestionsInThePracticeField() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let field = app.textViews["practice"]
+        field.tap()
+        selectKeyboard("English", in: app)
+        let previous = setMenuChoice("Word Suggestions", enabled: true, in: app)
+        defer { setMenuChoice("Word Suggestions", enabled: previous, in: app) }
+
+        func typeEquation(_ equation: String) {
+            app.buttons["Show symbols"].tap()
+            for key in equation { app.buttons["key." + String(key)].tap() }
+        }
+        typeEquation("12+7=")
+        XCTAssertEqual(field.value as? String, "12+7=")
+        XCTAssertTrue(app.buttons["completion.19"].exists)
+        app.buttons["completion.12+7=19"].tap()
+        XCTAssertEqual(field.value as? String, "12+7=19")
+        app.buttons["Space"].tap()
+
+        selectKeyboard("Burmese", in: app)
+        typeEquation("၁၂+၇=")
+        XCTAssertTrue(app.buttons["completion.၁၂+၇=၁၉"].exists)
+        app.buttons["completion.၁၉"].tap()
+        XCTAssertEqual(field.value as? String, "12+7=19 ၁၉")
+        app.buttons["Space"].tap()
+        typeEquation("၆/၂=")
+        XCTAssertTrue(app.buttons["completion.၃"].exists)
+        app.buttons["Space"].tap()
+        XCTAssertEqual(field.value as? String, "12+7=19 ၁၉ ၆/၂= ")
+        XCTAssertFalse(app.buttons["completion.၃"].exists)
+        setMenuChoice("Word Suggestions", enabled: false, in: app)
+        typeEquation("၁+၁=")
+        XCTAssertFalse(app.buttons["completion.၂"].exists)
+        XCTAssertFalse(app.buttons["completion.၁+၁=၂"].exists)
+        XCTAssertEqual(field.value as? String, "12+7=19 ၁၉ ၆/၂= ၁+၁=")
+    }
+
     func testNextWordsInThePracticeField() {
         continueAfterFailure = false
         let app = XCUIApplication()
